@@ -326,22 +326,21 @@ fn run_sigver(parameter_set: &str, verify: VerifyFn<'_>) -> SigVerCounts {
 }
 
 macro_rules! acvp_parameter_set {
-    ($feature:literal, $mod_name:ident, $parameter_set:literal, $hash:ty, $params:ident) => {
+    ($feature:literal, $mod_name:ident, $parameter_set:literal, $variant:ident, $hash:ty, $params:ident) => {
         #[cfg(feature = $feature)]
         mod $mod_name {
             use kylix_slh_dsa::params::$params::*;
-            use kylix_slh_dsa::sign::{slh_keygen_internal, slh_verify, PublicKey};
+            use kylix_slh_dsa::sign::{slh_verify, PublicKey};
+            use kylix_slh_dsa::{$variant, Signer};
+            use kylix_test_util::acvp::SeedRng;
 
             #[test]
             fn keygen() {
                 kylix_test_util::skip_if_no_vectors!();
                 let passed = super::run_keygen($parameter_set, &|sk_seed, sk_prf, pk_seed| {
-                    let (sk, pk) = slh_keygen_internal::<$hash, N, WOTS_LEN, H_PRIME, D>(
-                        sk_seed.try_into().expect("invalid sk_seed length"),
-                        sk_prf.try_into().expect("invalid sk_prf length"),
-                        pk_seed.try_into().expect("invalid pk_seed length"),
-                    );
-                    (pk.to_bytes(), sk.to_bytes().to_vec())
+                    let (sk, pk) = $variant::keygen(&mut SeedRng::new(&[sk_seed, sk_prf, pk_seed]))
+                        .expect("keygen failed");
+                    (pk.as_bytes().to_vec(), sk.as_bytes().to_vec())
                 });
                 println!("{} keyGen: {passed} ACVP tests passed", $parameter_set);
             }
@@ -369,6 +368,7 @@ acvp_parameter_set!(
     "slh-dsa-shake-128s",
     shake_128s,
     "SLH-DSA-SHAKE-128s",
+    SlhDsaShake128s,
     kylix_slh_dsa::Shake128Hash,
     slh_dsa_shake_128s
 );
@@ -376,6 +376,7 @@ acvp_parameter_set!(
     "slh-dsa-shake-128f",
     shake_128f,
     "SLH-DSA-SHAKE-128f",
+    SlhDsaShake128f,
     kylix_slh_dsa::Shake128Hash,
     slh_dsa_shake_128f
 );
@@ -383,6 +384,7 @@ acvp_parameter_set!(
     "slh-dsa-shake-192s",
     shake_192s,
     "SLH-DSA-SHAKE-192s",
+    SlhDsaShake192s,
     kylix_slh_dsa::Shake192Hash,
     slh_dsa_shake_192s
 );
@@ -390,6 +392,7 @@ acvp_parameter_set!(
     "slh-dsa-shake-192f",
     shake_192f,
     "SLH-DSA-SHAKE-192f",
+    SlhDsaShake192f,
     kylix_slh_dsa::Shake192Hash,
     slh_dsa_shake_192f
 );
@@ -397,6 +400,7 @@ acvp_parameter_set!(
     "slh-dsa-shake-256s",
     shake_256s,
     "SLH-DSA-SHAKE-256s",
+    SlhDsaShake256s,
     kylix_slh_dsa::Shake256Hash,
     slh_dsa_shake_256s
 );
@@ -404,6 +408,7 @@ acvp_parameter_set!(
     "slh-dsa-shake-256f",
     shake_256f,
     "SLH-DSA-SHAKE-256f",
+    SlhDsaShake256f,
     kylix_slh_dsa::Shake256Hash,
     slh_dsa_shake_256f
 );
@@ -411,6 +416,7 @@ acvp_parameter_set!(
     "slh-dsa-sha2-128s",
     sha2_128s,
     "SLH-DSA-SHA2-128s",
+    SlhDsaSha2_128s,
     kylix_slh_dsa::Sha2_128Hash,
     slh_dsa_sha2_128s
 );
@@ -418,6 +424,7 @@ acvp_parameter_set!(
     "slh-dsa-sha2-128f",
     sha2_128f,
     "SLH-DSA-SHA2-128f",
+    SlhDsaSha2_128f,
     kylix_slh_dsa::Sha2_128Hash,
     slh_dsa_sha2_128f
 );
@@ -425,6 +432,7 @@ acvp_parameter_set!(
     "slh-dsa-sha2-192s",
     sha2_192s,
     "SLH-DSA-SHA2-192s",
+    SlhDsaSha2_192s,
     kylix_slh_dsa::Sha2_192Hash,
     slh_dsa_sha2_192s
 );
@@ -432,6 +440,7 @@ acvp_parameter_set!(
     "slh-dsa-sha2-192f",
     sha2_192f,
     "SLH-DSA-SHA2-192f",
+    SlhDsaSha2_192f,
     kylix_slh_dsa::Sha2_192Hash,
     slh_dsa_sha2_192f
 );
@@ -439,6 +448,7 @@ acvp_parameter_set!(
     "slh-dsa-sha2-256s",
     sha2_256s,
     "SLH-DSA-SHA2-256s",
+    SlhDsaSha2_256s,
     kylix_slh_dsa::Sha2_256Hash,
     slh_dsa_sha2_256s
 );
@@ -446,6 +456,7 @@ acvp_parameter_set!(
     "slh-dsa-sha2-256f",
     sha2_256f,
     "SLH-DSA-SHA2-256f",
+    SlhDsaSha2_256f,
     kylix_slh_dsa::Sha2_256Hash,
     slh_dsa_sha2_256f
 );

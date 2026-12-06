@@ -89,7 +89,7 @@ Three dispatch flavors (macros in kylix-core):
 2. Add AVX2 backend in `{crate}/src/simd/avx2.rs`
 3. Add NEON backend in `{crate}/src/simd/neon.rs`
 4. Wire dispatch via kylix-core macros
-5. Test both paths: `cargo test --all-features` (SIMD) AND `cargo test --no-default-features` (scalar)
+5. Test both paths: `cargo test --all-features` (SIMD) AND `cargo test --no-default-features --features std,<variants>` (scalar; bare `--no-default-features` disables every variant and compiles the known-answer tests to nothing, see ci.yml)
 
 ## Constant-Time Testing
 

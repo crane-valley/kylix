@@ -4,6 +4,7 @@
 //! to a skip when a partial source archive omits that directory, unless
 //! `KYLIX_REQUIRE_ACVP=1` is set, in which case the missing directory fails the test.
 
+use rand_core::{CryptoRng, RngCore};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use std::fs;
@@ -45,6 +46,46 @@ macro_rules! skip_if_no_vectors {
 pub fn hex_decode(s: &str) -> Vec<u8> {
     hex::decode(s).expect("Invalid hex string")
 }
+
+/// Hands out the given seeds, in order, as RNG output, so the public
+/// RNG-taking APIs (keygen, encaps) can be checked against ACVP seeds.
+pub struct SeedRng {
+    bytes: Vec<u8>,
+    pos: usize,
+}
+
+impl SeedRng {
+    pub fn new(seeds: &[&[u8]]) -> Self {
+        Self {
+            bytes: seeds.concat(),
+            pos: 0,
+        }
+    }
+}
+
+impl RngCore for SeedRng {
+    fn next_u32(&mut self) -> u32 {
+        rand_core::impls::next_u32_via_fill(self)
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        rand_core::impls::next_u64_via_fill(self)
+    }
+
+    fn fill_bytes(&mut self, dst: &mut [u8]) {
+        let end = self.pos + dst.len();
+        assert!(
+            end <= self.bytes.len(),
+            "SeedRng: {} bytes requested, {} left",
+            dst.len(),
+            self.bytes.len() - self.pos
+        );
+        dst.copy_from_slice(&self.bytes[self.pos..end]);
+        self.pos = end;
+    }
+}
+
+impl CryptoRng for SeedRng {}
 
 /// Load and deserialize an ACVP prompt or expected-results JSON file.
 pub fn load_json<T: DeserializeOwned>(path: &str) -> T {

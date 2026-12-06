@@ -362,6 +362,7 @@ version = "0.5.0"
 dependencies = [
  "hex",
  "proptest",
+ "rand_core 0.9.5",
  "serde",
  "serde_json",
 ]
