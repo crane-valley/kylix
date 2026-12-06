@@ -119,7 +119,7 @@ macro_rules! define_ml_dsa_variant {
         message: $message:expr
     ) => {
         use crate::sign::{
-            expand_verification_key, ml_dsa_keygen, ml_dsa_sign_with_prefix,
+            expand_verification_key, ml_dsa_keygen_into, ml_dsa_sign_with_prefix,
             ml_dsa_verify_expanded_with_prefix, ml_dsa_verify_with_prefix,
         };
         use kylix_core::{Error, Result, Signer};
@@ -137,6 +137,22 @@ macro_rules! define_ml_dsa_variant {
             L: L
         }
 
+        // Kept out of line, and owning every local that needs a wipe, so that
+        // `keygen` can hand its own return slot to this call. Inlined, or with
+        // a wiped local alive across the call in `keygen`, the pair lands in a
+        // stack temporary that is moved out and left unwiped (seen in release
+        // asm, panic=abort and panic=unwind).
+        #[inline(never)]
+        fn generate_keypair(rng: &mut impl CryptoRng) -> (SigningKey, VerificationKey) {
+            let mut xi = Zeroizing::new([0u8; 32]);
+            rng.fill_bytes(&mut *xi);
+
+            let mut sk = Zeroizing::new([0u8; SK_BYTES]);
+            let mut pk = [0u8; PK_BYTES];
+            ml_dsa_keygen_into::<K, L, ETA>(&xi, &mut *sk, &mut pk);
+            (SigningKey { bytes: *sk }, VerificationKey { bytes: pk })
+        }
+
         impl Signer for $variant_name {
             type SigningKey = SigningKey;
             type VerificationKey = VerificationKey;
@@ -149,19 +165,7 @@ macro_rules! define_ml_dsa_variant {
             fn keygen(
                 rng: &mut impl CryptoRng,
             ) -> Result<(Self::SigningKey, Self::VerificationKey)> {
-                let mut xi = [0u8; 32];
-                rng.fill_bytes(&mut xi);
-
-                let (sk_bytes, pk_bytes) = ml_dsa_keygen::<K, L, ETA>(&xi);
-                let sk_bytes = Zeroizing::new(sk_bytes);
-
-                xi.zeroize();
-
-                let sk = SigningKey::from_bytes(&sk_bytes)?;
-
-                let pk = VerificationKey::from_bytes(&pk_bytes)?;
-
-                Ok((sk, pk))
+                Ok(generate_keypair(rng))
             }
 
             fn sign(sk: &Self::SigningKey, message: &[u8]) -> Result<Self::Signature> {

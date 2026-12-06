@@ -191,18 +191,48 @@ pub fn slh_keygen<
         pk_seed: [0u8; N],
         pk_root: [0u8; N],
     };
-    rng.fill_bytes(&mut sk.sk_seed);
-    rng.fill_bytes(&mut sk.sk_prf);
-    rng.fill_bytes(&mut sk.pk_seed);
-
-    let pk_root = ht_root::<H, WOTS_LEN>(&sk.sk_seed, &sk.pk_seed, H_PRIME, D);
-    sk.pk_root.copy_from_slice(&pk_root);
+    slh_keygen_into::<H, WOTS_LEN, H_PRIME, D>(
+        rng,
+        &mut sk.sk_seed,
+        &mut sk.sk_prf,
+        &mut sk.pk_seed,
+        &mut sk.pk_root,
+    );
 
     let pk = PublicKey {
         pk_seed: sk.pk_seed,
         pk_root: sk.pk_root,
     };
     (sk, pk)
+}
+
+pub(crate) fn slh_keygen_into<
+    H: HashSuite,
+    const WOTS_LEN: usize,
+    const H_PRIME: usize,
+    const D: usize,
+>(
+    rng: &mut impl CryptoRng,
+    sk_seed: &mut [u8],
+    sk_prf: &mut [u8],
+    pk_seed: &mut [u8],
+    pk_root: &mut [u8],
+) {
+    // Checked before the first write so a wrong-sized buffer cannot panic
+    // with key bytes already in it.
+    assert!(
+        sk_seed.len() == H::N
+            && sk_prf.len() == H::N
+            && pk_seed.len() == H::N
+            && pk_root.len() == H::N
+    );
+
+    rng.fill_bytes(sk_seed);
+    rng.fill_bytes(sk_prf);
+    rng.fill_bytes(pk_seed);
+
+    let root = ht_root::<H, WOTS_LEN>(sk_seed, pk_seed, H_PRIME, D);
+    pk_root.copy_from_slice(&root);
 }
 
 /// Internal key generation with deterministic seeds.
