@@ -57,6 +57,45 @@ Include the following information where possible:
 
 ---
 
+## Automated Fuzzing
+
+Findings from the scheduled fuzz workflow (`.github/workflows/fuzz.yml`) are handled privately. When a fuzz run exits non-zero, leaves anything in its artifact directory, or times out, fuzzer output is withheld from the public job log, the job summary, and issues. A separate `notify` job opens or comments on a single `[Fuzz] Fuzz workflow run failed` issue carrying only fixed text and the run-attempt URL, with no fuzz output or target data. Do not post fuzz inputs, crash files, panic messages, or backtraces in public issues or pull requests; report security findings via **security@crane-valley.co.jp** as described above.
+
+### Enabling Encrypted Capture
+
+By default `FUZZ_CRASH_AGE_RECIPIENT` is unset, so no reproducer is kept and a failing target has to be rerun locally to investigate. Maintainers can opt in to capturing encrypted crash bundles for failed or cancelled runs:
+
+1. Generate an `age` X25519 key pair (keep `key.txt` private; it prints the public key):
+
+   ```bash
+   age-keygen -o key.txt
+   ```
+
+2. Set the public key (`age1...`) as the Actions repository variable `FUZZ_CRASH_AGE_RECIPIENT`.
+
+3. Download the `crash-...` artifact from the failed run (retained for 14 days), then decrypt and extract it (`<family>` is `ml-kem`, `ml-dsa`, or `slh-dsa`); the archive holds only what the run left: the fuzzer log (`kylix-fuzz-run.log`), the target's artifact path (`<target>`), or both:
+
+   ```bash
+   age -d -i key.txt crash-<family>-<target>.tar.age | tar -xf -
+   ```
+
+4. Reproduce from the crate directory (`kylix-ml-kem`, `kylix-ml-dsa`, or `kylix-slh-dsa`):
+
+   ```bash
+   cargo +nightly fuzz run <target> <file>
+   ```
+
+### What Remains Public
+
+- Whether a given target failed in a given run: the public job summary names `<family>/<target>` and states whether an encrypted bundle was kept and why not.
+- The size of the uploaded encrypted bundle and the run duration.
+- After a clean run, fixed status lines and libFuzzer's numeric statistics lines in the job log.
+- The corpus cache: saved only after a clean run, and pull requests (including from forks) can restore it, so it must be treated as public.
+- Repository configuration: anyone with write access to the repository can change `FUZZ_CRASH_AGE_RECIPIENT` or the workflow.
+- Bundle encryption algorithm: `age` X25519 is not post-quantum.
+
+---
+
 ## Response Timeline
 
 - **Initial Response**: Within 48 hours (best-effort)

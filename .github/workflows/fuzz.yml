@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       duration:
-        description: 'Fuzz duration per target (seconds)'
+        description: 'Fuzz duration per target (seconds, at most 14400)'
         required: false
         default: '300'
+      self_test:
+        description: 'Do not build or fuzz; exercise the abnormal-run path with dummy data'
+        required: false
+        type: boolean
+        default: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -21,9 +26,6 @@ jobs:
   fuzz-ml-kem:
     name: Fuzz ML-KEM ${{ matrix.target }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +43,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The job holds issues: write; keep the token out of .git/config.
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
@@ -51,6 +52,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: kylix-ml-kem/fuzz -> target
+          # A self-test skips the build, so its target directory must not
+          # become the cache that later runs restore.
+          save-if: ${{ github.event.inputs.self_test != 'true' }}
 
       - name: Install cargo-fuzz
         run: cargo install cargo-fuzz --version 0.13.2 --locked
@@ -63,8 +67,22 @@ jobs:
           restore-keys: |
             fuzz-corpus-ml-kem-${{ matrix.target }}-
 
+      # Built in its own step so compiler errors stay readable: the run step
+      # withholds all of its output, and no fuzz input is executed here. A
+      # self-test skips it so that it works even when a target does not compile.
+      - name: Build fuzz target
+        if: ${{ github.event.inputs.self_test != 'true' }}
+        working-directory: kylix-ml-kem
+        env:
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: cargo +nightly fuzz build "${FUZZ_TARGET}"
+
       - name: Run fuzzer
         id: fuzz
+        # A step timeout fails the job, so notify still runs; the 6 h job limit
+        # would cancel it instead. 270 min = the 14400 s duration cap in
+        # fuzz-run.sh + libFuzzer's 1200 s per-input timeout + 10 min of slack.
+        timeout-minutes: 270
         working-directory: kylix-ml-kem
         env:
           # Passed via env rather than inlined into the script so the dispatch
@@ -72,119 +90,49 @@ jobs:
           FUZZ_DURATION: ${{ github.event.inputs.duration || '300' }}
           FUZZ_TARGET: ${{ matrix.target }}
           FUZZ_MAX_LEN: ${{ matrix.max_len }}
-        run: |
-          if ! [[ "${FUZZ_DURATION}" =~ ^[1-9][0-9]{0,4}$ ]]; then
-            echo "::error::duration must be a positive integer number of seconds"
-            exit 1
-          fi
-          echo "Running ${FUZZ_TARGET} for ${FUZZ_DURATION} seconds (max_len ${FUZZ_MAX_LEN})..."
+          FUZZ_SELF_TEST: ${{ github.event.inputs.self_test || 'false' }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-run.sh"
 
-          # Run fuzzer with timeout, capture exit code
-          set +e
-          cargo +nightly fuzz run "${FUZZ_TARGET}" -- \
-            -max_total_time="${FUZZ_DURATION}" \
-            -max_len="${FUZZ_MAX_LEN}" \
-            -print_final_stats=1
-          FUZZ_EXIT_CODE=$?
-          set -e
+      - name: Encrypt crash bundle
+        id: bundle
+        # Keyed on the outcome, not on the abnormal output: a cancelled or
+        # timed-out run step may never write that output.
+        if: ${{ always() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
+        timeout-minutes: 10
+        working-directory: kylix-ml-kem
+        env:
+          FUZZ_CRASH_AGE_RECIPIENT: ${{ vars.FUZZ_CRASH_AGE_RECIPIENT }}
+          FUZZ_FAMILY: ml-kem
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-bundle.sh"
 
-          echo "exit_code=${FUZZ_EXIT_CODE}" >> "$GITHUB_OUTPUT"
-
-          # Check for crash artifacts
-          ARTIFACT_DIR="fuzz/artifacts/${FUZZ_TARGET}"
-          if [ -d "${ARTIFACT_DIR}" ]; then
-            CRASH_COUNT=$(find "${ARTIFACT_DIR}" -type f | wc -l)
-            echo "crash_count=${CRASH_COUNT}" >> "$GITHUB_OUTPUT"
-
-            if [ "$CRASH_COUNT" -gt 0 ]; then
-              echo "Found ${CRASH_COUNT} crash artifact(s)"
-
-              # Save crash info for issue creation. The command output must be
-              # redirected into $GITHUB_ENV as well; otherwise only the heredoc
-              # markers land there and the variables stay empty.
-              {
-                echo "CRASH_FILES<<EOF"
-                ls -la "${ARTIFACT_DIR}/"
-                echo "EOF"
-              } >> "$GITHUB_ENV"
-
-              # Get first crash file content (hex dump)
-              FIRST_CRASH=$(find "${ARTIFACT_DIR}" -type f | head -1)
-              if [ -n "$FIRST_CRASH" ]; then
-                {
-                  echo "CRASH_HEX<<EOF"
-                  xxd "$FIRST_CRASH" | head -50
-                  echo "EOF"
-                } >> "$GITHUB_ENV"
-              fi
-            fi
-          else
-            echo "crash_count=0" >> "$GITHUB_OUTPUT"
-          fi
-
-          exit $FUZZ_EXIT_CODE
-
-      - name: Upload crash artifacts
-        # Match the issue-creation gate: a bare failure() also fires on infra
-        # failures, when there is nothing to upload.
-        if: failure() && steps.fuzz.outputs.crash_count > 0
+      - name: Upload encrypted crash bundle
+        id: upload
+        if: ${{ always() && steps.bundle.outputs.bundle_ready == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: crash-ml-kem-${{ matrix.target }}-${{ github.run_id }}
-          path: kylix-ml-kem/fuzz/artifacts/${{ matrix.target }}/
-          if-no-files-found: ignore
+          name: crash-ml-kem-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.bundle.outputs.bundle_path }}
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Create issue on failure
-        # Only report a real crash: a bare failure() also fires on infra
-        # failures (checkout, toolchain, cargo-fuzz install, build).
-        if: failure() && steps.fuzz.outputs.crash_count > 0
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Summarize abnormal run
+        if: ${{ always() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
         env:
+          FUZZ_FAMILY: ml-kem
           FUZZ_TARGET: ${{ matrix.target }}
-        with:
-          script: |
-            const target = `ml-kem/${process.env.FUZZ_TARGET}`;
-            const title = `[Fuzz] Crash detected in ${target}`;
-            const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
-            const crashFiles = process.env.CRASH_FILES || 'No crash files found';
-            const crashHex = process.env.CRASH_HEX || 'No crash data available';
-
-            // Check for existing open issue
-            const issues = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'fuzz,bug',
-              per_page: 100
-            });
-
-            // Exact match: a substring test would let fuzz_verify match a
-            // fuzz_verify_bytes issue.
-            const existingIssue = issues.find(issue => issue.title === title);
-
-            if (existingIssue) {
-              // Add comment to existing issue
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existingIssue.number,
-                body: `## New crash detected\n\n**Run:** ${runUrl}\n**Date:** ${new Date().toISOString()}\n\n### Crash artifacts\n\`\`\`\n${crashFiles}\n\`\`\`\n\n### Sample crash input (hex)\n\`\`\`\n${crashHex}\n\`\`\``
-              });
-              console.log(`Added comment to existing issue #${existingIssue.number}`);
-            } else {
-              // Create new issue
-              await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title,
-                labels: ['fuzz', 'bug', 'security'],
-                body: `## Fuzz testing failure\n\n**Target:** \`${target}\`\n**Run:** ${runUrl}\n**Date:** ${new Date().toISOString()}\n\n### Crash artifacts\n\`\`\`\n${crashFiles}\n\`\`\`\n\n### Sample crash input (hex)\n\`\`\`\n${crashHex}\n\`\`\`\n\n### Reproduction\n\n\`\`\`bash\ncd kylix-ml-kem\ncargo +nightly fuzz run ${process.env.FUZZ_TARGET} fuzz/artifacts/${process.env.FUZZ_TARGET}/<crash-file>\n\`\`\`\n\n### Notes\n\n- Download the crash artifact from the workflow run\n- Investigate and fix the underlying issue\n- The crash input can be minimized with \`cargo fuzz tmin\``
-              });
-              console.log('Created new issue');
-            }
+          FUZZ_OUTCOME: ${{ steps.fuzz.outcome }}
+          FUZZ_ABNORMAL: ${{ steps.fuzz.outputs.abnormal }}
+          FUZZ_SELF_TEST: ${{ github.event.inputs.self_test || 'false' }}
+          BUNDLE_READY: ${{ steps.bundle.outputs.bundle_ready }}
+          BUNDLE_REASON: ${{ steps.bundle.outputs.bundle_reason }}
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-summary.sh"
 
       - name: Save corpus
-        if: always()
+        # Only after a clean run: pull requests, forks included, can restore
+        # this cache, so it must be treated as public.
+        if: success()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: kylix-ml-kem/fuzz/corpus/${{ matrix.target }}
@@ -193,9 +141,6 @@ jobs:
   fuzz-ml-dsa:
     name: Fuzz ML-DSA ${{ matrix.target }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -214,7 +159,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The job holds issues: write; keep the token out of .git/config.
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
@@ -224,6 +168,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: kylix-ml-dsa/fuzz -> target
+          # A self-test skips the build, so its target directory must not
+          # become the cache that later runs restore.
+          save-if: ${{ github.event.inputs.self_test != 'true' }}
 
       - name: Install cargo-fuzz
         run: cargo install cargo-fuzz --version 0.13.2 --locked
@@ -236,8 +183,22 @@ jobs:
           restore-keys: |
             fuzz-corpus-ml-dsa-${{ matrix.target }}-
 
+      # Built in its own step so compiler errors stay readable: the run step
+      # withholds all of its output, and no fuzz input is executed here. A
+      # self-test skips it so that it works even when a target does not compile.
+      - name: Build fuzz target
+        if: ${{ github.event.inputs.self_test != 'true' }}
+        working-directory: kylix-ml-dsa
+        env:
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: cargo +nightly fuzz build "${FUZZ_TARGET}"
+
       - name: Run fuzzer
         id: fuzz
+        # A step timeout fails the job, so notify still runs; the 6 h job limit
+        # would cancel it instead. 270 min = the 14400 s duration cap in
+        # fuzz-run.sh + libFuzzer's 1200 s per-input timeout + 10 min of slack.
+        timeout-minutes: 270
         working-directory: kylix-ml-dsa
         env:
           # Passed via env rather than inlined into the script so the dispatch
@@ -245,119 +206,49 @@ jobs:
           FUZZ_DURATION: ${{ github.event.inputs.duration || '300' }}
           FUZZ_TARGET: ${{ matrix.target }}
           FUZZ_MAX_LEN: ${{ matrix.max_len }}
-        run: |
-          if ! [[ "${FUZZ_DURATION}" =~ ^[1-9][0-9]{0,4}$ ]]; then
-            echo "::error::duration must be a positive integer number of seconds"
-            exit 1
-          fi
-          echo "Running ${FUZZ_TARGET} for ${FUZZ_DURATION} seconds (max_len ${FUZZ_MAX_LEN})..."
+          FUZZ_SELF_TEST: ${{ github.event.inputs.self_test || 'false' }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-run.sh"
 
-          # Run fuzzer with timeout, capture exit code
-          set +e
-          cargo +nightly fuzz run "${FUZZ_TARGET}" -- \
-            -max_total_time="${FUZZ_DURATION}" \
-            -max_len="${FUZZ_MAX_LEN}" \
-            -print_final_stats=1
-          FUZZ_EXIT_CODE=$?
-          set -e
+      - name: Encrypt crash bundle
+        id: bundle
+        # Keyed on the outcome, not on the abnormal output: a cancelled or
+        # timed-out run step may never write that output.
+        if: ${{ always() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
+        timeout-minutes: 10
+        working-directory: kylix-ml-dsa
+        env:
+          FUZZ_CRASH_AGE_RECIPIENT: ${{ vars.FUZZ_CRASH_AGE_RECIPIENT }}
+          FUZZ_FAMILY: ml-dsa
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-bundle.sh"
 
-          echo "exit_code=${FUZZ_EXIT_CODE}" >> "$GITHUB_OUTPUT"
-
-          # Check for crash artifacts
-          ARTIFACT_DIR="fuzz/artifacts/${FUZZ_TARGET}"
-          if [ -d "${ARTIFACT_DIR}" ]; then
-            CRASH_COUNT=$(find "${ARTIFACT_DIR}" -type f | wc -l)
-            echo "crash_count=${CRASH_COUNT}" >> "$GITHUB_OUTPUT"
-
-            if [ "$CRASH_COUNT" -gt 0 ]; then
-              echo "Found ${CRASH_COUNT} crash artifact(s)"
-
-              # Save crash info for issue creation. The command output must be
-              # redirected into $GITHUB_ENV as well; otherwise only the heredoc
-              # markers land there and the variables stay empty.
-              {
-                echo "CRASH_FILES<<EOF"
-                ls -la "${ARTIFACT_DIR}/"
-                echo "EOF"
-              } >> "$GITHUB_ENV"
-
-              # Get first crash file content (hex dump)
-              FIRST_CRASH=$(find "${ARTIFACT_DIR}" -type f | head -1)
-              if [ -n "$FIRST_CRASH" ]; then
-                {
-                  echo "CRASH_HEX<<EOF"
-                  xxd "$FIRST_CRASH" | head -50
-                  echo "EOF"
-                } >> "$GITHUB_ENV"
-              fi
-            fi
-          else
-            echo "crash_count=0" >> "$GITHUB_OUTPUT"
-          fi
-
-          exit $FUZZ_EXIT_CODE
-
-      - name: Upload crash artifacts
-        # Match the issue-creation gate: a bare failure() also fires on infra
-        # failures, when there is nothing to upload.
-        if: failure() && steps.fuzz.outputs.crash_count > 0
+      - name: Upload encrypted crash bundle
+        id: upload
+        if: ${{ always() && steps.bundle.outputs.bundle_ready == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: crash-ml-dsa-${{ matrix.target }}-${{ github.run_id }}
-          path: kylix-ml-dsa/fuzz/artifacts/${{ matrix.target }}/
-          if-no-files-found: ignore
+          name: crash-ml-dsa-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.bundle.outputs.bundle_path }}
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Create issue on failure
-        # Only report a real crash: a bare failure() also fires on infra
-        # failures (checkout, toolchain, cargo-fuzz install, build).
-        if: failure() && steps.fuzz.outputs.crash_count > 0
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Summarize abnormal run
+        if: ${{ always() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
         env:
+          FUZZ_FAMILY: ml-dsa
           FUZZ_TARGET: ${{ matrix.target }}
-        with:
-          script: |
-            const target = `ml-dsa/${process.env.FUZZ_TARGET}`;
-            const title = `[Fuzz] Crash detected in ${target}`;
-            const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
-            const crashFiles = process.env.CRASH_FILES || 'No crash files found';
-            const crashHex = process.env.CRASH_HEX || 'No crash data available';
-
-            // Check for existing open issue
-            const issues = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'fuzz,bug',
-              per_page: 100
-            });
-
-            // Exact match: a substring test would let fuzz_verify match a
-            // fuzz_verify_bytes issue.
-            const existingIssue = issues.find(issue => issue.title === title);
-
-            if (existingIssue) {
-              // Add comment to existing issue
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existingIssue.number,
-                body: `## New crash detected\n\n**Run:** ${runUrl}\n**Date:** ${new Date().toISOString()}\n\n### Crash artifacts\n\`\`\`\n${crashFiles}\n\`\`\`\n\n### Sample crash input (hex)\n\`\`\`\n${crashHex}\n\`\`\``
-              });
-              console.log(`Added comment to existing issue #${existingIssue.number}`);
-            } else {
-              // Create new issue
-              await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title,
-                labels: ['fuzz', 'bug', 'security'],
-                body: `## Fuzz testing failure\n\n**Target:** \`${target}\`\n**Run:** ${runUrl}\n**Date:** ${new Date().toISOString()}\n\n### Crash artifacts\n\`\`\`\n${crashFiles}\n\`\`\`\n\n### Sample crash input (hex)\n\`\`\`\n${crashHex}\n\`\`\`\n\n### Reproduction\n\n\`\`\`bash\ncd kylix-ml-dsa\ncargo +nightly fuzz run ${process.env.FUZZ_TARGET} fuzz/artifacts/${process.env.FUZZ_TARGET}/<crash-file>\n\`\`\`\n\n### Notes\n\n- Download the crash artifact from the workflow run\n- Investigate and fix the underlying issue\n- The crash input can be minimized with \`cargo fuzz tmin\``
-              });
-              console.log('Created new issue');
-            }
+          FUZZ_OUTCOME: ${{ steps.fuzz.outcome }}
+          FUZZ_ABNORMAL: ${{ steps.fuzz.outputs.abnormal }}
+          FUZZ_SELF_TEST: ${{ github.event.inputs.self_test || 'false' }}
+          BUNDLE_READY: ${{ steps.bundle.outputs.bundle_ready }}
+          BUNDLE_REASON: ${{ steps.bundle.outputs.bundle_reason }}
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-summary.sh"
 
       - name: Save corpus
-        if: always()
+        # Only after a clean run: pull requests, forks included, can restore
+        # this cache, so it must be treated as public.
+        if: success()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: kylix-ml-dsa/fuzz/corpus/${{ matrix.target }}
@@ -366,9 +257,6 @@ jobs:
   fuzz-slh-dsa:
     name: Fuzz SLH-DSA ${{ matrix.target }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -387,7 +275,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The job holds issues: write; keep the token out of .git/config.
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
@@ -397,6 +284,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: kylix-slh-dsa/fuzz -> target
+          # A self-test skips the build, so its target directory must not
+          # become the cache that later runs restore.
+          save-if: ${{ github.event.inputs.self_test != 'true' }}
 
       - name: Install cargo-fuzz
         run: cargo install cargo-fuzz --version 0.13.2 --locked
@@ -410,9 +300,24 @@ jobs:
             fuzz-corpus-slh-dsa-${{ matrix.target }}-
 
       # The variant features (slh-dsa-shake-128f, slh-dsa-sha2-128f) are wired in
-      # kylix-slh-dsa/fuzz/Cargo.toml, so no --features flag is passed here.
+      # kylix-slh-dsa/fuzz/Cargo.toml, so no --features flag is passed to the
+      # build or the run.
+      # Built in its own step so compiler errors stay readable: the run step
+      # withholds all of its output, and no fuzz input is executed here. A
+      # self-test skips it so that it works even when a target does not compile.
+      - name: Build fuzz target
+        if: ${{ github.event.inputs.self_test != 'true' }}
+        working-directory: kylix-slh-dsa
+        env:
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: cargo +nightly fuzz build "${FUZZ_TARGET}"
+
       - name: Run fuzzer
         id: fuzz
+        # A step timeout fails the job, so notify still runs; the 6 h job limit
+        # would cancel it instead. 270 min = the 14400 s duration cap in
+        # fuzz-run.sh + libFuzzer's 1200 s per-input timeout + 10 min of slack.
+        timeout-minutes: 270
         working-directory: kylix-slh-dsa
         env:
           # Passed via env rather than inlined into the script so the dispatch
@@ -420,120 +325,109 @@ jobs:
           FUZZ_DURATION: ${{ github.event.inputs.duration || '300' }}
           FUZZ_TARGET: ${{ matrix.target }}
           FUZZ_MAX_LEN: ${{ matrix.max_len }}
-        run: |
-          if ! [[ "${FUZZ_DURATION}" =~ ^[1-9][0-9]{0,4}$ ]]; then
-            echo "::error::duration must be a positive integer number of seconds"
-            exit 1
-          fi
-          echo "Running ${FUZZ_TARGET} for ${FUZZ_DURATION} seconds (max_len ${FUZZ_MAX_LEN})..."
+          FUZZ_SELF_TEST: ${{ github.event.inputs.self_test || 'false' }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-run.sh"
 
-          # Run fuzzer with timeout, capture exit code
-          set +e
-          cargo +nightly fuzz run "${FUZZ_TARGET}" -- \
-            -max_total_time="${FUZZ_DURATION}" \
-            -max_len="${FUZZ_MAX_LEN}" \
-            -print_final_stats=1
-          FUZZ_EXIT_CODE=$?
-          set -e
+      - name: Encrypt crash bundle
+        id: bundle
+        # Keyed on the outcome, not on the abnormal output: a cancelled or
+        # timed-out run step may never write that output.
+        if: ${{ always() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
+        timeout-minutes: 10
+        working-directory: kylix-slh-dsa
+        env:
+          FUZZ_CRASH_AGE_RECIPIENT: ${{ vars.FUZZ_CRASH_AGE_RECIPIENT }}
+          FUZZ_FAMILY: slh-dsa
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-bundle.sh"
 
-          echo "exit_code=${FUZZ_EXIT_CODE}" >> "$GITHUB_OUTPUT"
-
-          # Check for crash artifacts
-          ARTIFACT_DIR="fuzz/artifacts/${FUZZ_TARGET}"
-          if [ -d "${ARTIFACT_DIR}" ]; then
-            CRASH_COUNT=$(find "${ARTIFACT_DIR}" -type f | wc -l)
-            echo "crash_count=${CRASH_COUNT}" >> "$GITHUB_OUTPUT"
-
-            if [ "$CRASH_COUNT" -gt 0 ]; then
-              echo "Found ${CRASH_COUNT} crash artifact(s)"
-
-              # Save crash info for issue creation. The command output must be
-              # redirected into $GITHUB_ENV as well; otherwise only the heredoc
-              # markers land there and the variables stay empty.
-              {
-                echo "CRASH_FILES<<EOF"
-                ls -la "${ARTIFACT_DIR}/"
-                echo "EOF"
-              } >> "$GITHUB_ENV"
-
-              # Get first crash file content (hex dump)
-              FIRST_CRASH=$(find "${ARTIFACT_DIR}" -type f | head -1)
-              if [ -n "$FIRST_CRASH" ]; then
-                {
-                  echo "CRASH_HEX<<EOF"
-                  xxd "$FIRST_CRASH" | head -50
-                  echo "EOF"
-                } >> "$GITHUB_ENV"
-              fi
-            fi
-          else
-            echo "crash_count=0" >> "$GITHUB_OUTPUT"
-          fi
-
-          exit $FUZZ_EXIT_CODE
-
-      - name: Upload crash artifacts
-        # Match the issue-creation gate: a bare failure() also fires on infra
-        # failures, when there is nothing to upload.
-        if: failure() && steps.fuzz.outputs.crash_count > 0
+      - name: Upload encrypted crash bundle
+        id: upload
+        if: ${{ always() && steps.bundle.outputs.bundle_ready == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: crash-slh-dsa-${{ matrix.target }}-${{ github.run_id }}
-          path: kylix-slh-dsa/fuzz/artifacts/${{ matrix.target }}/
-          if-no-files-found: ignore
+          name: crash-slh-dsa-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.bundle.outputs.bundle_path }}
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Create issue on failure
-        # Only report a real crash: a bare failure() also fires on infra
-        # failures (checkout, toolchain, cargo-fuzz install, build).
-        if: failure() && steps.fuzz.outputs.crash_count > 0
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Summarize abnormal run
+        if: ${{ always() && (steps.fuzz.outcome == 'failure' || steps.fuzz.outcome == 'cancelled') }}
         env:
+          FUZZ_FAMILY: slh-dsa
           FUZZ_TARGET: ${{ matrix.target }}
-        with:
-          script: |
-            const target = `slh-dsa/${process.env.FUZZ_TARGET}`;
-            const title = `[Fuzz] Crash detected in ${target}`;
-            const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
-            const crashFiles = process.env.CRASH_FILES || 'No crash files found';
-            const crashHex = process.env.CRASH_HEX || 'No crash data available';
-
-            // Check for existing open issue
-            const issues = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'fuzz,bug',
-              per_page: 100
-            });
-
-            // Exact match: a substring test would let fuzz_verify match a
-            // fuzz_verify_bytes issue.
-            const existingIssue = issues.find(issue => issue.title === title);
-
-            if (existingIssue) {
-              // Add comment to existing issue
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existingIssue.number,
-                body: `## New crash detected\n\n**Run:** ${runUrl}\n**Date:** ${new Date().toISOString()}\n\n### Crash artifacts\n\`\`\`\n${crashFiles}\n\`\`\`\n\n### Sample crash input (hex)\n\`\`\`\n${crashHex}\n\`\`\``
-              });
-              console.log(`Added comment to existing issue #${existingIssue.number}`);
-            } else {
-              // Create new issue
-              await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title,
-                labels: ['fuzz', 'bug', 'security'],
-                body: `## Fuzz testing failure\n\n**Target:** \`${target}\`\n**Run:** ${runUrl}\n**Date:** ${new Date().toISOString()}\n\n### Crash artifacts\n\`\`\`\n${crashFiles}\n\`\`\`\n\n### Sample crash input (hex)\n\`\`\`\n${crashHex}\n\`\`\`\n\n### Reproduction\n\n\`\`\`bash\ncd kylix-slh-dsa\ncargo +nightly fuzz run ${process.env.FUZZ_TARGET} fuzz/artifacts/${process.env.FUZZ_TARGET}/<crash-file>\n\`\`\`\n\n### Notes\n\n- Download the crash artifact from the workflow run\n- Investigate and fix the underlying issue\n- The crash input can be minimized with \`cargo fuzz tmin\``
-              });
-              console.log('Created new issue');
-            }
+          FUZZ_OUTCOME: ${{ steps.fuzz.outcome }}
+          FUZZ_ABNORMAL: ${{ steps.fuzz.outputs.abnormal }}
+          FUZZ_SELF_TEST: ${{ github.event.inputs.self_test || 'false' }}
+          BUNDLE_READY: ${{ steps.bundle.outputs.bundle_ready }}
+          BUNDLE_REASON: ${{ steps.bundle.outputs.bundle_reason }}
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/fuzz-summary.sh"
 
       - name: Save corpus
-        if: always()
+        # Only after a clean run: pull requests, forks included, can restore
+        # this cache, so it must be treated as public.
+        if: success()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: kylix-slh-dsa/fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-slh-dsa-${{ matrix.target }}-${{ github.run_id }}
+
+  notify:
+    name: Report failed fuzz run
+    needs: [fuzz-ml-kem, fuzz-ml-dsa, fuzz-slh-dsa]
+    if: ${{ failure() && github.event.inputs.self_test != 'true' }}
+    runs-on: ubuntu-latest
+    # The workflow's only write scope sits in a job that checks out nothing and
+    # runs no fuzz target.
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the notification issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // The issue is public: fixed text and the run URL only, never
+            // anything a fuzz job produced.
+            const title = '[Fuzz] Fuzz workflow run failed';
+            const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}/attempts/${process.env.GITHUB_RUN_ATTEMPT}`;
+            const body = [
+              `A fuzz workflow run failed: ${runUrl}`,
+              '',
+              'This issue is a notification and carries no fuzz output. A failed run can be an infrastructure error or a fuzzer finding.',
+              '',
+              'Findings are handled privately as described in SECURITY.md. Do not post fuzz inputs, crash files, panic messages or backtraces here.'
+            ].join('\n');
+
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              per_page: 100
+            });
+
+            // Reuse only an issue this workflow's token opened: anyone can open
+            // an issue with the same title.
+            const existing = issues.find(issue =>
+              !issue.pull_request &&
+              issue.title === title &&
+              issue.user?.login === 'github-actions[bot]');
+
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body
+              });
+              console.log(`Commented on issue #${existing.number}`);
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                labels: ['fuzz'],
+                body
+              });
+              console.log('Opened the notification issue');
+            }
