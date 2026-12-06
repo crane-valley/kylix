@@ -23,7 +23,7 @@ macro_rules! define_slh_dsa_variant {
     ) => {
         extern crate alloc;
         use crate::sign::{
-            slh_keygen, slh_sign_with_prefix, slh_verify_with_prefix, PublicKey, SecretKey,
+            slh_keygen_into, slh_sign_with_prefix, slh_verify_with_prefix, PublicKey, SecretKey,
         };
         #[cfg(test)]
         use crate::sign::slh_verify;
@@ -31,7 +31,7 @@ macro_rules! define_slh_dsa_variant {
 
         use kylix_core::{Error, Result, Signer};
         use rand_core::CryptoRng;
-        use zeroize::{Zeroize, ZeroizeOnDrop};
+        use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
         /// Signing key (secret key).
         ///
@@ -134,6 +134,28 @@ macro_rules! define_slh_dsa_variant {
             }
         }
 
+        const _: () = assert!(SK_BYTES == 4 * N && PK_BYTES == 2 * N);
+
+        // Kept out of line, and owning every local that needs a wipe, so that
+        // `keygen` can hand its own return slot to this call. Inlined, or built
+        // through `SecretKey` and `write_to`, the seeds land in stack
+        // temporaries that are moved out and left unwiped (seen in release
+        // asm, panic=abort and panic=unwind).
+        #[inline(never)]
+        fn generate_keypair(rng: &mut impl CryptoRng) -> (SigningKey, VerificationKey) {
+            let mut sk = Zeroizing::new([0u8; SK_BYTES]);
+            let (sk_seed, rest) = sk.split_at_mut(N);
+            let (sk_prf, rest) = rest.split_at_mut(N);
+            let (pk_seed, pk_root) = rest.split_at_mut(N);
+            slh_keygen_into::<$hash_type, WOTS_LEN, H_PRIME, D>(
+                rng, sk_seed, sk_prf, pk_seed, pk_root,
+            );
+
+            let mut pk = [0u8; PK_BYTES];
+            pk.copy_from_slice(&sk[2 * N..]);
+            (SigningKey { bytes: *sk }, VerificationKey { bytes: pk })
+        }
+
         /// Algorithm marker type.
         pub struct $variant_name;
 
@@ -149,19 +171,7 @@ macro_rules! define_slh_dsa_variant {
             fn keygen(
                 rng: &mut impl CryptoRng,
             ) -> Result<(Self::SigningKey, Self::VerificationKey)> {
-                let (sk, pk) = slh_keygen::<$hash_type, N, WOTS_LEN, H_PRIME, D>(rng);
-
-                // Write directly into struct buffers to avoid intermediate copies
-                let mut signing_key = SigningKey {
-                    bytes: [0u8; SK_BYTES],
-                };
-                let mut verification_key = VerificationKey {
-                    bytes: [0u8; PK_BYTES],
-                };
-                sk.write_to(&mut signing_key.bytes);
-                pk.write_to(&mut verification_key.bytes);
-
-                Ok((signing_key, verification_key))
+                Ok(generate_keypair(rng))
             }
 
             #[allow(clippy::expect_used)] // infallible: SigningKey has correct fixed size

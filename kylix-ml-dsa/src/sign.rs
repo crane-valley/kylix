@@ -608,6 +608,24 @@ pub(crate) fn expand_s_into<const K: usize, const L: usize, const ETA: usize>(
 pub fn ml_dsa_keygen<const K: usize, const L: usize, const ETA: usize>(
     xi: &[u8; 32],
 ) -> (Vec<u8>, Vec<u8>) {
+    let eta_bytes = if ETA == 2 { 96 } else { 128 };
+    let mut sk = vec![0u8; 32 + 32 + 64 + (L + K) * eta_bytes + K * 416];
+    let mut pk = vec![0u8; 32 + K * 320];
+    ml_dsa_keygen_into::<K, L, ETA>(xi, &mut sk, &mut pk);
+    (sk, pk)
+}
+
+pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usize>(
+    xi: &[u8; 32],
+    sk: &mut [u8],
+    pk: &mut [u8],
+) {
+    let eta_bytes = if ETA == 2 { 96 } else { 128 };
+
+    // Checked before the first write so a wrong-sized buffer cannot panic
+    // with key bytes already in it.
+    assert!(sk.len() == 32 + 32 + 64 + (L + K) * eta_bytes + K * 416 && pk.len() == 32 + K * 320);
+
     // 1. Expand seed with domain separation: (rho, rho', K) = H(xi || k || l, 128)
     // Per FIPS 204 Algorithm 1, step 1
     let mut expanded = Zeroizing::new([0u8; 128]);
@@ -630,7 +648,12 @@ pub fn ml_dsa_keygen<const K: usize, const L: usize, const ETA: usize>(
     expand_s_into::<K, L, ETA>(&*rho_prime, &mut s1, &mut s2);
 
     // 4. Compute t = A * s1 + s2
-    let mut s1_ntt: Zeroizing<PolyVecL<L>> = s1.clone();
+    // Copied in place: `s1.clone()` builds the copy in a stack temporary that
+    // is moved into the `Zeroizing` and left unwiped (seen in release asm).
+    let mut s1_ntt = Zeroizing::new(PolyVecL::<L>::zero());
+    for (dst, src) in s1_ntt.polys.iter_mut().zip(s1.polys.iter()) {
+        dst.coeffs.copy_from_slice(&src.coeffs);
+    }
     s1_ntt.ntt();
 
     let mut t = Zeroizing::new(a.mul_vec(&s1_ntt));
@@ -654,55 +677,45 @@ pub fn ml_dsa_keygen<const K: usize, const L: usize, const ETA: usize>(
     }
 
     // 6. Pack public key: pk = rho || t1
-    let mut pk = Vec::with_capacity(32 + K * 320);
-    pk.extend_from_slice(&rho);
-    for i in 0..K {
-        let mut buf = [0u8; 320];
-        pack_t1(&t1.polys[i], &mut buf);
-        pk.extend_from_slice(&buf);
+    let (pk_rho, pk_t1) = pk.split_at_mut(32);
+    pk_rho.copy_from_slice(&rho);
+    for (poly, out) in t1.polys.iter().zip(pk_t1.chunks_exact_mut(320)) {
+        pack_t1(poly, out);
     }
 
     // 7. Compute tr = H(pk)
-    let tr = hash_pk(&pk);
+    let tr = hash_pk(pk);
 
     // 8. Pack secret key: sk = rho || K || tr || s1 || s2 || t0
-    let eta_bytes = if ETA == 2 { 96 } else { 128 };
-    let sk_size = 32 + 32 + 64 + L * eta_bytes + K * eta_bytes + K * 416;
-    let mut sk = Vec::with_capacity(sk_size);
+    let (sk_rho, rest) = sk.split_at_mut(32);
+    let (sk_key, rest) = rest.split_at_mut(32);
+    let (sk_tr, rest) = rest.split_at_mut(64);
+    let (sk_s1, rest) = rest.split_at_mut(L * eta_bytes);
+    let (sk_s2, sk_t0) = rest.split_at_mut(K * eta_bytes);
 
-    sk.extend_from_slice(&rho);
-    sk.extend_from_slice(&*key_k);
-    sk.extend_from_slice(&tr);
+    sk_rho.copy_from_slice(&rho);
+    sk_key.copy_from_slice(&*key_k);
+    sk_tr.copy_from_slice(&tr);
 
-    // Pack s1 and s2 using a single reusable buffer
-    let mut eta_buf = Zeroizing::new(vec![0u8; eta_bytes]);
-    for i in 0..L {
+    for (poly, out) in s1.polys.iter().zip(sk_s1.chunks_exact_mut(eta_bytes)) {
         if ETA == 2 {
-            pack_eta2(&s1.polys[i], &mut eta_buf);
+            pack_eta2(poly, out);
         } else {
-            pack_eta4(&s1.polys[i], &mut eta_buf);
+            pack_eta4(poly, out);
         }
-        sk.extend_from_slice(&eta_buf);
     }
 
-    // Pack s2
-    for i in 0..K {
+    for (poly, out) in s2.polys.iter().zip(sk_s2.chunks_exact_mut(eta_bytes)) {
         if ETA == 2 {
-            pack_eta2(&s2.polys[i], &mut eta_buf);
+            pack_eta2(poly, out);
         } else {
-            pack_eta4(&s2.polys[i], &mut eta_buf);
+            pack_eta4(poly, out);
         }
-        sk.extend_from_slice(&eta_buf);
     }
 
-    // Pack t0
-    for i in 0..K {
-        let mut buf = Zeroizing::new([0u8; 416]);
-        pack_t0(&t0.polys[i], &mut *buf);
-        sk.extend_from_slice(&*buf);
+    for (poly, out) in t0.polys.iter().zip(sk_t0.chunks_exact_mut(416)) {
+        pack_t0(poly, out);
     }
-
-    (sk, pk)
 }
 
 // ---------------------------------------------------------------------------
