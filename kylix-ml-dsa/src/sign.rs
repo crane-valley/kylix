@@ -1401,6 +1401,182 @@ mod tests {
         );
     }
 
+    // Expected digests are SHA3-256 of the signatures produced by OpenSSL 3.5.9:
+    // `openssl genpkey -algorithm ML-DSA-<n> -pkeyopt hexseed:<xi>`, then
+    // `openssl pkeyutl -sign -rawin -pkeyopt deterministic:1` over the message.
+    fn assert_sign_digest<
+        const K: usize,
+        const L: usize,
+        const ETA: usize,
+        const BETA: i32,
+        const GAMMA1: i32,
+        const GAMMA2: i32,
+        const TAU: usize,
+        const OMEGA: usize,
+        const C_TILDE_BYTES: usize,
+    >(
+        xi_prefix: [u8; 2],
+        message: &[u8],
+        sig_sha3_256: &str,
+    ) {
+        let mut xi = [0u8; 32];
+        xi[..2].copy_from_slice(&xi_prefix);
+        let (sk, _) = ml_dsa_keygen::<K, L, ETA>(&xi);
+        let sig =
+            ml_dsa_sign_with_prefix::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+                &sk,
+                &[0, 0],
+                message,
+                &[0u8; 32],
+            )
+            .unwrap();
+        assert_eq!(
+            core::str::from_utf8(&sha3_256_hex(&sig)).unwrap(),
+            sig_sha3_256,
+            "signature mismatch for K={K}"
+        );
+    }
+
+    // Signing this input rejects an attempt on ||c*t0||_inf >= gamma2 before it
+    // emits the signature. The bound is unreachable for ML-DSA-65/87, where
+    // tau * 2^12 < gamma2.
+    #[test]
+    fn test_sign_ct0_rejection_matches_openssl_44() {
+        assert_sign_digest::<4, 4, 2, 78, { 1 << 17 }, 95_232, 39, 80, 32>(
+            [0x05, 0x5a],
+            &34_754u64.to_le_bytes(),
+            "306fe05785ae406452b44c724fbcb22603cfbe16843b0aeba4fcbbb60cbd3b01",
+        );
+    }
+
+    // Signing each of these inputs rejects an attempt with OMEGA + 1 hints before
+    // it emits the signature.
+    #[test]
+    fn test_sign_hint_count_rejection_matches_openssl_44() {
+        assert_sign_digest::<4, 4, 2, 78, { 1 << 17 }, 95_232, 39, 80, 32>(
+            [0x0d, 0x5a],
+            &3u64.to_le_bytes(),
+            "d1b7486e62a4c486b0cd4b8b0ed08b1df69a0c173a0c52792cf40c4ef208722e",
+        );
+    }
+
+    #[test]
+    fn test_sign_hint_count_rejection_matches_openssl_65() {
+        assert_sign_digest::<6, 5, 4, 196, { 1 << 19 }, 261_888, 49, 55, 48>(
+            [0x02, 0x5a],
+            &78u64.to_le_bytes(),
+            "43b4860ed89bc7d149d90e4c61dbb000f45aaf80906d89fa99a3bd714a21e26c",
+        );
+    }
+
+    #[test]
+    fn test_sign_hint_count_rejection_matches_openssl_87() {
+        assert_sign_digest::<8, 7, 2, 120, { 1 << 19 }, 261_888, 60, 75, 64>(
+            [0x09, 0x5a],
+            &195u64.to_le_bytes(),
+            "f319399e89ec94ed184cafd0f9be863819d0ca55501cb5b7b4bf548717e4c78e",
+        );
+    }
+
+    fn zero_t1_signature<
+        const K: usize,
+        const L: usize,
+        const GAMMA1: i32,
+        const GAMMA2: i32,
+        const OMEGA: usize,
+        const C_TILDE_BYTES: usize,
+    >(
+        pk: &[u8],
+        message: &[u8],
+        z00: i32,
+    ) -> Vec<u8> {
+        let rho: [u8; 32] = pk[..32].try_into().unwrap();
+        let mut z = PolyVecL::<L>::zero();
+        z.polys[0].coeffs[0] = z00;
+
+        let mut z_hat = z.clone();
+        z_hat.ntt();
+        let mut w = expand_a::<K, L>(&rho).mul_vec(&z_hat);
+        w.reduce();
+        w.inv_ntt();
+        w.caddq();
+        let mut w1 = PolyVecK::<K>::zero();
+        for i in 0..K {
+            for j in 0..N {
+                w1.polys[i].coeffs[j] = highbits(freeze(w.polys[i].coeffs[j]), GAMMA2);
+            }
+        }
+
+        let mu = hash_message_parts(&hash_pk(pk), &[], message);
+        let mut c_tilde = [0u8; 64];
+        h2(&mu, &encode_w1::<K>(&w1, GAMMA2), &mut c_tilde);
+
+        let gamma1_bits = if GAMMA1 == 1 << 17 { 17 } else { 19 };
+        encode_signature::<K, L, OMEGA, C_TILDE_BYTES>(
+            &c_tilde[..C_TILDE_BYTES],
+            &z,
+            &vec![0u8; OMEGA + K],
+            gamma1_bits,
+        )
+    }
+
+    fn assert_verify_enforces_z_norm_bound<
+        const K: usize,
+        const L: usize,
+        const BETA: i32,
+        const GAMMA1: i32,
+        const GAMMA2: i32,
+        const TAU: usize,
+        const OMEGA: usize,
+        const C_TILDE_BYTES: usize,
+    >() {
+        // With t1 = 0 the verifier's w' = A*z does not depend on the challenge,
+        // so a signature built for any z passes every check except the z norm.
+        let mut pk = vec![0u8; 32 + K * 320];
+        pk[..32].fill(0x5a);
+        let expanded = expand_verification_key::<K, L>(&pk).unwrap();
+        let message = b"z norm bound";
+
+        for (z00, accepted) in [
+            (GAMMA1 - BETA - 1, true),
+            (GAMMA1 - BETA, false),
+            (-(GAMMA1 - BETA - 1), true),
+            (-(GAMMA1 - BETA), false),
+        ] {
+            let sig =
+                zero_t1_signature::<K, L, GAMMA1, GAMMA2, OMEGA, C_TILDE_BYTES>(&pk, message, z00);
+            assert_eq!(
+                ml_dsa_verify::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+                    &pk, message, &sig
+                ),
+                accepted,
+                "verify, K={K}, z={z00}"
+            );
+            assert_eq!(
+                ml_dsa_verify_expanded::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+                    &expanded, message, &sig
+                ),
+                accepted,
+                "verify_expanded, K={K}, z={z00}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_verify_enforces_z_norm_bound_44() {
+        assert_verify_enforces_z_norm_bound::<4, 4, 78, { 1 << 17 }, 95_232, 39, 80, 32>();
+    }
+
+    #[test]
+    fn test_verify_enforces_z_norm_bound_65() {
+        assert_verify_enforces_z_norm_bound::<6, 5, 196, { 1 << 19 }, 261_888, 49, 55, 48>();
+    }
+
+    #[test]
+    fn test_verify_enforces_z_norm_bound_87() {
+        assert_verify_enforces_z_norm_bound::<8, 7, 120, { 1 << 19 }, 261_888, 60, 75, 64>();
+    }
+
     // -----------------------------------------------------------------------
     // validate_hints tests
     // -----------------------------------------------------------------------
