@@ -70,6 +70,13 @@ pub trait Kem {
     /// # Returns
     ///
     /// A tuple of (ciphertext, shared_secret).
+    ///
+    /// # Errors
+    ///
+    /// ML-KEM returns `Error::EncodingError` if any 12-bit coefficient decoded
+    /// from `ek` is greater than or equal to `q` (FIPS 203 modulus check).
+    /// Length errors cannot occur because typed keys enforce lengths at
+    /// `from_bytes`.
     fn encaps(
         ek: &Self::EncapsulationKey,
         rng: &mut impl CryptoRng,
@@ -92,6 +99,15 @@ pub trait Kem {
     /// chosen-ciphertext attacks. Invalid ciphertexts should
     /// produce a pseudorandom shared secret derived from the
     /// private key and ciphertext.
+    ///
+    /// # Errors
+    ///
+    /// ML-KEM returns `Error::EncodingError` if the `H(ek)` stored in `dk` does
+    /// not match the embedded encapsulation key, or if an embedded
+    /// encapsulation-key coefficient is greater than or equal to `q`. An
+    /// invalid ciphertext is not an error (implicit rejection returns `Ok` with
+    /// a pseudorandom shared secret), and length errors cannot occur because
+    /// typed keys and ciphertexts enforce lengths at `from_bytes`.
     fn decaps(dk: &Self::DecapsulationKey, ct: &Self::Ciphertext) -> Result<Self::SharedSecret>;
 }
 
@@ -149,6 +165,22 @@ pub trait Signer {
     /// # Returns
     ///
     /// The signature.
+    ///
+    /// # Deterministic signing
+    ///
+    /// Implementations sign deterministically (`rnd = 0` in ML-DSA,
+    /// `opt_rand = PK.seed` in SLH-DSA), so the same key and message always
+    /// yield the same signature. Deterministic signing gives up the extra
+    /// protection hedged signing (the FIPS 204/205 default) provides against
+    /// fault-injection and some side-channel attacks; the public API has no
+    /// hedged-signing or context-string option.
+    ///
+    /// # Errors
+    ///
+    /// SLH-DSA does not return an error. ML-DSA returns `Error::EncodingError` if
+    /// rejection sampling exceeds its fixed cap on attempts, which is not expected
+    /// for a well-formed key. Length errors cannot occur because typed keys enforce
+    /// lengths at `from_bytes`.
     fn sign(sk: &Self::SigningKey, message: &[u8]) -> Result<Self::Signature>;
 
     /// Verify a signature.
@@ -162,6 +194,12 @@ pub trait Signer {
     /// # Returns
     ///
     /// `Ok(())` if the signature is valid, `Err(Error::VerificationFailed)` otherwise.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Error::VerificationFailed` if the signature is invalid. Length
+    /// errors cannot occur because typed keys and signatures enforce lengths at
+    /// `from_bytes`.
     fn verify(
         pk: &Self::VerificationKey,
         message: &[u8],

@@ -47,9 +47,12 @@ See [SECURITY.md](SECURITY.md) for security policy and vulnerability reporting.
 
 ## Installation
 
-The workspace is distributed from this repository rather than crates.io. Add
-the Git dependency to your `Cargo.toml` and pin a `rev` for reproducible
-builds (replace `<commit>` with the full hash of the commit you want):
+The Kylix crates were removed from crates.io, and the workspace is
+distributed from this repository as source only. This project publishes no
+code on crates.io, so do not assume any `kylix-*` crate there comes from
+this project (see [SECURITY.md](SECURITY.md)). Add the Git dependency to
+your `Cargo.toml` and pin a `rev` for reproducible builds (replace
+`<commit>` with the full hash of the commit you want):
 
 ```toml
 [dependencies]
@@ -151,6 +154,8 @@ fn main() -> kylix_pqc::Result<()> {
     Ok(())
 }
 ```
+
+The `Signer::sign` implementations for ML-DSA and SLH-DSA sign deterministically (`rnd` set to 32 zero bytes in ML-DSA; `opt_rand = PK.seed` in SLH-DSA), so signing the same message with the same key always yields the same signature. Both FIPS 204 and FIPS 205 make hedged (randomized) signing the default, and deterministic signing gives up the extra protection hedging provides against fault-injection and some side-channel attacks; hedged signing and context strings are not exposed by the public API (tracked in [PLANS.md](PLANS.md)).
 
 ## Command-Line Interface
 

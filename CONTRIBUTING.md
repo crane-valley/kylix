@@ -6,8 +6,8 @@ Thanks for contributing.
 
 - Keep changes focused and scoped to a single concern when possible.
 - Update docs and tests alongside behavior changes.
-- Follow the security guidance in [SECURITY.md](SECURITY.md) when handling keys,
-  seeds, or other sensitive material.
+- Follow the "Security: Handling Sensitive Data" section in [CLAUDE.md](CLAUDE.md)
+  when handling keys, seeds, or other sensitive material.
 
 ## Required Checks
 
@@ -18,6 +18,27 @@ cargo fmt --all
 cargo clippy --all-targets --all-features -- -D warnings
 cargo clippy --all-targets --no-default-features -- -D warnings
 cargo test --workspace --all-features
+```
+
+CI runs `cargo fmt --all --check` (instead of `cargo fmt --all`) and also fails a PR on the documentation, MSRV (`1.75`), `no_std`, and `wasm32` SIMD128 checks below, as well as tests at `opt-level` 0 and `z`, the `cargo audit` job, and the constant-time (dudect) gate (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
+
+```sh
+RUSTDOCFLAGS=-Dwarnings cargo doc --all-features --no-deps
+cargo +1.75 check --workspace --all-features --exclude kylix-test-util
+
+KEM=ml-kem-512,ml-kem-768,ml-kem-1024
+DSA=ml-dsa-44,ml-dsa-65,ml-dsa-87
+cargo build --package kylix-core --no-default-features --target thumbv7em-none-eabi
+cargo build --package kylix-ml-kem --no-default-features --features "$KEM" --target thumbv7em-none-eabi
+cargo build --package kylix-ml-dsa --no-default-features --features "$DSA" --target thumbv7em-none-eabi
+cargo build --package kylix-slh-dsa --no-default-features --features slh-dsa-shake-128f --target thumbv7em-none-eabi
+cargo build --package kylix-pqc --no-default-features --features ml-kem,ml-dsa,slh-dsa --target thumbv7em-none-eabi
+cargo build --package kylix-core --no-default-features --target aarch64-unknown-none-softfloat
+cargo build --package kylix-ml-kem --no-default-features --features "simd,$KEM" --target aarch64-unknown-none-softfloat
+cargo build --package kylix-ml-dsa --no-default-features --features "simd,$DSA" --target aarch64-unknown-none-softfloat
+cargo build --package kylix-pqc --no-default-features --features ml-kem,ml-dsa,slh-dsa --target aarch64-unknown-none-softfloat
+
+RUSTFLAGS="-Dwarnings -C target-feature=+simd128" cargo check --package kylix-ml-dsa --no-default-features --features simd,ml-dsa-44,ml-dsa-65,ml-dsa-87 --target wasm32-unknown-unknown
 ```
 
 If your change touches `no_std` behavior or feature gating, also verify the

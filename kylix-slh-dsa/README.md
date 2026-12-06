@@ -47,6 +47,8 @@ let signature = SlhDsaShake128f::sign(&sk, message).unwrap();
 assert!(SlhDsaShake128f::verify(&pk, message, &signature).is_ok());
 ```
 
+`Signer::sign` uses the deterministic variant of FIPS 205 (`opt_rand = PK.seed`), so signing the same message with the same key always yields the same signature. Unlike the hedged (randomized) signing default in FIPS 205, deterministic signing gives up extra protection against fault-injection and some side-channel attacks; hedged signing and context strings are not available in the public API (tracked in PLANS.md).
+
 ### Parallel Signing
 
 Enable the `parallel` feature for faster signing via multi-threaded FORS computation:

@@ -50,6 +50,8 @@ let signature = MlDsa65::sign(&sk, message).unwrap();
 assert!(MlDsa65::verify(&pk, message, &signature).is_ok());
 ```
 
+`Signer::sign` uses the deterministic variant of FIPS 204 (`rnd = 0`, 32 zero bytes), so signing the same message with the same key always yields the same signature. Unlike the hedged (randomized) signing default in FIPS 204, deterministic signing gives up extra protection against fault-injection and some side-channel attacks; hedged signing and context strings are not available in the public API (tracked in PLANS.md).
+
 ### Expanded Verification (Batch Optimization)
 
 Pre-expand the verification key for faster repeated verification with the same public key:
