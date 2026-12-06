@@ -147,8 +147,8 @@ mod tests {
         // NTT followed by INVNTT returns original * R (Montgomery form)
         // This is the expected behavior - need from_mont to get back to normal form
         let mut poly = Poly::default();
-        for i in 0..256 {
-            poly.coeffs[i] = (i as i16) % 3329;
+        for (i, c) in poly.coeffs.iter_mut().enumerate() {
+            *c = (i as i16) % 3329;
         }
 
         // Store original
@@ -178,12 +178,8 @@ mod tests {
         let mut poly = Poly::default();
         ntt(&mut poly);
 
-        for i in 0..256 {
-            assert_eq!(
-                poly.coeffs[i], 0,
-                "NTT of zero polynomial should be zero at index {}",
-                i
-            );
+        for (i, &c) in poly.coeffs.iter().enumerate() {
+            assert_eq!(c, 0, "NTT of zero polynomial should be zero at index {}", i);
         }
     }
 
@@ -191,8 +187,8 @@ mod tests {
     fn test_ntt_inv_ntt_roundtrip_random_like() {
         // Use a deterministic "random-like" pattern
         let mut poly = Poly::default();
-        for i in 0..256 {
-            poly.coeffs[i] = ((i * 17 + 31) % 3329) as i16;
+        for (i, c) in poly.coeffs.iter_mut().enumerate() {
+            *c = ((i * 17 + 31) % 3329) as i16;
         }
 
         let mut original = Poly::default();
@@ -250,8 +246,8 @@ mod tests {
     #[test]
     fn test_ntt_modifies_polynomial() {
         let mut poly = Poly::default();
-        for i in 0..256 {
-            poly.coeffs[i] = 1; // All ones
+        for c in poly.coeffs.iter_mut() {
+            *c = 1; // All ones
         }
 
         let _original_sum: i32 = poly.coeffs.iter().map(|&x| x as i32).sum();
@@ -263,8 +259,8 @@ mod tests {
 
         // The values should have changed
         let mut same_count = 0;
-        for i in 0..256 {
-            if poly.coeffs[i] == 1 {
+        for &c in &poly.coeffs {
+            if c == 1 {
                 same_count += 1;
             }
         }
