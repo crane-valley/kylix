@@ -105,6 +105,7 @@ However, complete side-channel resistance is NOT guaranteed and depends on:
 2. **Memory Safety**: While Rust provides memory safety, `unsafe` code may exist.
 3. **Platform-Specific Leakage**: Cache, timing, power, or other side channels may exist.
 4. **Test Vectors**: Passing NIST test vectors does NOT imply real-world security.
+5. **Deterministic Signing**: `Signer::sign` signs deterministically (`rnd = 0` in ML-DSA, `opt_rand = PK.seed` in SLH-DSA), so signing the same message with the same key always yields the same signature. Unlike the hedged (randomized) signing default in FIPS 204 and FIPS 205, deterministic signing gives up extra protection against fault-injection and some side-channel attacks. Hedged signing and context-string options are not exposed in the public API (tracked in [PLANS.md](PLANS.md)).
 
 ---
 
@@ -112,7 +113,7 @@ However, complete side-channel resistance is NOT guaranteed and depends on:
 
 If you experiment with this library:
 
-1. Use a cryptographically secure random number generator (e.g., `OsRng`).
+1. Use a cryptographically secure random number generator (e.g., `rand::rng()` from `rand` 0.9; `OsRng` does not implement `rand_core` 0.9 `CryptoRng` and cannot be passed directly).
 2. Keep sensitive material in memory for the minimum required time.
 3. Ensure zeroization is triggered where applicable.
 4. Keep dependencies and the library itself up to date.

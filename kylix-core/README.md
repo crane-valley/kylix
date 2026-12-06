@@ -25,6 +25,7 @@ Compile-time code generation for lattice-based cryptography:
 | Macro | Purpose |
 |-------|---------|
 | `define_barrett_reduce!` | Barrett modular reduction |
+| `define_barrett_reduce_rounded!` | Barrett reduction with rounding (ML-KEM style) |
 | `define_montgomery_reduce!` | Montgomery reduction |
 | `define_montgomery_mul!` | Montgomery multiplication |
 | `define_caddq!` | Constant-time conditional add q |
@@ -33,6 +34,10 @@ Compile-time code generation for lattice-based cryptography:
 | `define_ntt_inverse!` | Gentleman-Sande inverse NTT |
 | `define_simd_dispatch!` | Multi-platform SIMD dispatch (AVX2/NEON/WASM) |
 | `define_has_avx2!` | Runtime SIMD feature detection |
+
+### Hash
+
+- `hash` module — SHA3-256, SHA3-512, SHAKE128 and SHAKE256 (FIPS 202) whose Keccak state is wiped after finalization and on drop, for hashing secret inputs
 
 ### Re-exports
 

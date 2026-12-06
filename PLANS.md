@@ -3,15 +3,15 @@
 Pure Rust, high-performance implementation of NIST PQC standards (FIPS 203/204/205).
 
 This roadmap is intentionally scoped for an experimental PoC. The focus is on
-performance and implementation quality improvements that a coding agent can
-drive directly. Tasks that mainly improve production ecosystem compatibility,
+performance and implementation quality improvements that can be done within the
+repository. Tasks that mainly improve production ecosystem compatibility,
 packaging, or audit readiness are deferred unless the project direction changes.
 
 ---
 
 ## Current Status
 
-- **Latest published release**: `v0.4.5`
+- **Latest published release**: `v0.4.5` (the `0.4.x` crates were removed from crates.io; the workspace is now source-only)
 - **Workspace version on `main`**: `0.5.0` (unreleased; see `CHANGELOG.md`)
 
 ### Completed on `main`
@@ -31,7 +31,7 @@ packaging, or audit readiness are deferred unless the project direction changes.
 | Component | Priority | Notes |
 |-----------|----------|-------|
 | SHA3/SHAKE SIMD Optimization | HIGH | Keccak permutation AVX2 — SHA3/SHAKE is 40-50% of ML-KEM total time. No Rust PQC lib has this yet (differentiation opportunity). |
-| Fuzz Targets for Error/Validation Paths | LOW | Done: ML-KEM `fuzz_encaps`/`fuzz_decaps` and ML-DSA/SLH-DSA `fuzz_verify_bytes` feed attacker-controlled keys, ciphertexts and signatures of any length, with per-target `-max_len` in CI. Remaining: untrusted signing-key bytes for ML-DSA/SLH-DSA signing, and SLH-DSA parameter sets other than SHAKE-128f/SHA2-128f. |
+| Fuzz Targets for Error/Validation Paths | LOW | Remaining: untrusted signing-key bytes for ML-DSA/SLH-DSA signing, and SLH-DSA parameter sets other than SHAKE-128f/SHA2-128f. (The untrusted-input targets ML-KEM `fuzz_encaps`/`fuzz_decaps` and ML-DSA/SLH-DSA `fuzz_verify_bytes` are in place, with per-target `-max_len` in CI.) |
 | k_pke Internal Validation | HIGH | Prevent short-input panics in internal encryption/decryption helpers. Good defense-in-depth with limited implementation cost. |
 | SIMD NTT (WASM) | LOW | ML-DSA pointwise mul done; NTT not yet WASM-optimized. ML-KEM has no WASM SIMD. |
 
@@ -47,7 +47,7 @@ packaging, or audit readiness are deferred unless the project direction changes.
 
 These items matter if Kylix moves beyond a PoC and starts targeting outside
 adoption or production-adjacent use. They are intentionally separated from the
-agent-friendly implementation backlog above.
+implementation backlog above.
 
 ### Constant-time Verification
 
@@ -77,9 +77,9 @@ SIMD complete for AVX2/NEON. WASM-SIMD128 done for pointwise mul; NTT not yet WA
 
 ### Competitive Positioning
 
-Benchmarks (ML-KEM-768 Encaps, Intel i5-13500 AVX2):
+Historical figures from the 2026-01-25 benchmark runs (ML-KEM-768 Encaps, Intel i5-13500 AVX2; Kylix and libcrux rows from commit 57c10df, RustCrypto and pqcrypto rows from commit 85e3b23). They predate the ML-KEM `H(ek)` decapsulation-key check and wipeable Keccak sponge changes, have not been re-measured, and cannot be reproduced with the current `kylix-bench` crate (see `BENCHMARKS.md`):
 - libcrux (formally verified + ASM): ~11 µs
-- **Kylix**: ~23 µs — **~1.4x faster than RustCrypto**
+- **Kylix**: ~23 µs
 - RustCrypto ml-kem: ~33 µs
 - pqcrypto (C FFI): ~42 µs
 
@@ -92,7 +92,7 @@ Primary optimization opportunity: SHA3/SHAKE SIMD (HIGH priority, biggest single
 - [x] NIST ACVP compliance
 - [x] Fuzz testing (daily CI)
 - [x] Cross-platform CI
-- [x] Constant-time operations
+- [x] Constant-time coding of secret-dependent operations (best-effort, not formally verified; only ML-KEM-768 decapsulation is timing-tested in CI)
 - [x] Zeroization
 - [x] Dudect timing tests (ML-KEM passes, ML-DSA expected variance due to rejection sampling)
 - [x] Dudect CI integration (ML-KEM decaps gate: 1M measurements per bench, valid-vs-invalid and fixed-vs-random ciphertexts, fails at |max t| > 10, warns above 4.5)

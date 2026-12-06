@@ -52,6 +52,7 @@ previously published 0.4.x crates have since been removed from crates.io.
 - **SLH-DSA key generation cleanup**: Generate random secret seeds directly in the returned secret-key structure and zeroize deterministic key-generation seed parameters after copying them into protected storage.
 - **ML-KEM secret-dependent division and branches removed** (#194): `Compress` and `ByteDecode12` divided secret values by q (`/ Q`, `% Q`). At opt-level 0 and `z` this compiles to hardware division, whose latency depends on the operands (the KyberSlash class), on m-derived values in encaps and the decaps re-encryption and on the secret key in every decaps. They now use an exact multiply-shift and a masked subtraction. Message encoding and decoding and full Barrett reduction are branch-free in the source. Outputs are bit-identical; exhaustive tests cover Compress, ByteDecode12 and Barrett reduction over their full input ranges.
 - **Wipe secret-absorbing hash state in ML-KEM, ML-DSA and SLH-DSA** (#198): Hash state and buffers that absorbed secrets were dropped without being wiped. Keccak-f is a permutation, so a leftover SHA3/SHAKE state revealed its inputs, and a leftover HMAC midstate of the SLH-DSA SHA2 PRF_msg let anyone compute it under SK.prf. Every secret-absorbing SHA3/SHAKE hash in ML-KEM, ML-DSA and the SLH-DSA SHAKE sets now uses a wipeable Keccak sponge in `kylix_core::hash`. In the SLH-DSA SHA2 sets, PRF and PRF_msg run on an in-crate SHA-256/SHA-512 and HMAC whose state and buffers are wiped on finalization and drop and whose compression scratch is wiped after every block, and F runs on `sha2::compress256` inside a wiped wrapper. Several unwiped intermediate copies of secret data are removed, and the ML-KEM helpers that produce secrets write into caller-owned zeroizing storage. Outputs are bit-identical. Coverage is not complete: the known residuals (the by-value shared secret of `kem::ml_kem_encaps`/`ml_kem_decaps` and of the `Kem` trait methods, by-value polynomial arithmetic, register and stack spills, and SLH-DSA SHA2 F on `sha2`'s portable backend) are listed in `docs/adr/0001-wipe-secret-absorbing-hash-state.md`, `docs/adr/0002-wipe-secret-sha2-state-in-slh-dsa.md` and `PLANS.md`.
+- **ML-DSA verification-key length check** (#159, commit 212c030): The internal `sign::ml_dsa_verify` and `sign::expand_verification_key` functions checked only that the public key was at least `32 + K * 320` bytes and ignored extra trailing bytes; they now reject any length other than the exact size (`verify` returns `false`, `expand` returns `None`). The typed `VerificationKey::from_bytes` already required the exact length.
 
 ### Fixed
 
@@ -61,6 +62,7 @@ previously published 0.4.x crates have since been removed from crates.io.
 - **Fuzz workflow** (#196): Crash reports now include the crash files, infrastructure failures no longer open security issues, `workflow_dispatch` inputs are no longer interpolated into shell, `issues: write` is limited to the job that needs it, and actions are pinned by commit SHA.
 - **Constant-time CI gate** (#197): The dudect step could never fail. It now runs two ML-KEM-768 decaps benches with 1M measurements each and warns above |max t| = 4.5. A bench above 10 is rerun and fails the job when a majority of up to three runs exceed 10; a run that exits abnormally or does not complete, a missing or unparsable result, or a failed comparison also fails the job.
 - **NEON dispatch gated on the target feature** (#197): NEON code is used only when compiled with the `neon` target feature. AArch64 targets without it, such as `aarch64-unknown-none-softfloat`, previously called NEON code unconditionally and now use the scalar code.
+- **ML-DSA `ct0` norm check and signing-loop zeroization** (#147, commit 9d368f6): Signing did not check the `||ct0||_inf >= gamma2` rejection condition from FIPS 204 `ML-DSA.Sign_internal`; it now rejects such a candidate and retries with the next mask, so signatures differ where the old code accepted one. The same change zeroizes the signing loop's secret intermediates (`y`, `w`, `z`, `c*s1`, `c*s2`, `r0`, `ct0`, and others) on rejection paths as well as on success.
 
 ### Testing
 
@@ -276,8 +278,7 @@ CLI-only release with security improvements and new features.
 [Unreleased]: https://github.com/crane-valley/kylix/compare/v0.4.5...HEAD
 [0.4.5]: https://github.com/crane-valley/kylix/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/crane-valley/kylix/compare/v0.4.3...v0.4.4
-[0.4.3]: https://github.com/crane-valley/kylix/compare/v0.4.2-cli...v0.4.3
-[0.4.2-cli]: https://github.com/crane-valley/kylix/compare/v0.4.2...v0.4.2-cli
+[0.4.3]: https://github.com/crane-valley/kylix/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/crane-valley/kylix/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/crane-valley/kylix/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/crane-valley/kylix/compare/v0.3.0...v0.4.0

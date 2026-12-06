@@ -32,7 +32,8 @@ Run: commit 5a41db3 (2026-01-24).
 ### Library Comparison (SLH-DSA-SHAKE-128f)
 
 Run: commit 57c10df (2026-01-25). Separate run from the Summary above, which
-reports different Kylix figures for the same operations.
+reports different Kylix figures for the same operations. These are historical
+figures and cannot be reproduced with the current `kylix-bench` crate.
 
 | Library | KeyGen | Sign | Verify |
 |---------|--------|------|--------|
@@ -45,7 +46,7 @@ reports different Kylix figures for the same operations.
 - Signing is the slowest operation due to hypertree computation
 - "Small" variants (128s/192s/256s) have smaller signatures but are ~10x slower
 - Enable `--features parallel` for multi-threaded FORS computation (improves signing performance)
-- Kylix is ~10% slower than RustCrypto (room for optimization)
+- In the historical comparison run, Kylix was ~10% slower than RustCrypto (room for optimization)
 
 ---
 
@@ -87,7 +88,8 @@ records historical goals that are no longer tracked in `PLANS.md`.
 Run: commit 57c10df (2026-01-25). Separate run from the Summary above and not
 comparable with it: the two disagree on ML-DSA-65 sign (165 there, 274.8 here)
 and on keygen and verify. Use this table only for the relative ordering between
-libraries within it.
+libraries within it. These are historical figures and cannot be reproduced with
+the current `kylix-bench` crate.
 
 | Library | KeyGen | Sign | Verify |
 |---------|--------|------|--------|
@@ -158,7 +160,8 @@ records historical goals that `PLANS.md` no longer defines.
 
 Run: commit 57c10df (2026-01-25) for the Kylix and libcrux rows, commit 85e3b23
 for the RustCrypto and pqcrypto rows. Not comparable with the Summary above,
-which reports different Kylix figures (encaps 27.4 there, 22.6 here).
+which reports different Kylix figures (encaps 27.4 there, 22.6 here). These are
+historical figures and cannot be reproduced with the current `kylix-bench` crate.
 
 | Library | KeyGen | Encaps | Decaps |
 |---------|--------|--------|--------|
@@ -172,7 +175,7 @@ which reports different Kylix figures (encaps 27.4 there, 22.6 here).
 > - SIMD optimizations (AVX2/NEON) are enabled by default for significant performance gains
 > - Results measured on Intel i5-13500 with `-C target-cpu=native`
 > - All benchmarks include RNG cost for fair comparison
-> - Kylix is faster than RustCrypto and pqcrypto, ~2.5x slower than libcrux (which uses formally verified, platform-specific assembly)
+> - In the historical comparison run, Kylix was faster than RustCrypto and pqcrypto, and ~2.5x slower than libcrux (which uses formally verified, platform-specific assembly)
 
 ### Throughput
 
@@ -211,18 +214,7 @@ Supported external tools:
 
 ### Using Criterion (Rust Libraries)
 
-Compare Kylix with other Rust ML-KEM implementations:
-
-```bash
-# Compare with pqcrypto (C bindings to PQClean)
-cargo bench -p kylix-bench --features compare-pqcrypto --bench comparison
-
-# Compare with libcrux (formally verified Rust)
-cargo bench -p kylix-bench --features compare-libcrux --bench comparison
-
-# Compare with all available libraries
-cargo bench -p kylix-bench --features compare-all --bench comparison
-```
+The current `kylix-bench` crate has no `comparison` bench and no comparison Cargo features, so the libcrux, pqcrypto and RustCrypto figures in the Library Comparison tables above cannot be reproduced with it.
 
 ---
 
@@ -241,11 +233,8 @@ cargo bench -p kylix-bench --bench ml_kem
 cargo bench -p kylix-bench --bench ml_dsa
 cargo bench -p kylix-bench --bench slh_dsa
 
-# Run SLH-DSA with parallel feature
-cargo bench -p kylix-bench --bench slh_dsa --features parallel
-
 # Run specific benchmark group
-cargo bench -p kylix-bench -- "ML-KEM KeyGen"
+cargo bench -p kylix-bench -- "ML-KEM-768/keygen"
 
 # Save baseline for comparison
 cargo bench -p kylix-bench -- --save-baseline main

@@ -31,6 +31,9 @@ This directory contains fuzz targets for testing ML-KEM operations using `cargo-
 # Install cargo-fuzz (if not already installed)
 cargo install cargo-fuzz --version 0.13.2 --locked
 
+# Navigate to the crate directory
+cd kylix-ml-kem
+
 # List available targets
 cargo +nightly fuzz list
 

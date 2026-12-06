@@ -172,7 +172,10 @@ gross leaks, such as a branch on the implicit-rejection comparison (|t| near
 1000 in a deliberate test), but a shared, noisy runner cannot reliably detect
 small leaks. It says nothing about ML-DSA, SLH-DSA, other ML-KEM operations,
 or builds other than the x86_64 release build it runs. The `ml_dsa` harness
-is for manual runs only.
+is for manual runs only. In addition, `timing/src/bin/ml_kem.rs` generates a
+single decapsulation key from a `StdRng` seeded with `[42u8; 32]` and varies
+only the ciphertext, so the gate cannot detect timing that depends only on the
+secret-key value.
 
 ### Zeroization
 
@@ -356,6 +359,12 @@ panic = "abort"
 ## Performance Summary
 
 ### ML-KEM-768 (Intel i5-13500, AVX2)
+
+Historical figures from the 2026-01-25 benchmark runs (Kylix and libcrux rows
+from commit 57c10df, RustCrypto and pqcrypto rows from commit 85e3b23); they
+predate the ML-KEM `H(ek)` decapsulation-key check and wipeable Keccak sponge
+changes, have not been re-measured, and cannot be reproduced with the current
+`kylix-bench` crate (see [BENCHMARKS.md](BENCHMARKS.md)).
 
 | Library | Encaps |
 |---------|--------|

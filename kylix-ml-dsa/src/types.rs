@@ -47,15 +47,10 @@ macro_rules! define_dsa_types {
             /// This is faster than regular `verify()` when verifying multiple
             /// signatures with the same public key.
             ///
-            /// # Performance (ML-DSA-65)
+            /// # Performance
             ///
-            /// | Method | Time per verify |
-            /// |--------|-----------------|
-            /// | `verify()` | ~101 µs |
-            /// | `verify_expanded()` | ~38 µs |
-            /// | `expand()` (one-time) | ~68 µs |
-            ///
-            /// Break-even: 2 verifications with the same key.
+            /// The speedup applies when verifying more than one signature with the
+            /// same key. See BENCHMARKS.md in the Kylix repository for measurements.
             ///
             /// # Example
             ///

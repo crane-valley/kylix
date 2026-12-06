@@ -33,7 +33,10 @@ pub enum Error {
         actual: usize,
     },
 
-    /// Decapsulation failed (implicit rejection).
+    /// Decapsulation failed.
+    ///
+    /// Not currently returned by any Kylix operation; implicit rejection does
+    /// not produce an error.
     DecapsulationFailed,
 
     /// Signature verification failed.
