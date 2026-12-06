@@ -107,12 +107,12 @@ mod tests {
         let rho = [0x42u8; 32];
         let poly = sample_ntt_from_seed(&rho, 0, 0);
 
-        for i in 0..256 {
+        for (i, &c) in poly.coeffs.iter().enumerate() {
             assert!(
-                poly.coeffs[i] >= 0 && poly.coeffs[i] < Q as i16,
+                c >= 0 && c < Q as i16,
                 "Coefficient {} = {} out of range [0, {})",
                 i,
-                poly.coeffs[i],
+                c,
                 Q
             );
         }

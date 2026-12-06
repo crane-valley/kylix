@@ -186,9 +186,9 @@ mod tests {
     #[test]
     fn test_polyvec_new() {
         let pv: PolyVec<3> = PolyVec::new();
-        for i in 0..3 {
-            for j in 0..N {
-                assert_eq!(pv.polys[i].coeffs[j], 0);
+        for poly in &pv.polys {
+            for &c in &poly.coeffs {
+                assert_eq!(c, 0);
             }
         }
     }
@@ -219,9 +219,9 @@ mod tests {
     #[test]
     fn test_polyvec_to_bytes_from_bytes_roundtrip() {
         let mut pv: PolyVec<3> = PolyVec::new();
-        for i in 0..3 {
-            for j in 0..N {
-                pv.polys[i].coeffs[j] = ((i * N + j) as i16 * 13) % (Q as i16);
+        for (i, poly) in pv.polys.iter_mut().enumerate() {
+            for (j, c) in poly.coeffs.iter_mut().enumerate() {
+                *c = ((i * N + j) as i16 * 13) % (Q as i16);
             }
         }
 
@@ -239,10 +239,10 @@ mod tests {
     #[test]
     fn test_polyvec_compress_decompress_roundtrip() {
         let mut pv: PolyVec<2> = PolyVec::new();
-        for i in 0..2 {
-            for j in 0..N {
+        for poly in pv.polys.iter_mut() {
+            for (j, c) in poly.coeffs.iter_mut().enumerate() {
                 // Use values that compress well
-                pv.polys[i].coeffs[j] = ((j as i16) * 13) % (Q as i16);
+                *c = ((j as i16) * 13) % (Q as i16);
             }
         }
 
@@ -294,17 +294,17 @@ mod tests {
     #[test]
     fn test_polyvec_zeroize() {
         let mut pv: PolyVec<2> = PolyVec::new();
-        for i in 0..2 {
-            for j in 0..N {
-                pv.polys[i].coeffs[j] = 42;
+        for poly in pv.polys.iter_mut() {
+            for c in poly.coeffs.iter_mut() {
+                *c = 42;
             }
         }
 
         pv.zeroize();
 
-        for i in 0..2 {
-            for j in 0..N {
-                assert_eq!(pv.polys[i].coeffs[j], 0);
+        for poly in &pv.polys {
+            for &c in &poly.coeffs {
+                assert_eq!(c, 0);
             }
         }
     }
