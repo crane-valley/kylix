@@ -97,16 +97,16 @@ pub fn k_pke_keygen<const K: usize, const ETA1: usize>(
     let mut s = Zeroizing::new(PolyVec::<K>::new());
     let prf_output_len = 64 * ETA1;
     let mut prf_output = Zeroizing::new(vec![0u8; prf_output_len]);
-    for i in 0..K {
+    for (i, poly) in s.polys.iter_mut().enumerate() {
         prf(&sigma, i as u8, &mut prf_output);
-        poly_cbd(ETA1, &prf_output, &mut s.polys[i]);
+        poly_cbd(ETA1, &prf_output, poly);
     }
 
     // 4. Sample e from sigma using CBD with eta1
     let mut e = Zeroizing::new(PolyVec::<K>::new());
-    for i in 0..K {
+    for (i, poly) in e.polys.iter_mut().enumerate() {
         prf(&sigma, (K + i) as u8, &mut prf_output);
-        poly_cbd(ETA1, &prf_output, &mut e.polys[i]);
+        poly_cbd(ETA1, &prf_output, poly);
     }
 
     // 5. Convert s and e to NTT domain
@@ -187,18 +187,18 @@ pub fn k_pke_encrypt<
     let mut r_vec = Zeroizing::new(PolyVec::<K>::new());
     let prf_output_len1 = 64 * ETA1;
     let mut prf_output1 = Zeroizing::new(vec![0u8; prf_output_len1]);
-    for i in 0..K {
+    for (i, poly) in r_vec.polys.iter_mut().enumerate() {
         prf(r, i as u8, &mut prf_output1);
-        poly_cbd(ETA1, &prf_output1, &mut r_vec.polys[i]);
+        poly_cbd(ETA1, &prf_output1, poly);
     }
 
     // 4. Sample e1 from r using CBD with eta2
     let mut e1 = Zeroizing::new(PolyVec::<K>::new());
     let prf_output_len2 = 64 * ETA2;
     let mut prf_output2 = Zeroizing::new(vec![0u8; prf_output_len2]);
-    for i in 0..K {
+    for (i, poly) in e1.polys.iter_mut().enumerate() {
         prf(r, (K + i) as u8, &mut prf_output2);
-        poly_cbd(ETA2, &prf_output2, &mut e1.polys[i]);
+        poly_cbd(ETA2, &prf_output2, poly);
     }
 
     // 5. Sample e2 from r using CBD with eta2
