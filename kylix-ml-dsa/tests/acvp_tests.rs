@@ -10,7 +10,7 @@
 //! These tests are skipped when a partial source archive omits the vectors.
 
 use kylix_test_util::acvp::{
-    hex_decode, load_json, AcvpFile, ExpectedGroup, KeyGenExpected, SigVerExpected,
+    hex_decode, load_json, AcvpFile, ExpectedGroup, KeyGenExpected, SeedRng, SigVerExpected,
     SigVerInternalPrompt,
 };
 use kylix_test_util::skip_if_no_vectors;
@@ -150,7 +150,7 @@ fn load_siggen_expected_file(path: &str) -> AcvpSigGenExpectedFile {
 #[cfg(feature = "ml-dsa-44")]
 mod keygen_44 {
     use super::*;
-    use kylix_ml_dsa::ml_dsa_44::{SigningKey, VerificationKey};
+    use kylix_ml_dsa::{MlDsa44, Signer};
 
     #[test]
     fn test_acvp_keygen_ml_dsa_44() {
@@ -178,26 +178,23 @@ mod keygen_44 {
                 .try_into()
                 .expect("Invalid seed length");
 
-            // Use internal keygen function with deterministic seed
-            let (sk_bytes, pk_bytes) = kylix_ml_dsa::sign::ml_dsa_keygen::<4, 4, 2>(&seed);
+            let (sk, pk) = MlDsa44::keygen(&mut SeedRng::new(&[&seed])).expect("keygen failed");
 
             let expected_pk = hex_decode(&expected.pk);
             let expected_sk = hex_decode(&expected.sk);
 
             assert_eq!(
-                pk_bytes, expected_pk,
+                pk.as_bytes(),
+                expected_pk.as_slice(),
                 "ML-DSA-44 KeyGen tcId={}: pk mismatch",
                 prompt.tc_id
             );
             assert_eq!(
-                sk_bytes, expected_sk,
+                sk.as_bytes(),
+                expected_sk.as_slice(),
                 "ML-DSA-44 KeyGen tcId={}: sk mismatch",
                 prompt.tc_id
             );
-
-            // Also verify the key types can be constructed
-            let _sk = SigningKey::from_bytes(&sk_bytes).expect("Invalid signing key");
-            let _pk = VerificationKey::from_bytes(&pk_bytes).expect("Invalid verification key");
 
             passed += 1;
         }
@@ -208,7 +205,7 @@ mod keygen_44 {
 #[cfg(feature = "ml-dsa-65")]
 mod keygen_65 {
     use super::*;
-    use kylix_ml_dsa::ml_dsa_65::{SigningKey, VerificationKey};
+    use kylix_ml_dsa::{MlDsa65, Signer};
 
     #[test]
     fn test_acvp_keygen_ml_dsa_65() {
@@ -236,24 +233,23 @@ mod keygen_65 {
                 .try_into()
                 .expect("Invalid seed length");
 
-            let (sk_bytes, pk_bytes) = kylix_ml_dsa::sign::ml_dsa_keygen::<6, 5, 4>(&seed);
+            let (sk, pk) = MlDsa65::keygen(&mut SeedRng::new(&[&seed])).expect("keygen failed");
 
             let expected_pk = hex_decode(&expected.pk);
             let expected_sk = hex_decode(&expected.sk);
 
             assert_eq!(
-                pk_bytes, expected_pk,
+                pk.as_bytes(),
+                expected_pk.as_slice(),
                 "ML-DSA-65 KeyGen tcId={}: pk mismatch",
                 prompt.tc_id
             );
             assert_eq!(
-                sk_bytes, expected_sk,
+                sk.as_bytes(),
+                expected_sk.as_slice(),
                 "ML-DSA-65 KeyGen tcId={}: sk mismatch",
                 prompt.tc_id
             );
-
-            let _sk = SigningKey::from_bytes(&sk_bytes).expect("Invalid signing key");
-            let _pk = VerificationKey::from_bytes(&pk_bytes).expect("Invalid verification key");
 
             passed += 1;
         }
@@ -264,7 +260,7 @@ mod keygen_65 {
 #[cfg(feature = "ml-dsa-87")]
 mod keygen_87 {
     use super::*;
-    use kylix_ml_dsa::ml_dsa_87::{SigningKey, VerificationKey};
+    use kylix_ml_dsa::{MlDsa87, Signer};
 
     #[test]
     fn test_acvp_keygen_ml_dsa_87() {
@@ -292,24 +288,23 @@ mod keygen_87 {
                 .try_into()
                 .expect("Invalid seed length");
 
-            let (sk_bytes, pk_bytes) = kylix_ml_dsa::sign::ml_dsa_keygen::<8, 7, 2>(&seed);
+            let (sk, pk) = MlDsa87::keygen(&mut SeedRng::new(&[&seed])).expect("keygen failed");
 
             let expected_pk = hex_decode(&expected.pk);
             let expected_sk = hex_decode(&expected.sk);
 
             assert_eq!(
-                pk_bytes, expected_pk,
+                pk.as_bytes(),
+                expected_pk.as_slice(),
                 "ML-DSA-87 KeyGen tcId={}: pk mismatch",
                 prompt.tc_id
             );
             assert_eq!(
-                sk_bytes, expected_sk,
+                sk.as_bytes(),
+                expected_sk.as_slice(),
                 "ML-DSA-87 KeyGen tcId={}: sk mismatch",
                 prompt.tc_id
             );
-
-            let _sk = SigningKey::from_bytes(&sk_bytes).expect("Invalid signing key");
-            let _pk = VerificationKey::from_bytes(&pk_bytes).expect("Invalid verification key");
 
             passed += 1;
         }
@@ -324,6 +319,7 @@ mod keygen_87 {
 #[cfg(feature = "ml-dsa-44")]
 mod sigver_44 {
     use super::*;
+    use kylix_ml_dsa::params::ml_dsa_44::{BETA, C_TILDE_BYTES, GAMMA1, GAMMA2, K, L, OMEGA, TAU};
     use kylix_ml_dsa::sign::ml_dsa_verify;
 
     #[test]
@@ -367,15 +363,7 @@ mod sigver_44 {
                 let message = hex_decode(&prompt.message);
                 let signature = hex_decode(&prompt.signature);
 
-                // ML-DSA-44 parameters
-                const BETA: i32 = 78;
-                const GAMMA1: i32 = 1 << 17;
-                const GAMMA2: i32 = 95232;
-                const TAU: usize = 39;
-                const OMEGA: usize = 80;
-                const C_TILDE_BYTES: usize = 32;
-
-                let result = ml_dsa_verify::<4, 4, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+                let result = ml_dsa_verify::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
                     &pk, &message, &signature,
                 );
 
@@ -394,6 +382,7 @@ mod sigver_44 {
 #[cfg(feature = "ml-dsa-65")]
 mod sigver_65 {
     use super::*;
+    use kylix_ml_dsa::params::ml_dsa_65::{BETA, C_TILDE_BYTES, GAMMA1, GAMMA2, K, L, OMEGA, TAU};
     use kylix_ml_dsa::sign::ml_dsa_verify;
 
     #[test]
@@ -435,15 +424,7 @@ mod sigver_65 {
                 let message = hex_decode(&prompt.message);
                 let signature = hex_decode(&prompt.signature);
 
-                // ML-DSA-65 parameters
-                const BETA: i32 = 196;
-                const GAMMA1: i32 = 1 << 19;
-                const GAMMA2: i32 = 261888;
-                const TAU: usize = 49;
-                const OMEGA: usize = 55;
-                const C_TILDE_BYTES: usize = 48;
-
-                let result = ml_dsa_verify::<6, 5, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+                let result = ml_dsa_verify::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
                     &pk, &message, &signature,
                 );
 
@@ -462,6 +443,7 @@ mod sigver_65 {
 #[cfg(feature = "ml-dsa-87")]
 mod sigver_87 {
     use super::*;
+    use kylix_ml_dsa::params::ml_dsa_87::{BETA, C_TILDE_BYTES, GAMMA1, GAMMA2, K, L, OMEGA, TAU};
     use kylix_ml_dsa::sign::ml_dsa_verify;
 
     #[test]
@@ -503,15 +485,7 @@ mod sigver_87 {
                 let message = hex_decode(&prompt.message);
                 let signature = hex_decode(&prompt.signature);
 
-                // ML-DSA-87 parameters
-                const BETA: i32 = 120;
-                const GAMMA1: i32 = 1 << 19;
-                const GAMMA2: i32 = 261888;
-                const TAU: usize = 60;
-                const OMEGA: usize = 75;
-                const C_TILDE_BYTES: usize = 64;
-
-                let result = ml_dsa_verify::<8, 7, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+                let result = ml_dsa_verify::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
                     &pk, &message, &signature,
                 );
 
@@ -759,22 +733,43 @@ fn run_acvp_siggen<
 #[cfg(feature = "ml-dsa-44")]
 #[test]
 fn test_acvp_siggen_ml_dsa_44() {
+    use kylix_ml_dsa::params::ml_dsa_44::{
+        BETA, C_TILDE_BYTES, ETA, GAMMA1, GAMMA2, K, L, OMEGA, TAU,
+    };
     skip_if_no_vectors!();
-    run_acvp_siggen::<4, 4, 2, 78, { 1 << 17 }, 95232, 39, 80, 32>("ML-DSA-44", 8, 120);
+    run_acvp_siggen::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+        "ML-DSA-44",
+        8,
+        120,
+    );
 }
 
 #[cfg(feature = "ml-dsa-65")]
 #[test]
 fn test_acvp_siggen_ml_dsa_65() {
+    use kylix_ml_dsa::params::ml_dsa_65::{
+        BETA, C_TILDE_BYTES, ETA, GAMMA1, GAMMA2, K, L, OMEGA, TAU,
+    };
     skip_if_no_vectors!();
-    run_acvp_siggen::<6, 5, 4, 196, { 1 << 19 }, 261888, 49, 55, 48>("ML-DSA-65", 8, 120);
+    run_acvp_siggen::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+        "ML-DSA-65",
+        8,
+        120,
+    );
 }
 
 #[cfg(feature = "ml-dsa-87")]
 #[test]
 fn test_acvp_siggen_ml_dsa_87() {
+    use kylix_ml_dsa::params::ml_dsa_87::{
+        BETA, C_TILDE_BYTES, ETA, GAMMA1, GAMMA2, K, L, OMEGA, TAU,
+    };
     skip_if_no_vectors!();
-    run_acvp_siggen::<8, 7, 2, 120, { 1 << 19 }, 261888, 60, 75, 64>("ML-DSA-87", 8, 120);
+    run_acvp_siggen::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+        "ML-DSA-87",
+        8,
+        120,
+    );
 }
 
 /// Drive every ACVP SigVer group for one parameter set through plain
@@ -927,15 +922,21 @@ fn run_expanded_verify_equivalence<
 #[cfg(feature = "ml-dsa-44")]
 #[test]
 fn test_expanded_verify_equivalence_ml_dsa_44() {
+    use kylix_ml_dsa::params::ml_dsa_44::{BETA, C_TILDE_BYTES, GAMMA1, GAMMA2, K, L, OMEGA, TAU};
     skip_if_no_vectors!();
-    run_expanded_verify_equivalence::<4, 4, 78, { 1 << 17 }, 95232, 39, 80, 32>("ML-DSA-44", 4, 60);
+    run_expanded_verify_equivalence::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+        "ML-DSA-44",
+        4,
+        60,
+    );
 }
 
 #[cfg(feature = "ml-dsa-65")]
 #[test]
 fn test_expanded_verify_equivalence_ml_dsa_65() {
+    use kylix_ml_dsa::params::ml_dsa_65::{BETA, C_TILDE_BYTES, GAMMA1, GAMMA2, K, L, OMEGA, TAU};
     skip_if_no_vectors!();
-    run_expanded_verify_equivalence::<6, 5, 196, { 1 << 19 }, 261888, 49, 55, 48>(
+    run_expanded_verify_equivalence::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
         "ML-DSA-65",
         4,
         60,
@@ -945,8 +946,9 @@ fn test_expanded_verify_equivalence_ml_dsa_65() {
 #[cfg(feature = "ml-dsa-87")]
 #[test]
 fn test_expanded_verify_equivalence_ml_dsa_87() {
+    use kylix_ml_dsa::params::ml_dsa_87::{BETA, C_TILDE_BYTES, GAMMA1, GAMMA2, K, L, OMEGA, TAU};
     skip_if_no_vectors!();
-    run_expanded_verify_equivalence::<8, 7, 120, { 1 << 19 }, 261888, 60, 75, 64>(
+    run_expanded_verify_equivalence::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
         "ML-DSA-87",
         4,
         60,
