@@ -37,21 +37,33 @@ pub fn ml_kem_keygen<const K: usize, const ETA1: usize>(
     d: &[u8; 32],
     z: &[u8; 32],
 ) -> (Vec<u8>, Vec<u8>) {
+    let mut dk = vec![0u8; K * 768 + 96];
+    let mut ek = vec![0u8; K * 384 + 32];
+    ml_kem_keygen_into::<K, ETA1>(d, z, &mut dk, &mut ek);
+    (dk, ek)
+}
+
+pub(crate) fn ml_kem_keygen_into<const K: usize, const ETA1: usize>(
+    d: &[u8; 32],
+    z: &[u8; 32],
+    dk: &mut [u8],
+    ek_out: &mut [u8],
+) {
     let dk_pke_size = K * 384;
     let ek_size = K * 384 + 32;
-    let dk_size = dk_pke_size + ek_size + 32 + 32;
+
+    // Checked before the first write so a wrong-sized buffer cannot panic
+    // with key bytes already in it.
+    assert!(dk.len() == dk_pke_size + ek_size + 64 && ek_out.len() == ek_size);
 
     // dk = dk_pke || ek || H(ek) || z
-    let mut dk = vec![0u8; dk_size];
     let (dk_pke, rest) = dk.split_at_mut(dk_pke_size);
     let (ek, rest) = rest.split_at_mut(ek_size);
     let (h_ek, z_out) = rest.split_at_mut(32);
     k_pke_keygen::<K, ETA1>(d, ek, dk_pke);
     h_ek.copy_from_slice(&hash_h(ek));
     z_out.copy_from_slice(z);
-
-    let ek = dk[dk_pke_size..dk_pke_size + ek_size].to_vec();
-    (dk, ek)
+    ek_out.copy_from_slice(ek);
 }
 
 /// ML-KEM Encapsulation (FIPS 203 Algorithm 17).

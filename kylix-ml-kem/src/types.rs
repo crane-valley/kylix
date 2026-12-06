@@ -90,7 +90,7 @@ macro_rules! define_ml_kem_variant {
         ct_size: $ct_size:expr,
         ss_size: $ss_size:expr
     ) => {
-        use crate::kem::{ml_kem_decaps_into, ml_kem_encaps_into, ml_kem_keygen};
+        use crate::kem::{ml_kem_decaps_into, ml_kem_encaps_into, ml_kem_keygen_into};
         use kylix_core::{Kem, Result};
         use rand_core::CryptoRng;
         use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
@@ -100,6 +100,29 @@ macro_rules! define_ml_kem_variant {
             ek_size: ENCAPSULATION_KEY_SIZE,
             ct_size: CIPHERTEXT_SIZE,
             ss_size: SHARED_SECRET_SIZE
+        }
+
+        // Kept out of line, and owning every local that needs a wipe, so that
+        // `keygen` can hand its own return slot to this call. Inlined, or with
+        // a wiped local alive across the call in `keygen`, the pair lands in a
+        // stack temporary that is moved out and left unwiped (seen in release
+        // asm, panic=abort and panic=unwind).
+        #[inline(never)]
+        fn generate_keypair(
+            rng: &mut impl CryptoRng,
+        ) -> (DecapsulationKey, EncapsulationKey) {
+            let mut d = Zeroizing::new([0u8; 32]);
+            let mut z = Zeroizing::new([0u8; 32]);
+            rng.fill_bytes(&mut *d);
+            rng.fill_bytes(&mut *z);
+
+            let mut dk = Zeroizing::new([0u8; DECAPSULATION_KEY_SIZE]);
+            let mut ek = [0u8; ENCAPSULATION_KEY_SIZE];
+            ml_kem_keygen_into::<K, ETA1>(&d, &z, &mut *dk, &mut ek);
+            (
+                DecapsulationKey { bytes: *dk },
+                EncapsulationKey { bytes: ek },
+            )
         }
 
         $(#[$variant_doc])*
@@ -119,22 +142,7 @@ macro_rules! define_ml_kem_variant {
             fn keygen(
                 rng: &mut impl CryptoRng,
             ) -> Result<(Self::DecapsulationKey, Self::EncapsulationKey)> {
-                let mut d = [0u8; 32];
-                let mut z = [0u8; 32];
-                rng.fill_bytes(&mut d);
-                rng.fill_bytes(&mut z);
-
-                let (dk_bytes, ek_bytes) = ml_kem_keygen::<K, ETA1>(&d, &z);
-                let dk_bytes = Zeroizing::new(dk_bytes);
-
-                // Zeroize seeds
-                d.zeroize();
-                z.zeroize();
-
-                Ok((
-                    DecapsulationKey::from_bytes(&dk_bytes)?,
-                    EncapsulationKey::from_bytes(&ek_bytes)?,
-                ))
+                Ok(generate_keypair(rng))
             }
 
             fn encaps(
@@ -173,6 +181,7 @@ macro_rules! define_ml_kem_variant {
         #[allow(clippy::unwrap_used, clippy::expect_used)]
         mod tests {
             use super::*;
+            use crate::kem::ml_kem_keygen;
             use kylix_core::Error;
 
             #[test]
