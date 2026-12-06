@@ -17,11 +17,12 @@ keys derived from a small fraction of seeds are not compatible with this
 release.
 
 Kylix is now distributed as source only. Depend on it through Git and pin a
-`rev`; 0.4.5 is the last release published to crates.io.
+`rev`; 0.4.5 was the last release published to crates.io, and the
+previously published 0.4.x crates have since been removed from crates.io.
 
 ### Changed
 
-- **Source-only distribution** (#190): The crates.io publishing workflow is removed and every workspace package is `publish = false`. Use a Git dependency on `https://github.com/crane-valley/kylix.git` with a pinned `rev`.
+- **Source-only distribution** (#190): The crates.io publishing workflow is removed and every workspace package is `publish = false`. The previously published 0.4.x crates have since been removed from crates.io. Use a Git dependency on `https://github.com/crane-valley/kylix.git` with a pinned `rev`.
 - **Facade `simd` feature** (`kylix-pqc`): New default feature that forwards to the `simd` features of `kylix-ml-kem` and `kylix-ml-dsa`. The facade previously never enabled them, so facade users got the scalar backends. With `default-features = false`, add `simd` to keep the SIMD backends.
 - **Facade `slh-dsa-sha2` works on its own** (`kylix-pqc`): `kylix_pqc::slh_dsa` is now available when either `slh-dsa` or `slh-dsa-sha2` is enabled. The SHAKE items (`hash_shake`, `Shake*Hash`, the SHAKE variant modules and `SlhDsaShake*` types) are re-exported only under `slh-dsa`. Previously `slh-dsa-sha2` without `slh-dsa` compiled the SHA2 variants but exposed no module.
 - **BREAKING — ML-DSA `as_bytes` return type**: `as_bytes` on ML-DSA key and signature types now returns `&[u8]` instead of `&[u8; N]`. Callers that relied on the fixed-size array (for example passing it where `[u8; N]` was expected, or indexing past the slice API) must convert explicitly with `try_into()`.

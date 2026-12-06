@@ -11,18 +11,21 @@
 
 ## Supported Versions
 
-Kylix is distributed as source from this repository. No package is
-published to crates.io any more, and every workspace package is
-`publish = false`. The last published release is 0.4.5. The `main` branch
-carries the unreleased 0.5.0 workspace, which contains security and
-correctness fixes that are not in any published release (see
-[CHANGELOG.md](CHANGELOG.md)). Several of them change signatures or keys, so
-they cannot be shipped as compatible 0.4.x patch releases.
+Kylix is distributed as source from this repository. Every workspace
+package is `publish = false`. The last published release was 0.4.5; the
+0.4.x crates were removed from crates.io and can no longer be downloaded
+there. This project publishes no code on crates.io, and any `kylix-*`
+crate found there should not be assumed to come from this project or to
+contain Kylix. The `main` branch carries the unreleased 0.5.0 workspace,
+which contains security and correctness fixes that are not in any
+published release (see [CHANGELOG.md](CHANGELOG.md)). Several of them
+change signatures or keys, so they cannot be shipped as compatible 0.4.x
+patch releases.
 
 | Version | Supported |
 | ------- | --------- |
 | `main` (unreleased 0.5.0) | Yes: fixes land here |
-| 0.4.x (crates.io) | No: no further releases; move to a pinned `main` revision |
+| 0.4.x (formerly crates.io) | No: removed from crates.io; move to a pinned `main` revision |
 | < 0.4   | No        |
 
 Report issues against the current `main` branch. Reports that only affect

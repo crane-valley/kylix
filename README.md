@@ -47,9 +47,12 @@ See [SECURITY.md](SECURITY.md) for security policy and vulnerability reporting.
 
 ## Installation
 
-The workspace is distributed from this repository rather than crates.io. Add
-the Git dependency to your `Cargo.toml` and pin a `rev` for reproducible
-builds (replace `<commit>` with the full hash of the commit you want):
+The Kylix crates were removed from crates.io, and the workspace is
+distributed from this repository as source only. This project publishes no
+code on crates.io, so do not assume any `kylix-*` crate there comes from
+this project (see [SECURITY.md](SECURITY.md)). Add the Git dependency to
+your `Cargo.toml` and pin a `rev` for reproducible builds (replace
+`<commit>` with the full hash of the commit you want):
 
 ```toml
 [dependencies]
