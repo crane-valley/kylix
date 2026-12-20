@@ -107,7 +107,10 @@ fn run_keygen(parameter_set: &str, keygen: KeyGenFn<'_>) -> usize {
             passed += 1;
         }
     }
-    assert!(passed > 0, "no keyGen vectors for {parameter_set}");
+    assert_eq!(
+        passed, 10,
+        "{parameter_set}: unexpected number of keyGen cases"
+    );
     passed
 }
 
@@ -314,9 +317,10 @@ fn run_sigver(parameter_set: &str, verify: VerifyFn<'_>) -> SigVerCounts {
             }
         }
     }
-    assert!(
-        counts.internal > 0 && counts.pure > 0 && counts.pre_hash > 0,
-        "{parameter_set}: missing internal, external/pure or external/preHash sigVer vectors"
+    assert_eq!(
+        (counts.internal, counts.pure, counts.pre_hash),
+        (14, 14, 14),
+        "{parameter_set}: unexpected sigVer counts (internal, external/pure, external/preHash)"
     );
     assert!(
         counts.accepted > 0,
