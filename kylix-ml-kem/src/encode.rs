@@ -11,7 +11,7 @@
 use crate::params::common::Q;
 use crate::poly::{compress, Poly};
 use crate::reduce::cond_reduce;
-use subtle::{Choice, ConditionallySelectable, ConstantTimeLess};
+use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
 
 /// Unpack two 12-bit coefficients from a 3-byte chunk (ByteDecode12).
 ///
@@ -161,16 +161,19 @@ pub(crate) fn check_ek_modulus(ek: &[u8]) -> bool {
     }
 
     let t_bytes = &ek[..t_len];
-    // Constant-time coefficient scan: accumulate validity using subtle::Choice
-    // to avoid leaking the position of any invalid coefficient via timing.
-    // The early returns above on length/alignment are not secret-dependent.
-    let mut all_valid = Choice::from(1u8);
-    for chunk in t_bytes.chunks_exact(3) {
-        let (c0, c1) = unpack_12bit_coeffs(chunk);
-        all_valid &= c0.ct_lt(&Q);
-        all_valid &= c1.ct_lt(&Q);
+    // Each decoded value is 12 bits. Adding 4096 - q sets bit 12 exactly
+    // for values >= q. Accumulate every carry before the constant-time test.
+    let mut valid = Choice::from(1);
+    // Each 384-byte polynomial consists of exactly sixteen such groups.
+    for group in t_bytes.chunks_exact(24) {
+        let mut carries = 0u16;
+        for chunk in group.chunks_exact(3) {
+            let (c0, c1) = unpack_12bit_coeffs(chunk);
+            carries |= (c0 + (4096 - Q)) | (c1 + (4096 - Q));
+        }
+        valid &= (carries >> 12).ct_eq(&0);
     }
-    all_valid.into()
+    bool::from(valid)
 }
 
 #[cfg(test)]
@@ -358,6 +361,17 @@ mod tests {
 
         for i in 0..N {
             assert_eq!(poly.coeffs[i], half_q);
+        }
+    }
+
+    #[test]
+    fn check_each_12_bit_value_in_both_positions() {
+        let mut ek = [0u8; 2 * 384 + 32];
+        for x in 0..4096u16 {
+            for shift in [0, 12] {
+                ek[381..384].copy_from_slice(&((x as u32) << shift).to_le_bytes()[..3]);
+                assert_eq!(check_ek_modulus(&ek), x < Q);
+            }
         }
     }
 

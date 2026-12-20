@@ -201,7 +201,7 @@ pub fn ml_kem_decaps<
     Ok(*shared_secret)
 }
 
-#[allow(clippy::expect_used)] // infallible: slice sizes guaranteed by dk length check
+#[allow(clippy::expect_used)] // fixed chunks and validated decapsulation key layout
 pub(crate) fn ml_kem_decaps_into<
     const K: usize,
     const ETA1: usize,
@@ -281,7 +281,14 @@ pub(crate) fn ml_kem_decaps_into<
 
     // 5. Constant-time comparison and selection
     // If c == c': return K', else return K_bar
-    let ciphertexts_equal = c.ct_eq(&c_prime[..]);
+    // The length check above and the 32-byte size factor give complete
+    // words on both sides. Retain subtle's barrier on every comparison.
+    let mut ciphertexts_equal = subtle::Choice::from(1);
+    for (x, y) in c.chunks_exact(8).zip(c_prime.chunks_exact(8)) {
+        let x = u64::from_le_bytes(x.try_into().expect("eight-byte chunk"));
+        let y = u64::from_le_bytes(y.try_into().expect("eight-byte chunk"));
+        ciphertexts_equal &= x.ct_eq(&y);
+    }
 
     for i in 0..32 {
         shared_secret[i] = u8::conditional_select(&k_bar[i], &k_prime[i], ciphertexts_equal);
@@ -448,6 +455,14 @@ mod tests {
         // The "bad" shared secret should still be deterministic
         let ss3 = ml_kem_decaps::<K768, ETA1_768, ETA2_768, DU_768, DV_768>(&dk, &c).unwrap();
         assert_eq!(ss2, ss3);
+
+        c[0] ^= 0xff;
+        let last = c.len() - 1;
+        c[last] ^= 0x10;
+        let mut rejected = [0; 32];
+        hash_j(&z, &c, &mut rejected);
+        let ss4 = ml_kem_decaps::<K768, ETA1_768, ETA2_768, DU_768, DV_768>(&dk, &c).unwrap();
+        assert_eq!(ss4, rejected);
     }
 
     #[test]

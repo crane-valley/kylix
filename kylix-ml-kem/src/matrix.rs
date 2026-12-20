@@ -24,6 +24,11 @@ use crate::sample::sample_ntt_from_seed;
 pub fn sample_matrix<const K: usize>(rho: &[u8; 32], transpose: bool) -> [[Poly; K]; K] {
     let mut a: [[Poly; K]; K] = core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
 
+    #[cfg(feature = "simd")]
+    if crate::simd::sample_matrix(rho, transpose, &mut a) {
+        return a;
+    }
+
     for i in 0..K {
         for j in 0..K {
             if transpose {
@@ -67,6 +72,28 @@ pub fn matrix_vec_mul<const K: usize>(a: &[[Poly; K]; K], s: &PolyVec<K>) -> Pol
 mod tests {
     use super::*;
     use crate::params::common::Q;
+
+    #[test]
+    fn matrix_matches_independent_streams() {
+        fn check<const K: usize>() {
+            for byte in 0..16 {
+                let seed = [byte; 32];
+                for transposed in [false, true] {
+                    let a = sample_matrix::<K>(&seed, transposed);
+                    for i in 0..K {
+                        for j in 0..K {
+                            let (r, c) = if transposed { (j, i) } else { (i, j) };
+                            let expected = sample_ntt_from_seed(&seed, r as u8, c as u8);
+                            assert_eq!(a[i][j].coeffs, expected.coeffs);
+                        }
+                    }
+                }
+            }
+        }
+        check::<2>();
+        check::<3>();
+        check::<4>();
+    }
 
     #[test]
     fn test_sample_matrix_deterministic() {

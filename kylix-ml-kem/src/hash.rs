@@ -13,7 +13,7 @@ use shake::{
     Shake128,
 };
 
-const XOF_BLOCK_BYTES: usize = 168;
+pub(crate) const XOF_BLOCK_BYTES: usize = 168;
 
 /// H function: SHA3-256.
 ///
@@ -130,32 +130,19 @@ impl Xof {
         }
     }
 
-    /// Read the next 3 bytes while buffering one SHAKE128 rate block internally.
+    /// Consume a prefix of the buffered triples, retaining the rest for the next read.
     #[inline]
-    pub fn squeeze_three(&mut self) -> [u8; 3] {
+    pub(crate) fn consume_triples(&mut self, consume: impl FnOnce(&[u8]) -> usize) {
         if self.block_len - self.block_pos < 3 {
             let carry = self.block_len - self.block_pos;
-            if carry > 0 {
-                self.block.copy_within(self.block_pos..self.block_len, 0);
-            }
+            self.block.copy_within(self.block_pos..self.block_len, 0);
             self.reader.read(&mut self.block[carry..]);
             self.block_pos = 0;
             self.block_len = XOF_BLOCK_BYTES;
         }
-
-        let bytes = [
-            self.block[self.block_pos],
-            self.block[self.block_pos + 1],
-            self.block[self.block_pos + 2],
-        ];
-        self.block_pos += 3;
-
-        if self.block_pos == self.block_len {
-            self.block_pos = 0;
-            self.block_len = 0;
-        }
-
-        bytes
+        let used = consume(&self.block[self.block_pos..self.block_len]);
+        assert!(used <= self.block_len - self.block_pos && used % 3 == 0);
+        self.block_pos += used;
     }
 }
 
@@ -260,23 +247,44 @@ mod tests {
     }
 
     #[test]
-    fn test_xof_squeeze_three_preserves_stream_position() {
+    fn test_xof_consume_triples_preserves_stream_position() {
         let rho = [0x42u8; 32];
         let mut buffered = Xof::new(&rho, 0, 0);
         let mut reference = Xof::new(&rho, 0, 0);
 
-        for _ in 0..159 {
-            let mut out = [0u8; 3];
-            reference.squeeze(&mut out);
-            assert_eq!(buffered.squeeze_three(), out);
+        for count in [56, 112, 159] {
+            for _ in 0..count {
+                let mut out = [0u8; 3];
+                reference.squeeze(&mut out);
+                buffered.consume_triples(|block| {
+                    assert_eq!(&block[..3], &out);
+                    3
+                });
+            }
+
+            let mut buffered_tail = [0u8; 32];
+            let mut reference_tail = [0u8; 32];
+            buffered.squeeze(&mut buffered_tail);
+            reference.squeeze(&mut reference_tail);
+
+            assert_eq!(buffered_tail, reference_tail);
         }
+    }
 
-        let mut buffered_tail = [0u8; 32];
-        let mut reference_tail = [0u8; 32];
-        buffered.squeeze(&mut buffered_tail);
-        reference.squeeze(&mut reference_tail);
-
-        assert_eq!(buffered_tail, reference_tail);
+    #[test]
+    fn triples_after_a_partial_read_cross_the_rate_boundary() {
+        for skip in [1, 2] {
+            let mut buffered = Xof::new(&[7; 32], 0, 1);
+            let mut reference = Xof::new(&[7; 32], 0, 1);
+            let mut stream = [0; 170];
+            reference.squeeze(&mut stream);
+            buffered.consume_triples(|_| 165);
+            buffered.squeeze(&mut [0; 2][..skip]);
+            buffered.consume_triples(|block| {
+                assert_eq!(&block[..3], &stream[165 + skip..168 + skip]);
+                3
+            });
+        }
     }
 
     #[test]

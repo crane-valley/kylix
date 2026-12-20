@@ -323,6 +323,45 @@ unsafe fn inv_butterfly_len8_avx2(a: &mut [i16; N], zetas: &[i16]) {
 // NTT implementations
 // ============================================================================
 
+// SAFETY: AVX2 dispatch, 16 coefficients per unaligned load/store.
+#[target_feature(enable = "avx2")]
+unsafe fn short_stages<const INVERSE: bool>(a: &mut [i16; N]) {
+    let q = _mm256_set1_epi16(Q);
+    let qinv = _mm256_set1_epi16(QINV);
+    for (i, chunk) in a.chunks_exact_mut(16).enumerate() {
+        let mut x = _mm256_loadu_si256(chunk.as_ptr().cast());
+        macro_rules! stage {
+            ($len:literal,$low:literal,$high:literal,$mask:literal) => {{
+                const FORWARD: [i16; N] = super::short_zetas($len, false);
+                const BACKWARD: [i16; N] = super::short_zetas($len, true);
+                let table = if INVERSE { &BACKWARD } else { &FORWARD };
+                let z = _mm256_loadu_si256(table.as_ptr().add(i * 16).cast());
+                let lo = _mm256_shuffle_epi32::<$low>(x);
+                let hi = _mm256_shuffle_epi32::<$high>(x);
+                let (sum, diff) = if INVERSE {
+                    (
+                        barrett_reduce_16x(_mm256_add_epi16(lo, hi)),
+                        montgomery_mul_16x(z, _mm256_sub_epi16(lo, hi), q, qinv),
+                    )
+                } else {
+                    let t = montgomery_mul_16x(z, hi, q, qinv);
+                    (_mm256_add_epi16(lo, t), _mm256_sub_epi16(lo, t))
+                };
+                x = _mm256_blend_epi16::<$mask>(sum, diff);
+            }};
+        }
+        // Each 128-bit half holds four pairs of i16 coefficients.
+        if INVERSE {
+            stage!(2, 0xa0, 0xf5, 0xcc);
+            stage!(4, 0x44, 0xee, 0xf0);
+        } else {
+            stage!(4, 0x44, 0xee, 0xf0);
+            stage!(2, 0xa0, 0xf5, 0xcc);
+        }
+        _mm256_storeu_si256(chunk.as_mut_ptr().cast(), x);
+    }
+}
+
 /// Forward NTT using AVX2.
 ///
 /// Transforms polynomial from coefficient representation to NTT domain.
@@ -355,24 +394,10 @@ pub unsafe fn ntt_avx2(a: &mut [i16; N]) {
         let zetas_len8: [i16; 16] = ZETAS[k..k + 16]
             .try_into()
             .expect("infallible: ZETAS slice is exactly 16 elements");
-        k += 16;
         butterfly_len8_avx2(a, &zetas_len8);
     }
 
-    // len=4, 2: use scalar operations (SIMD not efficient for small lengths)
-    for len in [4usize, 2] {
-        let mut start: usize = 0;
-        while start < N {
-            let zeta = ZETAS[k];
-            k += 1;
-            for j in start..(start + len) {
-                let t = crate::reduce::montgomery_mul(zeta, a[j + len]);
-                a[j + len] = a[j] - t;
-                a[j] = a[j] + t;
-            }
-            start += 2 * len;
-        }
-    }
+    short_stages::<false>(a);
 }
 
 /// Inverse NTT using AVX2.
@@ -386,22 +411,8 @@ pub unsafe fn ntt_avx2(a: &mut [i16; N]) {
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 pub unsafe fn inv_ntt_avx2(a: &mut [i16; N]) {
-    let mut k: usize = 127;
-
-    // len=2, 4: use scalar operations
-    for len in [2usize, 4] {
-        let mut start: usize = 0;
-        while start < N {
-            let zeta = ZETAS[k];
-            k = k.wrapping_sub(1);
-            for j in start..(start + len) {
-                let t = a[j];
-                a[j] = crate::reduce::barrett_reduce(t.wrapping_add(a[j + len]));
-                a[j + len] = crate::reduce::montgomery_mul(-zeta, t.wrapping_sub(a[j + len]));
-            }
-            start += 2 * len;
-        }
-    }
+    short_stages::<true>(a);
+    let mut k: usize = 31;
 
     // len=8: use specialized half-vector operations
     {

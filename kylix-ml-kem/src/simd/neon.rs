@@ -249,6 +249,61 @@ unsafe fn inv_butterfly_neon(a: &mut [i16; N], start: usize, len: usize, zeta: i
 // NTT implementations
 // ============================================================================
 
+// SAFETY: NEON dispatch, eight coefficients per load/store.
+#[target_feature(enable = "neon")]
+unsafe fn short_stages<const INVERSE: bool>(a: &mut [i16; N]) {
+    let q = vdupq_n_s16(Q);
+    let qinv = vdupq_n_s16(QINV);
+    for (i, chunk) in a.chunks_exact_mut(8).enumerate() {
+        let mut x = vld1q_s16(chunk.as_ptr());
+        macro_rules! stage {
+            ($len:literal) => {{
+                const FORWARD: [i16; N] = super::short_zetas($len, false);
+                const BACKWARD: [i16; N] = super::short_zetas($len, true);
+                let table = if INVERSE { &BACKWARD } else { &FORWARD };
+                let z = vld1q_s16(table.as_ptr().add(i * 8));
+                let pairs = vreinterpretq_s32_s16(x);
+                let (lo, hi) = if $len == 2 {
+                    (
+                        vreinterpretq_s16_s32(vtrn1q_s32(pairs, pairs)),
+                        vreinterpretq_s16_s32(vtrn2q_s32(pairs, pairs)),
+                    )
+                } else {
+                    (
+                        vcombine_s16(vget_low_s16(x), vget_low_s16(x)),
+                        vcombine_s16(vget_high_s16(x), vget_high_s16(x)),
+                    )
+                };
+                let (sum, diff) = if INVERSE {
+                    (
+                        barrett_reduce_8x(vaddq_s16(lo, hi)),
+                        montgomery_mul_8x(z, vsubq_s16(lo, hi), q, qinv),
+                    )
+                } else {
+                    let t = montgomery_mul_8x(z, hi, q, qinv);
+                    (vaddq_s16(lo, t), vsubq_s16(lo, t))
+                };
+                x = if $len == 2 {
+                    vreinterpretq_s16_s32(vtrn1q_s32(
+                        vreinterpretq_s32_s16(sum),
+                        vreinterpretq_s32_s16(diff),
+                    ))
+                } else {
+                    vcombine_s16(vget_low_s16(sum), vget_low_s16(diff))
+                };
+            }};
+        }
+        if INVERSE {
+            stage!(2);
+            stage!(4);
+        } else {
+            stage!(4);
+            stage!(2);
+        }
+        vst1q_s16(chunk.as_mut_ptr(), x);
+    }
+}
+
 /// Forward NTT using NEON.
 ///
 /// # Safety
@@ -272,20 +327,7 @@ pub unsafe fn ntt_neon(a: &mut [i16; N]) {
         len >>= 1;
     }
 
-    // len=4, 2: use scalar operations
-    for len in [4usize, 2] {
-        let mut start: usize = 0;
-        while start < N {
-            let zeta = ZETAS[k];
-            k += 1;
-            for j in start..(start + len) {
-                let t = crate::reduce::montgomery_mul(zeta, a[j + len]);
-                a[j + len] = a[j] - t;
-                a[j] = a[j] + t;
-            }
-            start += 2 * len;
-        }
-    }
+    short_stages::<false>(a);
 }
 
 /// Inverse NTT using NEON.
@@ -296,22 +338,8 @@ pub unsafe fn ntt_neon(a: &mut [i16; N]) {
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "neon")]
 pub unsafe fn inv_ntt_neon(a: &mut [i16; N]) {
-    let mut k: usize = 127;
-
-    // len=2, 4: use scalar operations
-    for len in [2usize, 4] {
-        let mut start: usize = 0;
-        while start < N {
-            let zeta = ZETAS[k];
-            k = k.wrapping_sub(1);
-            for j in start..(start + len) {
-                let t = a[j];
-                a[j] = crate::reduce::barrett_reduce(t.wrapping_add(a[j + len]));
-                a[j + len] = crate::reduce::montgomery_mul(-zeta, t.wrapping_sub(a[j + len]));
-            }
-            start += 2 * len;
-        }
-    }
+    short_stages::<true>(a);
+    let mut k: usize = 31;
 
     // len >= 8: use SIMD
     let mut len: usize = 8;

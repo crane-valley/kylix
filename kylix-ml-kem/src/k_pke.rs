@@ -4,7 +4,7 @@
 //! K-PKE provides IND-CPA security but not IND-CCA2 security; the full ML-KEM
 //! construction adds CCA security through the Fujisaki-Okamoto transform.
 
-#[cfg(not(feature = "std"))]
+#[cfg(all(test, not(feature = "std")))]
 use alloc::vec;
 
 use crate::encode::{msg_to_poly, poly_to_msg};
@@ -43,6 +43,31 @@ impl<const D: usize> CompressCheck<D> {
         D == 4 || D == 5 || D == 10 || D == 11,
         "unsupported compression parameter: supported values are 4, 5, 10, 11"
     );
+}
+
+fn sample_noise<const ETA1: usize, const ETA2: usize>(
+    seed: &[u8; 32],
+    first: &mut [Poly],
+    second: &mut [Poly],
+    mut last: Option<&mut Poly>,
+) {
+    #[cfg(feature = "simd")]
+    if ETA1 == 2 && ETA2 == 2 && crate::simd::noise(seed, first, second, last.as_deref_mut()) {
+        return;
+    }
+    let mut output = Zeroizing::new([0u8; 192]);
+    let split = first.len();
+    for (i, poly) in first
+        .iter_mut()
+        .chain(second)
+        .chain(last.take())
+        .enumerate()
+    {
+        let eta = if i < split { ETA1 } else { ETA2 };
+        let buf = &mut output[..64 * eta];
+        prf(seed, i as u8, buf);
+        poly_cbd(eta, buf, poly);
+    }
 }
 
 /// K-PKE Key Generation (FIPS 203 Algorithm 13).
@@ -89,21 +114,9 @@ pub fn k_pke_keygen<const K: usize, const ETA1: usize>(
     // 2. Sample matrix A from rho (in NTT domain)
     let a: [[Poly; K]; K] = sample_matrix(&rho, false);
 
-    // 3. Sample s from sigma using CBD with eta1
     let mut s = Zeroizing::new(PolyVec::<K>::new());
-    let prf_output_len = 64 * ETA1;
-    let mut prf_output = Zeroizing::new(vec![0u8; prf_output_len]);
-    for (i, poly) in s.polys.iter_mut().enumerate() {
-        prf(&sigma, i as u8, &mut prf_output);
-        poly_cbd(ETA1, &prf_output, poly);
-    }
-
-    // 4. Sample e from sigma using CBD with eta1
     let mut e = Zeroizing::new(PolyVec::<K>::new());
-    for (i, poly) in e.polys.iter_mut().enumerate() {
-        prf(&sigma, (K + i) as u8, &mut prf_output);
-        poly_cbd(ETA1, &prf_output, poly);
-    }
+    sample_noise::<ETA1, ETA1>(&sigma, &mut s.polys, &mut e.polys, None);
 
     // 5. Convert s and e to NTT domain
     s.ntt();
@@ -179,28 +192,10 @@ pub fn k_pke_encrypt<
     // 2. Sample A^T from rho (transpose=true)
     let a_t: [[Poly; K]; K] = sample_matrix(rho, true);
 
-    // 3. Sample r_vec from r using CBD with eta1
     let mut r_vec = Zeroizing::new(PolyVec::<K>::new());
-    let prf_output_len1 = 64 * ETA1;
-    let mut prf_output1 = Zeroizing::new(vec![0u8; prf_output_len1]);
-    for (i, poly) in r_vec.polys.iter_mut().enumerate() {
-        prf(r, i as u8, &mut prf_output1);
-        poly_cbd(ETA1, &prf_output1, poly);
-    }
-
-    // 4. Sample e1 from r using CBD with eta2
     let mut e1 = Zeroizing::new(PolyVec::<K>::new());
-    let prf_output_len2 = 64 * ETA2;
-    let mut prf_output2 = Zeroizing::new(vec![0u8; prf_output_len2]);
-    for (i, poly) in e1.polys.iter_mut().enumerate() {
-        prf(r, (K + i) as u8, &mut prf_output2);
-        poly_cbd(ETA2, &prf_output2, poly);
-    }
-
-    // 5. Sample e2 from r using CBD with eta2
-    prf(r, (2 * K) as u8, &mut prf_output2);
     let mut e2 = Zeroizing::new(Poly::new());
-    poly_cbd(ETA2, &prf_output2, &mut e2);
+    sample_noise::<ETA1, ETA2>(r, &mut r_vec.polys, &mut e1.polys, Some(&mut e2));
 
     // 6. Convert r_vec to NTT domain
     r_vec.ntt();
@@ -360,6 +355,35 @@ mod tests {
     const ETA2_768: usize = 2;
     const DU_768: usize = 10;
     const DV_768: usize = 4;
+
+    #[test]
+    fn batched_noise_matches_sequential_nonces() {
+        fn check<const K: usize, const ETA: usize>() {
+            let seed = [0xa5; 32];
+            let mut first = PolyVec::<K>::new();
+            let mut second = PolyVec::<K>::new();
+            let mut last = Poly::new();
+            sample_noise::<ETA, 2>(&seed, &mut first.polys, &mut second.polys, Some(&mut last));
+            for (i, got) in first
+                .polys
+                .iter()
+                .chain(&second.polys)
+                .chain([&last])
+                .enumerate()
+            {
+                let mut expected = Poly::new();
+                let mut buf = [0u8; 192];
+                let eta = if i < K { ETA } else { 2 };
+                let buf = &mut buf[..64 * eta];
+                prf(&seed, i as u8, buf);
+                poly_cbd(eta, buf, &mut expected);
+                assert_eq!(got.coeffs, expected.coeffs);
+            }
+        }
+        check::<2, 3>();
+        check::<3, 2>();
+        check::<4, 2>();
+    }
 
     #[test]
     fn test_k_pke_keygen_deterministic() {
