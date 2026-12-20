@@ -22,6 +22,13 @@ previously published 0.4.x crates have since been removed from crates.io.
 
 ### Changed
 
+- **BREAKING**: Raise the minimum supported Rust version from 1.75 to 1.85.
+  Update `rand` to 0.10 alongside Kylix. Custom infallible RNGs now implement
+  `rand_core` 0.10 `TryRng<Error = Infallible>` and `TryCryptoRng` to satisfy
+  the public `CryptoRng` bounds.
+- Update the RustCrypto hash dependencies, zeroize, Rayon and dudect-bencher.
+  Parallel signing no longer needs consumer-side Rayon pins.
+
 - **Source-only distribution** (#190): The crates.io publishing workflow is removed and every workspace package is `publish = false`. The previously published 0.4.x crates have since been removed from crates.io. Use a Git dependency on `https://github.com/crane-valley/kylix.git` with a pinned `rev`.
 - **Facade `simd` feature** (`kylix-pqc`): New default feature that forwards to the `simd` features of `kylix-ml-kem` and `kylix-ml-dsa`. The facade previously never enabled them, so facade users got the scalar backends. With `default-features = false`, add `simd` to keep the SIMD backends.
 - **Facade `slh-dsa-sha2` works on its own** (`kylix-pqc`): `kylix_pqc::slh_dsa` is now available when either `slh-dsa` or `slh-dsa-sha2` is enabled. The SHAKE items (`hash_shake`, `Shake*Hash`, the SHAKE variant modules and `SlhDsaShake*` types) are re-exported only under `slh-dsa`. Previously `slh-dsa-sha2` without `slh-dsa` compiled the SHA2 variants but exposed no module.

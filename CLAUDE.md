@@ -101,7 +101,7 @@ Three dispatch flavors (macros in kylix-core):
 
 ## Cross-Platform CI
 
-- ci.yml: fast PR checks (fmt, clippy, audit, test on Ubuntu stable, tests at opt-level 0 and z, MSRV 1.75, no_std builds for thumbv7em and aarch64 softfloat, wasm32 SIMD128 check, dudect)
+- ci.yml: fast PR checks (fmt, clippy, audit, test on Ubuntu stable, tests at opt-level 0 and z, MSRV 1.85, no_std builds for thumbv7em and aarch64 softfloat, wasm32 SIMD128 check, dudect)
 - ci-full.yml: on push to main -- full matrix (Ubuntu, macOS, Windows, ARM64 NEON, codecov)
 - Actions are pinned by commit SHA with a version comment; Dependabot updates them
 

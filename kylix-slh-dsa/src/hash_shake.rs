@@ -8,10 +8,7 @@
 use crate::address::Address;
 use crate::hash::HashSuite;
 use kylix_core::hash::Shake256 as SecretShake256;
-use sha3::{
-    digest::{ExtendableOutput, Update, XofReader},
-    Shake256,
-};
+use shake::{ExtendableOutput, Shake256, Update, XofReader};
 
 #[cfg(all(test, not(feature = "std")))]
 use alloc::{vec, vec::Vec};

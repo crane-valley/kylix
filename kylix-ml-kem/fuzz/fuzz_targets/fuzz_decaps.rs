@@ -18,8 +18,8 @@ use std::sync::OnceLock;
 use kylix_ml_kem::kem::{ml_kem_decaps, ml_kem_encaps, ml_kem_keygen};
 use kylix_ml_kem::{Kem, MlKem1024, MlKem512, MlKem768};
 use libfuzzer_sys::fuzz_target;
-use sha3::digest::{ExtendableOutput, Update, XofReader};
-use sha3::{Digest, Sha3_256, Shake256};
+use sha3::{Digest, Sha3_256};
+use shake::{ExtendableOutput, Shake256, Update, XofReader};
 
 const Q: u16 = 3329;
 

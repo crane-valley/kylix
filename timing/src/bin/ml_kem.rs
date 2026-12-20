@@ -14,12 +14,11 @@
 
 use std::hint::black_box;
 
-use dudect_bencher::rand::{Rng, RngCore};
 use dudect_bencher::{ctbench_main, BenchRng, Class, CtRunner};
 use kylix_core::Kem;
 use kylix_ml_kem::ml_kem_768::{Ciphertext, DecapsulationKey, EncapsulationKey, MlKem768};
 use once_cell::sync::Lazy;
-use rand::{rngs::StdRng, SeedableRng};
+use rand::{rngs::StdRng, Rng, RngExt, SeedableRng};
 
 const CT_SIZE: usize = MlKem768::CIPHERTEXT_SIZE;
 
@@ -55,7 +54,7 @@ static TEST_DATA: Lazy<TestData> = Lazy::new(|| {
 });
 
 fn random_class(rng: &mut BenchRng) -> Class {
-    if rng.gen::<bool>() {
+    if rng.random::<bool>() {
         Class::Left
     } else {
         Class::Right
@@ -96,8 +95,8 @@ fn measure_batches(
 fn decaps_768_valid_vs_invalid(runner: &mut CtRunner, rng: &mut BenchRng) {
     let data = &*TEST_DATA;
     measure_batches(runner, rng, |rng, class, input| {
-        input.copy_from_slice(&data.valid[rng.gen_range(0..POOL_SIZE)]);
-        let bit = rng.gen_range(0..CT_SIZE * 8);
+        input.copy_from_slice(&data.valid[rng.random_range(0..POOL_SIZE)]);
+        let bit = rng.random_range(0..CT_SIZE * 8);
         let flip = match class {
             Class::Left => 0,
             Class::Right => 1u8 << (bit % 8),

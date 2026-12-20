@@ -1,7 +1,13 @@
 # 0003 - Hold rand 0.9 and rayon 1.10 until the MSRV bump
 
-- Status: accepted
+- Status: fulfilled by the Rust 1.85 migration
 - Date: 2026-09-27
+
+## Resolution
+
+The workspace now targets Rust 1.85 and uses the rand 0.10 family, Rayon 1.12,
+dudect-bencher 0.7 and keccak 0.2. Consumers must migrate their RNGs together
+with Kylix. The original decision and its rationale follow.
 
 ## Context and Problem Statement
 

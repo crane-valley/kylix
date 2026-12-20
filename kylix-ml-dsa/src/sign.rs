@@ -25,10 +25,6 @@ use zeroize::Zeroizing;
 // parameter set would silently produce a mis-sized signature. Forcing these
 // associated constants at every generic entry point turns that into a compile
 // error. The runtime `unreachable!` arms are kept as defence in depth.
-//
-// The associated-constant form is deliberate: inline `const { .. }` blocks are
-// not available on the MSRV (1.75), and a `const _: () = ..` item inside a
-// generic function cannot see the function's generic parameters.
 
 /// Compile-time guard for the mask bound (`gamma1_bits` dispatch).
 struct Gamma1Check<const GAMMA1: i32>;

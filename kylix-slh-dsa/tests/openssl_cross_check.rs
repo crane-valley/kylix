@@ -13,8 +13,7 @@
 //!   openssl pkeyutl -sign -rawin -inkey key.pem -in msg.bin -pkeyopt deterministic:1 -out sig.bin
 //!   python -c "import hashlib; print(hashlib.shake_256(open('sig.bin','rb').read()).hexdigest(32))"
 
-use sha3::digest::{ExtendableOutput, Update, XofReader};
-use sha3::Shake256;
+use shake::{ExtendableOutput, Shake256, Update, XofReader};
 
 const MESSAGE: &[u8] = b"kylix-fixture-v1";
 

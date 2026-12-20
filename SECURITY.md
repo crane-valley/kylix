@@ -152,7 +152,7 @@ However, complete side-channel resistance is NOT guaranteed and depends on:
 
 If you experiment with this library:
 
-1. Use a cryptographically secure random number generator (e.g., `rand::rng()` from `rand` 0.9; `OsRng` does not implement `rand_core` 0.9 `CryptoRng` and cannot be passed directly).
+1. Use a cryptographically secure random number generator such as `rand::rng()` from `rand` 0.10. The fallible `SysRng` does not implement `rand_core` 0.10 `CryptoRng` and cannot be passed directly.
 2. Keep sensitive material in memory for the minimum required time.
 3. Ensure zeroization is triggered where applicable.
 4. Keep dependencies and the library itself up to date.

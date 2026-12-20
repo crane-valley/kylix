@@ -17,10 +17,10 @@ std = []
 
 [dependencies]
 zeroize.workspace = true
-# Constrain the proc macro selected by zeroize's derive feature on Rust 1.75.
-zeroize_derive = ">=1.4, <1.5"
 rand_core.workspace = true
-keccak = { version = "0.1.6", default-features = false }
+# keccak 0.2.3 and later require Rust 1.89.
+keccak = { version = "=0.2.2", default-features = false }
 
 [dev-dependencies]
-sha3 = "0.10"
+sha3.workspace = true
+shake.workspace = true

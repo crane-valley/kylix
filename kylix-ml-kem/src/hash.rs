@@ -7,10 +7,8 @@
 //! - XOF = SHAKE128: Sample matrix A
 //! - PRF = SHAKE256: Sample noise vectors
 
-use sha3::{
-    digest::{ExtendableOutput, Update, XofReader},
-    Sha3_256, Shake128,
-};
+use sha3::Sha3_256;
+use shake::{ExtendableOutput, Shake128, Update, XofReader};
 
 const XOF_BLOCK_BYTES: usize = 168;
 
@@ -71,7 +69,7 @@ pub fn hash_j(z: &[u8; 32], ciphertext: &[u8], output: &mut [u8]) {
 /// Uses SHAKE128 initialized with rho || j || i for A[i][j].
 /// Note: FIPS 203 specifies column-major indexing.
 pub struct Xof {
-    reader: sha3::Shake128Reader,
+    reader: shake::Shake128Reader,
     block: [u8; XOF_BLOCK_BYTES],
     block_pos: usize,
     block_len: usize,

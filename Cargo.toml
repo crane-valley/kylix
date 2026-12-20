@@ -18,7 +18,7 @@ exclude = [
 [workspace.package]
 version = "0.5.0"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.85"
 authors = ["Crane Valley <dev@crane-valley.co.jp>"]
 license = "MIT"
 repository = "https://github.com/crane-valley/kylix"
@@ -27,21 +27,25 @@ keywords = ["post-quantum", "ml-kem", "pqc", "cryptography"]
 
 [workspace.dependencies]
 # Internal crates
-kylix-pqc = { path = "kylix", version = "0.5.0" }
 kylix-core = { path = "kylix-core", version = "0.5.0", default-features = false }
 kylix-ml-kem = { path = "kylix-ml-kem", version = "0.5.0", default-features = false }
 kylix-ml-dsa = { path = "kylix-ml-dsa", version = "0.5.0", default-features = false }
 kylix-slh-dsa = { path = "kylix-slh-dsa", version = "0.5.0", default-features = false }
 
 # External dependencies
-# A fresh Cargo 1.75 consumer ignores this workspace's lockfile. Both
-# zeroize 1.9 and zeroize_derive 1.5 require Rust 1.85.
-zeroize = { version = ">=1.8, <1.9", default-features = false, features = ["derive", "alloc"] }
-rand_core = { version = "0.9", default-features = false }
+zeroize = { version = "1.9", default-features = false, features = ["derive", "alloc"] }
+rand_core = { version = "0.10", default-features = false }
+rand = "0.10"
+# Cargo 1.85 consumers using resolver 2 can otherwise select sha2 0.11.1+ (Rust 1.88).
+sha2 = { version = "=0.11.0", default-features = false }
+shake = { version = "0.1", default-features = false, features = ["zeroize"] }
+sha3 = { version = "0.12", default-features = false, features = ["zeroize"] }
 subtle = { version = "2.5", default-features = false }
 
 # Optimize crypto-heavy packages in dev/test builds.
 # SLH-DSA is hash-intensive and 10-15x slower at opt-level=0.
+[profile.dev.package.shake]
+opt-level = 2
 [profile.dev.package.sha3]
 opt-level = 2
 [profile.dev.package.keccak]

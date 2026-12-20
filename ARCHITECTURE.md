@@ -3,7 +3,7 @@
 Kylix is a pure-Rust implementation of the NIST post-quantum standards
 ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205). The workspace is
 distributed as source from this repository (all packages are
-`publish = false`). MSRV: 1.75.
+`publish = false`). MSRV: 1.85.
 
 ## Crate Dependency Graph
 
@@ -192,11 +192,11 @@ Hashes that absorb secret material run on wipeable state:
   finalization and on drop
   (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). Hashes over public
   inputs (for example matrix expansion, and SLH-DSA H, T_l and H_msg) stay on
-  the `sha3` and `sha2` crates.
+  the `sha3`, `shake` and `sha2` crates.
 - In the SLH-DSA SHA2 sets, PRF (SK.seed) and the HMAC PRF_msg (SK.prf) run on
   in-crate SHA-256/SHA-512 hashers whose state and buffer are wiped after
   finalization and on drop, and whose compression wipes its message schedule
-  and working variables after every block. F uses `sha2::compress256` inside
+  and working variables after every block. F uses `sha2::block_api::compress256` inside
   a wiped wrapper (`docs/adr/0002-wipe-secret-sha2-state-in-slh-dsa.md`).
 - The ML-KEM helpers that produce secrets (CBD noise, message encoding and
   decoding, m' from K-PKE.Decrypt, the shared secret) write into caller-owned
@@ -212,11 +212,11 @@ the two ADRs and in `PLANS.md`:
   `Zeroizing`: ML-KEM `PolyVec::from_bytes` of dk_pke, `inner_product` and
   `matrix_vec_mul`; ML-DSA `mul_vec`, `pointwise_mul` and `Poly::add`.
 - Registers and stack spills are not wiped: the per-lane word in absorb and
-  squeeze, the scratch lanes inside `keccak::f1600`, and the round
+  squeeze, the scratch lanes inside `keccak::Keccak::with_f1600`, and the round
   temporaries and byte-wise digest output of the in-crate SHA-2 compression.
 - SLH-DSA SHA2 F: where `sha2` runs its portable backend (CPUs without
   SHA-NI, and targets without an accelerated backend such as thumbv7em),
-  `sha2::compress256` copies the input block and chaining state into unwiped
+  `sha2::block_api::compress256` copies the input block and chaining state into unwiped
   locals. These hold PK.seed, ADRSc and one-time WOTS+ or FORS values, not
   SK.seed or SK.prf.
 - Moving a hasher after absorbing leaves an unwiped copy; every call site

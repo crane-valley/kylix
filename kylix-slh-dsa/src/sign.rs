@@ -29,10 +29,6 @@ use alloc::{vec, vec::Vec};
 // The `write_to` buffer-shape invariants below were `debug_assert_eq!`, i.e.
 // compiled out in release builds. Both `SIZE` and `N` are const generics, so
 // the check belongs at compile time instead.
-//
-// The associated-constant form is deliberate: inline `const { .. }` blocks are
-// not available on the MSRV (1.75), and a `const _: () = ..` item inside a
-// generic function cannot see the function's generic parameters.
 
 /// Compile-time guard for the `write_to` output buffer shape.
 struct BufferShape<const N: usize, const SIZE: usize>;

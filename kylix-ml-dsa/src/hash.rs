@@ -2,17 +2,14 @@
 //!
 //! Uses SHAKE128 and SHAKE256 from FIPS 202.
 
-use sha3::{
-    digest::{ExtendableOutput, Update, XofReader},
-    Shake128,
-};
+use shake::{ExtendableOutput, Shake128, Update, XofReader};
 
 /// SHAKE128 rate in bytes: the natural squeeze granularity of the sponge.
 const XOF_BLOCK_BYTES: usize = 168;
 
 /// SHAKE128 XOF wrapper for matrix expansion.
 pub struct Shake128Xof {
-    reader: sha3::Shake128Reader,
+    reader: shake::Shake128Reader,
     block: [u8; XOF_BLOCK_BYTES],
     block_pos: usize,
     block_len: usize,
@@ -105,7 +102,7 @@ pub fn h3(a: &[u8], b: &[u8], c: &[u8], output: &mut [u8]) {
 }
 
 fn h_public(parts: &[&[u8]], output: &mut [u8]) {
-    let mut hasher = sha3::Shake256::default();
+    let mut hasher = shake::Shake256::default();
     for part in parts {
         hasher.update(part);
     }

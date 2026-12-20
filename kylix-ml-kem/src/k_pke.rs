@@ -24,10 +24,6 @@ use zeroize::Zeroizing;
 // moves that failure to compile time: a parameter set outside the FIPS 203
 // tables cannot be instantiated at all. The runtime panics are kept as
 // defence in depth.
-//
-// The associated-constant form is deliberate: inline `const { .. }` blocks are
-// not available on the MSRV (1.75), and a `const _: () = ..` item inside a
-// generic function cannot see the function's generic parameters.
 
 /// Compile-time guard for the CBD noise parameter (`poly_cbd` dispatch).
 struct EtaCheck<const ETA: usize>;

@@ -7,7 +7,6 @@
 //! [`Sha256Accel`] instead runs the sha2 crate's block function, which keeps its
 //! own unwiped scratch; see ADR 0002 for where each type is used.
 
-use sha2::digest::generic_array::GenericArray;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 const IPAD: u8 = 0x36;
@@ -270,10 +269,10 @@ define_compress!(
 );
 
 fn sha2_compress256(state: &mut [u32; 8], block: &[u8], _scratch: &mut ()) {
-    sha2::compress256(
-        state,
-        core::slice::from_ref(GenericArray::from_slice(block)),
-    );
+    let Ok(block) = <&[u8; 64]>::try_from(block) else {
+        unreachable!("SHA-256 always processes 64-byte blocks");
+    };
+    sha2::block_api::compress256(state, core::slice::from_ref(block));
 }
 
 macro_rules! define_hasher {
@@ -472,7 +471,7 @@ mod tests {
         compress256, compress512, hmac_sha256_into, hmac_sha512_into, Sha256, Sha256Accel,
         Sha256Scratch, Sha512, Sha512Scratch, IV256, IV512,
     };
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use sha2::Digest;
 
     const MAX: usize = 3 * 128 + 1;

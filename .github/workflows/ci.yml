@@ -232,19 +232,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: "1.75"
+          toolchain: "1.85.0"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # kylix-test-util is a dev-only, unpublished crate; it depends on proptest,
       # which needs a newer compiler than the MSRV. Excluding it keeps this job
       # checking only the crates whose MSRV we actually promise.
       - run: cargo check --workspace --all-features --exclude kylix-test-util --locked
 
+      - run: cargo check --manifest-path timing/Cargo.toml --locked --bins
+
       # Git consumers resolve their own dependency graph without our Cargo.lock.
       - name: Check a fresh downstream project
         run: |
           consumer=$(mktemp -d)
           mkdir "$consumer/src"
-          echo 'pub use kylix_pqc::*;' > "$consumer/src/lib.rs"
+          cat > "$consumer/src/lib.rs" <<'EOF'
+          use kylix_pqc::ml_kem::{Kem, MlKem768};
+          pub fn check() { let _ = MlKem768::keygen(&mut rand::rng()).unwrap(); }
+          EOF
           cat > "$consumer/Cargo.toml" <<EOF
           [package]
           name = "consumer"
@@ -252,17 +257,16 @@ jobs:
           edition = "2021"
 
           [dependencies]
+          rand = "0.10"
           kylix-pqc = { path = "$GITHUB_WORKSPACE/kylix" }
           EOF
           cargo check --manifest-path "$consumer/Cargo.toml"
 
-          # Exercise the documented Rust 1.75 parallel configuration separately.
+          # Check optional SHA-2 and parallel signing without consumer-side pins.
           cat >> "$consumer/Cargo.toml" <<EOF
           kylix-slh-dsa = { path = "$GITHUB_WORKSPACE/kylix-slh-dsa", features = ["parallel"] }
-          rayon = "=1.10.0"
-          rayon-core = "=1.12.1"
           EOF
-          cargo check --manifest-path "$consumer/Cargo.toml"
+          cargo check --manifest-path "$consumer/Cargo.toml" --features kylix-pqc/slh-dsa-sha2
 
   constant-time:
     name: Constant-Time Check

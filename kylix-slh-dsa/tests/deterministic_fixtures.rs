@@ -30,8 +30,7 @@
 //! conformance. They must be identical with and without the `parallel`
 //! feature, whose FORS backend differs from the sequential one.
 
-use sha3::digest::{ExtendableOutput, Update, XofReader};
-use sha3::Shake256;
+use shake::{ExtendableOutput, Shake256, Update, XofReader};
 
 /// Fixed message for every fixture. Changing it invalidates all digests.
 const MESSAGE: &[u8] = b"kylix-fixture-v1";

@@ -21,7 +21,7 @@ exclude = [
 [features]
 default = ["std", "slh-dsa-shake-128f"]
 std = ["kylix-core/std"]
-parallel = ["std", "rayon", "dep:rayon-core"]
+parallel = ["std", "rayon"]
 
 # Internal meta-features (not for direct use)
 any-variant = []
@@ -48,28 +48,23 @@ kylix-core.workspace = true
 zeroize.workspace = true
 rand_core.workspace = true
 subtle.workspace = true
-sha2 = { version = "0.10.9", default-features = false, features = ["compress"], optional = true }
-sha3 = { version = "0.10.9", default-features = false, features = ["zeroize"] }
-# No upper bounds: a cap would block downstream crates that need rayon 1.11+.
-# MSRV 1.75 builds rely on Cargo.lock keeping rayon-core below 1.13 (Rust 1.80).
-rayon = { version = "1.10", optional = true }
-rayon-core = { version = "1.12", optional = true }
+sha2 = { workspace = true, optional = true }
+shake.workspace = true
+rayon = { version = "1.12", optional = true }
 
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dev-dependencies]
-rand = "0.9"
-rand_chacha = "0.9"
+sha3.workspace = true
+rand.workspace = true
+rand_chacha = "0.10"
 hex = "0.4"
-# Same version as the crate dependency above; the deterministic fixture tests
-# need SHAKE256 from an integration test target.
-sha3 = "0.10"
 # HashSLH-DSA pre-hash functions for the ACVP external/preHash groups.
-sha2 = "0.10"
+sha2.workspace = true
 # Reference implementation for the wipeable HMAC differential tests.
-hmac = "0.12"
+hmac = "0.13"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 proptest = "1.10"

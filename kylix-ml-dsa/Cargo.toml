@@ -31,17 +31,18 @@ kylix-core.workspace = true
 zeroize.workspace = true
 rand_core.workspace = true
 subtle.workspace = true
-sha3 = { version = "0.10.9", default-features = false, features = ["zeroize"] }
+shake.workspace = true
 
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [dev-dependencies]
-rand = "0.9"
+sha3.workspace = true
+rand.workspace = true
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 proptest = "1.10"
-sha2 = "0.10"
+sha2.workspace = true
 # This internal test scaffolding must never become a registry dependency.
 kylix-test-util = { path = "../kylix-test-util" }
