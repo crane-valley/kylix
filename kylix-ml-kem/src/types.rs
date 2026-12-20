@@ -135,6 +135,7 @@ macro_rules! define_ml_kem_variant {
             let mut dk = DecapsulationKey { bytes: [0u8; DECAPSULATION_KEY_SIZE] };
             let mut ek = [0u8; ENCAPSULATION_KEY_SIZE];
             ml_kem_keygen_into::<K, ETA1>(&d, &z, &mut dk.bytes, &mut ek);
+            // Copy into the return value so Drop still wipes the local key buffer.
             (
                 DecapsulationKey { bytes: dk.bytes },
                 EncapsulationKey { bytes: ek },

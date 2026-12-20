@@ -494,6 +494,70 @@ pub(super) unsafe fn encode_12(coeffs: &[i16; N], bytes: &mut [u8; 384]) {
     }
 }
 
+// The caller supplies reduced coefficients in (-q, q).
+// SAFETY: requires AVX2. Each 16-coefficient group occupies exactly 20 bytes.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn compress_10(coeffs: &[i16; N], bytes: &mut [u8; 320]) {
+    let order = _mm256_broadcastsi128_si256(_mm_setr_epi8(
+        0, 1, 2, 3, 4, 8, 9, 10, 11, 12, -1, -1, -1, -1, -1, -1,
+    ));
+    for i in 0..N / 16 {
+        let a = _mm256_loadu_si256(coeffs.as_ptr().add(i * 16).cast());
+        let x = _mm256_add_epi16(
+            a,
+            _mm256_and_si256(_mm256_srai_epi16::<15>(a), _mm256_set1_epi16(Q)),
+        );
+        // 2^32 = 1290167*q + 1353. Center the reciprocal error at q/2.
+        // For x in [0,q), every rounded result matches Compress_10 (tested
+        // exhaustively). A carry out of bit 31 implements reduction mod 1024.
+        let scale = |v| {
+            let product = _mm256_mullo_epi32(v, _mm256_set1_epi32(1_290_167));
+            _mm256_srli_epi32::<22>(_mm256_add_epi32(
+                product,
+                _mm256_set1_epi32((1 << 21) + 1353 / 2),
+            ))
+        };
+        let lo = scale(_mm256_unpacklo_epi16(x, _mm256_setzero_si256()));
+        let hi = scale(_mm256_unpackhi_epi16(x, _mm256_setzero_si256()));
+        let pairs = _mm256_madd_epi16(
+            _mm256_packs_epi32(lo, hi),
+            _mm256_set1_epi32((1024 << 16) | 1),
+        );
+        let quads = _mm256_or_si256(
+            _mm256_and_si256(pairs, _mm256_set1_epi64x(0xfffff)),
+            _mm256_slli_epi64::<20>(_mm256_srli_epi64::<32>(pairs)),
+        );
+        let packed = _mm256_shuffle_epi8(quads, order);
+        let lo = _mm256_castsi256_si128(packed);
+        let hi = _mm256_extracti128_si256::<1>(packed);
+        let dst = bytes.as_mut_ptr().add(i * 20);
+        _mm_storeu_si128(dst.cast(), _mm_or_si128(lo, _mm_slli_si128::<10>(hi)));
+        _mm_storeu_si32(dst.add(16).cast(), _mm_srli_si128::<6>(hi));
+    }
+}
+
+// SAFETY: requires AVX2. Both overlapping loads stay inside the 20-byte group.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn decompress_10(bytes: &[u8; 320], coeffs: &mut [i16; N]) {
+    let order = _mm256_setr_epi8(
+        0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 6, 7, 7, 8, 8, 9, 9, 10, 11, 12, 12, 13,
+        13, 14, 14, 15,
+    );
+    let shifts = _mm256_set1_epi64x(0x0001_0004_0010_0040);
+    for i in 0..N / 16 {
+        let src = bytes.as_ptr().add(i * 20);
+        let data = _mm256_set_m128i(
+            _mm_loadu_si128(src.add(4).cast()),
+            _mm_loadu_si128(src.cast()),
+        );
+        let aligned = _mm256_mullo_epi16(_mm256_shuffle_epi8(data, order), shifts);
+        // Position the ten bits at 5..15 for a rounded multiply by q / 2^15.
+        let y = _mm256_and_si256(_mm256_srli_epi16::<1>(aligned), _mm256_set1_epi16(0x7fe0));
+        let values = _mm256_mulhrs_epi16(y, _mm256_set1_epi16(Q));
+        _mm256_storeu_si256(coeffs.as_mut_ptr().add(i * 16).cast(), values);
+    }
+}
+
 // SAFETY: requires AVX2. Each pair of bytes expands to 16 coefficients.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn expand_message(m: &[u8; 32], coeffs: &mut [i16; N]) {

@@ -381,6 +381,12 @@ fn poly_decompress_5(bytes: &[u8]) -> Poly {
 
 // Compression with d=10 (320 bytes for 256 coefficients)
 fn poly_compress_10(poly: &Poly, out: &mut [u8]) {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some(dst) = out.first_chunk_mut::<320>() {
+        if crate::simd::compress_10(poly, dst) {
+            return;
+        }
+    }
     for i in 0..64 {
         let mut t = [0u16; 4];
         for j in 0..4 {
@@ -397,6 +403,12 @@ fn poly_compress_10(poly: &Poly, out: &mut [u8]) {
 
 fn poly_decompress_10(bytes: &[u8]) -> Poly {
     let mut poly = Poly::default();
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some(src) = bytes.first_chunk::<320>() {
+        if crate::simd::decompress_10(src, &mut poly) {
+            return poly;
+        }
+    }
     for i in 0..64 {
         let b = &bytes[5 * i..5 * i + 5];
         poly.coeffs[4 * i] = decompress((b[0] as u16) | ((b[1] as u16 & 0x03) << 8), 10);
@@ -584,6 +596,26 @@ mod tests {
         assert_eq!(DIV_Q_MUL, (1u64 << DIV_Q_SHIFT).div_ceil(Q as u64));
         for v in 0..(1u32 << 23) {
             assert_eq!(div_q(v), v / Q as u32, "div_q({})", v);
+        }
+    }
+
+    #[test]
+    fn packed_10_matches_scalar_for_every_coefficient() {
+        let mut poly = Poly::new();
+        let mut packed = [0; 320];
+        for start in (1 - Q as i32..Q as i32).step_by(N) {
+            for (i, x) in poly.coeffs.iter_mut().enumerate() {
+                *x = (start + i as i32).min(Q as i32 - 1) as i16;
+            }
+            poly_compress(&poly, 10, &mut packed);
+            let decoded = poly_decompress(&packed, 10);
+            for (i, &x) in poly.coeffs.iter().enumerate() {
+                let offset = 10 * i / 8;
+                let bytes = u16::from_le_bytes([packed[offset], packed[offset + 1]]);
+                let y = (bytes >> (10 * i % 8)) & 1023;
+                assert_eq!(y, compress(x, 10));
+                assert_eq!(decoded.coeffs[i], decompress(y, 10));
+            }
         }
     }
 

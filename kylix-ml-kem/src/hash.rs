@@ -26,6 +26,10 @@ pub(crate) const XOF_BLOCK_BYTES: usize = 168;
 /// 32-byte hash output
 #[inline]
 pub fn hash_h(input: &[u8]) -> [u8; 32] {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some(h) = crate::simd::key_hash(input) {
+        return h;
+    }
     use sha3::Digest;
     let mut hasher = Sha3_256::new();
     Digest::update(&mut hasher, input);

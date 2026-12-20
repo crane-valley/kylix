@@ -84,6 +84,9 @@ macro_rules! rho_pi {
 mod wide;
 
 #[cfg(target_arch = "x86_64")]
+pub(super) mod single;
+
+#[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
 #[target_feature(enable = "avx2,avx512f,avx512vl")]
 unsafe fn permute_vl(a: &mut State) {
@@ -364,6 +367,12 @@ pub(super) unsafe fn matrix<const K: usize>(
         let (i, j) = if transpose { (c, r) } else { (r, c) };
         // ML-KEM-768 has one polynomial left. Keep SIMD rejection even
         // when a single SHAKE128 stream suffices.
+        #[cfg(target_arch = "x86_64")]
+        if single::available() {
+            // SAFETY: matrix requires AVX2, and BMI1/2 were checked above.
+            single::sample(rho, i as u8, j as u8, &mut out[r][c]);
+            continue;
+        }
         let mut xof = Xof::new(rho, i as u8, j as u8);
         let mut block = [0; XOF_BLOCK_BYTES];
         let mut n = 0;

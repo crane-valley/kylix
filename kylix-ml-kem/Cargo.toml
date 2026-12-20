@@ -21,7 +21,7 @@ exclude = [
 [features]
 default = ["std", "ml-kem-768", "simd"]
 std = ["kylix-core/std"]
-simd = ["dep:rustversion"]  # Enable SIMD optimizations (AVX2/NEON)
+simd = ["dep:rustversion"]  # Enable x86-64 and AArch64 optimizations
 ml-kem-512 = []
 ml-kem-768 = []
 ml-kem-1024 = []

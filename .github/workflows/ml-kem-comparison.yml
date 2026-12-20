@@ -79,8 +79,8 @@ jobs:
           set -eo pipefail
           export LIBOQS_DIR="$GITHUB_WORKSPACE/liboqs/build"
           uname -sm
-          if [ "$(uname -m)" = x86_64 ]; then
-            lscpu | grep -E 'Model name|Flags'
+          if [ "$(uname -s)" = Linux ] && command -v lscpu >/dev/null; then
+            LC_ALL=C lscpu | grep -E 'Model name|Flags' || true
           fi
           rustc -V
           git -C reference rev-parse HEAD

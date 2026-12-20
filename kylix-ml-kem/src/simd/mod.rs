@@ -5,7 +5,8 @@
 //!
 //! # Supported Platforms
 //!
-//! - **x86_64**: AVX2 (256-bit, 16x i16)
+//! - **x86_64**: AVX2 arithmetic, BMI1/2 single sponges, and AVX2 or
+//!   AVX-512F/VL batched sponges (AVX-512 requires Rust 1.89+)
 //! - **aarch64**: NEON (128-bit, 8x i16)
 //!
 //! # Key Advantage
@@ -90,6 +91,27 @@ pub(crate) fn expand_message(m: &[u8; 32], poly: &mut Poly) -> bool {
     true
 }
 
+#[cfg(target_arch = "x86_64")]
+/// Compress coefficients in (-q, q), as required by poly_compress.
+pub(crate) fn compress_10(poly: &Poly, bytes: &mut [u8; 320]) -> bool {
+    if !has_avx2() {
+        return false;
+    }
+    // SAFETY: AVX2 was detected above.
+    unsafe { avx2::compress_10(&poly.coeffs, bytes) };
+    true
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn decompress_10(bytes: &[u8; 320], poly: &mut Poly) -> bool {
+    if !has_avx2() {
+        return false;
+    }
+    // SAFETY: AVX2 was detected above.
+    unsafe { avx2::decompress_10(bytes, &mut poly.coeffs) };
+    true
+}
+
 // NTT dispatch
 kylix_core::define_simd_dispatch! {
     pub fn ntt(poly: &mut Poly) -> bool;
@@ -115,6 +137,11 @@ kylix_core::define_simd_dispatch! {
     all(target_arch = "aarch64", target_feature = "neon")
 ))]
 mod shake;
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn key_hash(input: &[u8]) -> Option<[u8; 32]> {
+    shake::single::key_hash(input)
+}
 
 pub(crate) fn sample_matrix<const K: usize>(
     rho: &[u8; 32],
