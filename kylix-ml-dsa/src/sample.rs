@@ -38,10 +38,7 @@ pub fn sample_ntt(xof: &mut Shake128Xof) -> Poly {
 /// Compile-time guard for the secret-vector noise parameter.
 ///
 /// Without it, an `ETA` outside the FIPS 204 table would fall through both
-/// branches of `sample_eta` and yield an all-zero secret polynomial. The
-/// associated-constant form is used because inline `const { .. }` blocks are
-/// not available on the MSRV (1.75) and a `const _: () = ..` item inside a
-/// generic function cannot see the function's generic parameters.
+/// branches of `sample_eta` and yield an all-zero secret polynomial.
 pub(crate) struct EtaCheck<const ETA: usize>;
 
 impl<const ETA: usize> EtaCheck<ETA> {

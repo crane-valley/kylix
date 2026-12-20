@@ -29,7 +29,7 @@ Add the Git dependency and pin a `rev` for reproducible builds (replace
 ```toml
 [dependencies]
 kylix-ml-kem = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>" }
-rand = "0.9"
+rand = "0.10"
 ```
 
 ### Key Exchange

@@ -1,7 +1,14 @@
 # 0003 - Hold rand 0.9 and rayon 1.10 until the MSRV bump
 
-- Status: accepted
+- Status: superseded by the Rust 1.85 migration
 - Date: 2026-09-27
+
+## Resolution
+
+The Rust 1.85 migration adopts the rand 0.10 family across all workspaces,
+Rayon 1.12 and dudect-bencher 0.7. It removes the corresponding Dependabot
+holds and checks a fresh consumer with rand 0.10 and parallel signing.
+The original decision follows for historical context.
 
 ## Context and Problem Statement
 

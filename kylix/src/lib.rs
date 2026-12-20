@@ -21,7 +21,7 @@
 //! ```toml
 //! [dependencies]
 //! kylix-pqc = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>" }
-//! rand = "0.9"
+//! rand = "0.10"
 //! ```
 //!
 //! Enable SHA2-based SLH-DSA variants with `slh-dsa-sha2`. It works on its own,
@@ -30,7 +30,7 @@
 //! ```toml
 //! [dependencies]
 //! kylix-pqc = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>", default-features = false, features = ["std", "slh-dsa-sha2"] }
-//! rand = "0.9"
+//! rand = "0.10"
 //! ```
 //!
 //! ## Feature Flags

@@ -13,7 +13,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1.4", features = ["derive"] }
-sha3 = "0.10"
+sha3 = "0.12"
+shake = "0.1"
 
 [dependencies.kylix-ml-kem]
 path = ".."

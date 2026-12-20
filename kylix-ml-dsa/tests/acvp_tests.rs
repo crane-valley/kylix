@@ -567,10 +567,10 @@ fn fixed_digest<D: sha2::Digest>(msg: &[u8]) -> Vec<u8> {
 
 fn xof_digest<X>(msg: &[u8], len: usize) -> Vec<u8>
 where
-    X: Default + sha3::digest::Update + sha3::digest::ExtendableOutput,
+    X: Default + shake::digest::Update + shake::digest::ExtendableOutput,
 {
     let mut xof = X::default();
-    sha3::digest::Update::update(&mut xof, msg);
+    shake::digest::Update::update(&mut xof, msg);
     let mut out = vec![0u8; len];
     xof.finalize_xof_into(&mut out);
     out
@@ -590,8 +590,8 @@ fn pre_hash(hash_alg: &str, msg: &[u8]) -> (u8, Vec<u8>) {
         "SHA3-256" => (0x08, fixed_digest::<sha3::Sha3_256>(msg)),
         "SHA3-384" => (0x09, fixed_digest::<sha3::Sha3_384>(msg)),
         "SHA3-512" => (0x0a, fixed_digest::<sha3::Sha3_512>(msg)),
-        "SHAKE-128" => (0x0b, xof_digest::<sha3::Shake128>(msg, 32)),
-        "SHAKE-256" => (0x0c, xof_digest::<sha3::Shake256>(msg, 64)),
+        "SHAKE-128" => (0x0b, xof_digest::<shake::Shake128>(msg, 32)),
+        "SHAKE-256" => (0x0c, xof_digest::<shake::Shake256>(msg, 64)),
         other => panic!("unsupported ACVP hashAlg {other}"),
     }
 }

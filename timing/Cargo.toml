@@ -2,7 +2,7 @@
 name = "kylix-timing"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.85"
 publish = false
 description = "Constant-time verification tests using dudect"
 
@@ -10,8 +10,8 @@ description = "Constant-time verification tests using dudect"
 kylix-ml-kem = { path = "../kylix-ml-kem" }
 kylix-ml-dsa = { path = "../kylix-ml-dsa" }
 kylix-core = { path = "../kylix-core" }
-dudect-bencher = "0.6"
-rand = "0.9"
+dudect-bencher = "0.7"
+rand = "0.10"
 once_cell = "1.21"
 
 [[bin]]
