@@ -21,7 +21,7 @@ exclude = [
 [features]
 default = ["std", "ml-kem-768", "simd"]
 std = ["kylix-core/std"]
-simd = []  # Enable SIMD optimizations (AVX2/NEON)
+simd = ["dep:rustversion"]  # Enable x86-64 and AArch64 optimizations
 ml-kem-512 = []
 ml-kem-768 = []
 ml-kem-1024 = []
@@ -33,6 +33,10 @@ rand_core.workspace = true
 subtle.workspace = true
 sha3.workspace = true
 shake.workspace = true
+
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+# Compile the AVX-512 backend only on compilers with stable intrinsics.
+rustversion = { version = "1", optional = true }
 
 [package.metadata.docs.rs]
 all-features = true

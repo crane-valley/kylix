@@ -122,8 +122,7 @@ unsafe fn montgomery_mul_16x(a: __m256i, b: __m256i, q: __m256i, qinv: __m256i) 
 #[target_feature(enable = "avx2")]
 unsafe fn butterfly_avx2(a: &mut [i16; N], start: usize, len: usize, zeta: i16) {
     let zeta_v = _mm256_set1_epi16(zeta);
-    let q = _mm256_set1_epi16(Q);
-    let qinv = _mm256_set1_epi16(QINV);
+    let scaled = _mm256_set1_epi16(zeta.wrapping_mul(QINV));
 
     let mut j = start;
     while j + 16 <= start + len {
@@ -131,7 +130,7 @@ unsafe fn butterfly_avx2(a: &mut [i16; N], start: usize, len: usize, zeta: i16) 
         let a_hi = _mm256_loadu_si256(a.as_ptr().add(j + len).cast());
 
         // t = zeta * a[j + len] (Montgomery multiplication)
-        let t = montgomery_mul_16x(zeta_v, a_hi, q, qinv);
+        let t = mul_twiddle(a_hi, zeta_v, scaled);
 
         // a[j] = a[j] + t
         let new_lo = _mm256_add_epi16(a_lo, t);
@@ -168,8 +167,7 @@ unsafe fn butterfly_avx2(a: &mut [i16; N], start: usize, len: usize, zeta: i16) 
 #[target_feature(enable = "avx2")]
 unsafe fn inv_butterfly_avx2(a: &mut [i16; N], start: usize, len: usize, zeta: i16) {
     let zeta_v = _mm256_set1_epi16(zeta);
-    let q = _mm256_set1_epi16(Q);
-    let qinv = _mm256_set1_epi16(QINV);
+    let scaled = _mm256_set1_epi16(zeta.wrapping_mul(QINV));
 
     let mut j = start;
     while j + 16 <= start + len {
@@ -182,7 +180,7 @@ unsafe fn inv_butterfly_avx2(a: &mut [i16; N], start: usize, len: usize, zeta: i
 
         // a[j+len] = (t - a[j+len]) * zeta
         let diff = _mm256_sub_epi16(t, a_hi);
-        let new_hi = montgomery_mul_16x(zeta_v, diff, q, qinv);
+        let new_hi = mul_twiddle(diff, zeta_v, scaled);
 
         _mm256_storeu_si256(a.as_mut_ptr().add(j).cast(), new_lo);
         _mm256_storeu_si256(a.as_mut_ptr().add(j + len).cast(), new_hi);
@@ -200,165 +198,101 @@ unsafe fn inv_butterfly_avx2(a: &mut [i16; N], start: usize, len: usize, zeta: i
     }
 }
 
-/// Butterfly for len=8: process using half-vector operations.
-///
-/// For len=8, we have pairs of 8 elements, so we use 128-bit halves.
-///
-/// # Safety
-///
-/// Requires AVX2 support.
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2")]
-unsafe fn butterfly_len8_avx2(a: &mut [i16; N], zetas: &[i16]) {
-    let q = _mm256_set1_epi16(Q);
-    let qinv = _mm256_set1_epi16(QINV);
-
-    // Process 16 groups of len=8 butterflies, 2 groups at a time
-    for i in 0..8 {
-        let base = i * 32;
-        let zeta0 = zetas[i * 2];
-        let zeta1 = zetas[i * 2 + 1];
-
-        // Group 0: elements base..base+16
-        // Group 1: elements base+16..base+32
-
-        // Load low halves: a[base..base+8] and a[base+16..base+24]
-        let lo0 = _mm_loadu_si128(a.as_ptr().add(base).cast());
-        let lo1 = _mm_loadu_si128(a.as_ptr().add(base + 16).cast());
-        let a_lo = _mm256_set_m128i(lo1, lo0);
-
-        // Load high halves: a[base+8..base+16] and a[base+24..base+32]
-        let hi0 = _mm_loadu_si128(a.as_ptr().add(base + 8).cast());
-        let hi1 = _mm_loadu_si128(a.as_ptr().add(base + 24).cast());
-        let a_hi = _mm256_set_m128i(hi1, hi0);
-
-        // Zetas: low 8 lanes use zeta0, high 8 lanes use zeta1
-        let zeta_v = _mm256_set_m128i(_mm_set1_epi16(zeta1), _mm_set1_epi16(zeta0));
-
-        // t = zeta * a_hi (Montgomery multiplication)
-        let t = montgomery_mul_16x(zeta_v, a_hi, q, qinv);
-
-        // a[j] = a[j] + t
-        let new_lo = _mm256_add_epi16(a_lo, t);
-        // a[j+len] = a[j] - t
-        let new_hi = _mm256_sub_epi16(a_lo, t);
-
-        // Store back
-        _mm_storeu_si128(
-            a.as_mut_ptr().add(base).cast(),
-            _mm256_castsi256_si128(new_lo),
-        );
-        _mm_storeu_si128(
-            a.as_mut_ptr().add(base + 16).cast(),
-            _mm256_extracti128_si256(new_lo, 1),
-        );
-        _mm_storeu_si128(
-            a.as_mut_ptr().add(base + 8).cast(),
-            _mm256_castsi256_si128(new_hi),
-        );
-        _mm_storeu_si128(
-            a.as_mut_ptr().add(base + 24).cast(),
-            _mm256_extracti128_si256(new_hi, 1),
-        );
-    }
+// The low half of a product with a fixed twiddle can use zeta * QINV
+// directly, in parallel with the high half.
+#[inline(always)]
+unsafe fn mul_twiddle(x: __m256i, z: __m256i, scaled: __m256i) -> __m256i {
+    let t = _mm256_mullo_epi16(x, scaled);
+    _mm256_sub_epi16(
+        _mm256_mulhi_epi16(x, z),
+        _mm256_mulhi_epi16(t, _mm256_set1_epi16(Q)),
+    )
 }
 
-/// Inverse butterfly for len=8.
-///
-/// # Safety
-///
-/// Requires AVX2 support.
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2")]
-unsafe fn inv_butterfly_len8_avx2(a: &mut [i16; N], zetas: &[i16]) {
-    let q = _mm256_set1_epi16(Q);
-    let qinv = _mm256_set1_epi16(QINV);
-
-    for i in 0..8 {
-        let base = i * 32;
-        let zeta0 = zetas[i * 2];
-        let zeta1 = zetas[i * 2 + 1];
-
-        // Load elements
-        let lo0 = _mm_loadu_si128(a.as_ptr().add(base).cast());
-        let lo1 = _mm_loadu_si128(a.as_ptr().add(base + 16).cast());
-        let t = _mm256_set_m128i(lo1, lo0);
-
-        let hi0 = _mm_loadu_si128(a.as_ptr().add(base + 8).cast());
-        let hi1 = _mm_loadu_si128(a.as_ptr().add(base + 24).cast());
-        let a_hi = _mm256_set_m128i(hi1, hi0);
-
-        // Zetas (already negated by caller)
-        let zeta_v = _mm256_set_m128i(_mm_set1_epi16(zeta1), _mm_set1_epi16(zeta0));
-
-        // a[j] = barrett_reduce(t + a[j+len]) to prevent overflow
-        let sum = _mm256_add_epi16(t, a_hi);
-        let new_lo = barrett_reduce_16x(sum);
-
-        // a[j+len] = (t - a[j+len]) * zeta
-        let diff = _mm256_sub_epi16(t, a_hi);
-        let new_hi = montgomery_mul_16x(zeta_v, diff, q, qinv);
-
-        // Store back
-        _mm_storeu_si128(
-            a.as_mut_ptr().add(base).cast(),
-            _mm256_castsi256_si128(new_lo),
-        );
-        _mm_storeu_si128(
-            a.as_mut_ptr().add(base + 16).cast(),
-            _mm256_extracti128_si256(new_lo, 1),
-        );
-        _mm_storeu_si128(
-            a.as_mut_ptr().add(base + 8).cast(),
-            _mm256_castsi256_si128(new_hi),
-        );
-        _mm_storeu_si128(
-            a.as_mut_ptr().add(base + 24).cast(),
-            _mm256_extracti128_si256(new_hi, 1),
-        );
+// Short butterflies pair two registers. Unpacks and shuffles for lengths
+// 4 and 2 act independently in each 128-bit half.
+const fn twiddles(len: usize, inverse: bool) -> [[i16; 16]; 16] {
+    let full = super::short_zetas(len, inverse);
+    let mut result = [[0; 16]; 16];
+    let mut i = 0;
+    while i < N / 2 {
+        let lane = i % 16;
+        let start = if len == 8 {
+            (lane / 8) * 16
+        } else {
+            (lane / 8) * 8 + ((lane / 4) % 2) * 16 + ((lane % 4) / len) * 2 * len
+        };
+        let z = full[(i / 16) * 32 + start];
+        result[2 * (i / 16)][lane] = z;
+        result[2 * (i / 16) + 1][lane] = z.wrapping_mul(QINV);
+        i += 1;
     }
+    result
 }
 
-// ============================================================================
-// NTT implementations
-// ============================================================================
-
-// SAFETY: AVX2 dispatch, 16 coefficients per unaligned load/store.
 #[target_feature(enable = "avx2")]
 unsafe fn short_stages<const INVERSE: bool>(a: &mut [i16; N]) {
-    let q = _mm256_set1_epi16(Q);
-    let qinv = _mm256_set1_epi16(QINV);
-    for (i, chunk) in a.chunks_exact_mut(16).enumerate() {
+    for (i, chunk) in a.chunks_exact_mut(32).enumerate() {
         let mut x = _mm256_loadu_si256(chunk.as_ptr().cast());
+        let mut y = _mm256_loadu_si256(chunk.as_ptr().add(16).cast());
         macro_rules! stage {
-            ($len:literal,$low:literal,$high:literal,$mask:literal) => {{
-                const FORWARD: [i16; N] = super::short_zetas($len, false);
-                const BACKWARD: [i16; N] = super::short_zetas($len, true);
-                let table = if INVERSE { &BACKWARD } else { &FORWARD };
-                let z = _mm256_loadu_si256(table.as_ptr().add(i * 16).cast());
-                let lo = _mm256_shuffle_epi32::<$low>(x);
-                let hi = _mm256_shuffle_epi32::<$high>(x);
+            ($len:literal) => {{
+                const FWD: [[i16; 16]; 16] = twiddles($len, false);
+                const INV: [[i16; 16]; 16] = twiddles($len, true);
+                let table = if INVERSE { &INV } else { &FWD };
+                let z = _mm256_loadu_si256(table[2 * i].as_ptr().cast());
+                let scaled = _mm256_loadu_si256(table[2 * i + 1].as_ptr().cast());
+                let (lo, hi) = match $len {
+                    8 => (
+                        _mm256_permute2x128_si256::<0x20>(x, y),
+                        _mm256_permute2x128_si256::<0x31>(x, y),
+                    ),
+                    4 => (_mm256_unpacklo_epi64(x, y), _mm256_unpackhi_epi64(x, y)),
+                    _ => {
+                        let x = _mm256_castsi256_ps(x);
+                        let y = _mm256_castsi256_ps(y);
+                        (
+                            _mm256_castps_si256(_mm256_shuffle_ps::<0x88>(x, y)),
+                            _mm256_castps_si256(_mm256_shuffle_ps::<0xdd>(x, y)),
+                        )
+                    }
+                };
                 let (sum, diff) = if INVERSE {
                     (
                         barrett_reduce_16x(_mm256_add_epi16(lo, hi)),
-                        montgomery_mul_16x(z, _mm256_sub_epi16(lo, hi), q, qinv),
+                        mul_twiddle(_mm256_sub_epi16(lo, hi), z, scaled),
                     )
                 } else {
-                    let t = montgomery_mul_16x(z, hi, q, qinv);
+                    let t = mul_twiddle(hi, z, scaled);
                     (_mm256_add_epi16(lo, t), _mm256_sub_epi16(lo, t))
                 };
-                x = _mm256_blend_epi16::<$mask>(sum, diff);
+                (x, y) = match $len {
+                    8 => (
+                        _mm256_permute2x128_si256::<0x20>(sum, diff),
+                        _mm256_permute2x128_si256::<0x31>(sum, diff),
+                    ),
+                    4 => (
+                        _mm256_unpacklo_epi64(sum, diff),
+                        _mm256_unpackhi_epi64(sum, diff),
+                    ),
+                    _ => (
+                        _mm256_unpacklo_epi32(sum, diff),
+                        _mm256_unpackhi_epi32(sum, diff),
+                    ),
+                };
             }};
         }
-        // Each 128-bit half holds four pairs of i16 coefficients.
         if INVERSE {
-            stage!(2, 0xa0, 0xf5, 0xcc);
-            stage!(4, 0x44, 0xee, 0xf0);
+            stage!(2);
+            stage!(4);
+            stage!(8);
         } else {
-            stage!(4, 0x44, 0xee, 0xf0);
-            stage!(2, 0xa0, 0xf5, 0xcc);
+            stage!(8);
+            stage!(4);
+            stage!(2);
         }
         _mm256_storeu_si256(chunk.as_mut_ptr().cast(), x);
+        _mm256_storeu_si256(chunk.as_mut_ptr().add(16).cast(), y);
     }
 }
 
@@ -372,7 +306,6 @@ unsafe fn short_stages<const INVERSE: bool>(a: &mut [i16; N]) {
 /// Requires AVX2 support.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-#[allow(clippy::expect_used)] // ZETAS has 128 elements, k is bounded within NTT butterfly
 pub unsafe fn ntt_avx2(a: &mut [i16; N]) {
     let mut k: usize = 1;
     let mut len: usize = 128;
@@ -387,14 +320,6 @@ pub unsafe fn ntt_avx2(a: &mut [i16; N]) {
             start += 2 * len;
         }
         len >>= 1;
-    }
-
-    // len=8: use specialized half-vector operations
-    {
-        let zetas_len8: [i16; 16] = ZETAS[k..k + 16]
-            .try_into()
-            .expect("infallible: ZETAS slice is exactly 16 elements");
-        butterfly_len8_avx2(a, &zetas_len8);
     }
 
     short_stages::<false>(a);
@@ -412,14 +337,7 @@ pub unsafe fn ntt_avx2(a: &mut [i16; N]) {
 #[target_feature(enable = "avx2")]
 pub unsafe fn inv_ntt_avx2(a: &mut [i16; N]) {
     short_stages::<true>(a);
-    let mut k: usize = 31;
-
-    // len=8: use specialized half-vector operations
-    {
-        let zetas_len8: [i16; 16] = core::array::from_fn(|i| -ZETAS[k - i]);
-        k = k.wrapping_sub(16);
-        inv_butterfly_len8_avx2(a, &zetas_len8);
-    }
+    let mut k: usize = 15;
 
     // len >= 16: use full SIMD
     let mut len: usize = 16;
@@ -450,201 +368,224 @@ pub unsafe fn inv_ntt_avx2(a: &mut [i16; N]) {
 // Basemul SIMD operations
 // ============================================================================
 
-/// Accumulate polynomial basemul: r += a * b in NTT domain using AVX2.
-///
-/// Processes 16 coefficients (4 coefficient groups, 8 basemul operations) per iteration.
-///
-/// Each group of 4 coefficients has 2 basemul pairs:
-/// - basemul([a0,a1], [b0,b1], +zeta) -> [r0, r1]
-/// - basemul([a2,a3], [b2,b3], -zeta) -> [r2, r3]
+// packs_epi32 preserves every signed 16-bit value after sign extension.
+// The lane-local order lets unpacklo/hi restore the two input vectors.
+#[inline(always)]
+unsafe fn split_pairs(ptr: *const i16) -> (__m256i, __m256i) {
+    let x = _mm256_loadu_si256(ptr.cast());
+    let y = _mm256_loadu_si256(ptr.add(16).cast());
+    let even = _mm256_packs_epi32(
+        _mm256_srai_epi32::<16>(_mm256_slli_epi32::<16>(x)),
+        _mm256_srai_epi32::<16>(_mm256_slli_epi32::<16>(y)),
+    );
+    let odd = _mm256_packs_epi32(_mm256_srai_epi32::<16>(x), _mm256_srai_epi32::<16>(y));
+    (even, odd)
+}
+
+/// Accumulate 16 independent coefficient pairs per iteration.
 ///
 /// # Safety
-///
 /// Requires AVX2 support.
-#[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 pub unsafe fn poly_basemul_acc_avx2(r: &mut [i16; N], a: &[i16; N], b: &[i16; N]) {
+    const TABLE: [[i16; 16]; 16] = {
+        let mut result = [[0; 16]; 16];
+        let mut i = 0;
+        while i < N / 2 {
+            let lane = i % 16;
+            let pos = (lane & 3) + ((lane & 4) << 1) + ((lane & 8) >> 1);
+            let z = ZETAS[64 + i / 2];
+            let z = if i % 2 == 0 { z } else { -z };
+            result[2 * (i / 16)][pos] = z;
+            result[2 * (i / 16) + 1][pos] = z.wrapping_mul(QINV);
+            i += 1;
+        }
+        result
+    };
     let q = _mm256_set1_epi16(Q);
     let qinv = _mm256_set1_epi16(QINV);
-
-    // Process 16 coefficients (4 groups) per iteration
-    // 256 coefficients / 16 = 16 iterations
-    for i in 0..16 {
-        let base = i * 16;
-        // ZETAS[64..128] contain the precomputed twiddle factors for basemul.
-        // The NTT uses ZETAS[0..64] for butterfly operations, while basemul
-        // uses ZETAS[64..128] for the polynomial ring structure (X^2 - zeta).
-        let zeta_idx = 64 + i * 4;
-
-        // Load 16 coefficients from a, b, and r
-        let va = _mm256_loadu_si256(a.as_ptr().add(base).cast());
-        let vb = _mm256_loadu_si256(b.as_ptr().add(base).cast());
-        let vr = _mm256_loadu_si256(r.as_ptr().add(base).cast());
-
-        // Prepare zeta vector: [z0, z0, -z0, -z0, z1, z1, -z1, -z1, z2, z2, -z2, -z2, z3, z3, -z3, -z3]
-        // Each group uses +zeta for first pair, -zeta for second pair
-        let z0 = ZETAS[zeta_idx];
-        let z1 = ZETAS[zeta_idx + 1];
-        let z2 = ZETAS[zeta_idx + 2];
-        let z3 = ZETAS[zeta_idx + 3];
-        let zeta_v = _mm256_setr_epi16(
-            z0, z0, -z0, -z0, z1, z1, -z1, -z1, z2, z2, -z2, -z2, z3, z3, -z3, -z3,
+    for i in 0..N / 32 {
+        let (a0, a1) = split_pairs(a.as_ptr().add(i * 32));
+        let (b0, b1) = split_pairs(b.as_ptr().add(i * 32));
+        let z = _mm256_loadu_si256(TABLE[2 * i].as_ptr().cast());
+        let scaled = _mm256_loadu_si256(TABLE[2 * i + 1].as_ptr().cast());
+        let even = _mm256_add_epi16(
+            montgomery_mul_16x(a0, b0, q, qinv),
+            mul_twiddle(montgomery_mul_16x(a1, b1, q, qinv), z, scaled),
         );
-
-        // Compute basemul for all 8 pairs
-        let result = basemul_8x(va, vb, zeta_v, q, qinv);
-
-        // Accumulate: r += result
-        let vr_new = _mm256_add_epi16(vr, result);
-        _mm256_storeu_si256(r.as_mut_ptr().add(base).cast(), vr_new);
+        let odd = _mm256_add_epi16(
+            montgomery_mul_16x(a0, b1, q, qinv),
+            montgomery_mul_16x(a1, b0, q, qinv),
+        );
+        let lo = r.as_mut_ptr().add(i * 32).cast();
+        let hi = r.as_mut_ptr().add(i * 32 + 16).cast();
+        _mm256_storeu_si256(
+            lo,
+            _mm256_add_epi16(_mm256_loadu_si256(lo), _mm256_unpacklo_epi16(even, odd)),
+        );
+        _mm256_storeu_si256(
+            hi,
+            _mm256_add_epi16(_mm256_loadu_si256(hi), _mm256_unpackhi_epi16(even, odd)),
+        );
     }
 }
 
-/// Compute 8 basemul operations in parallel.
-///
-/// Input layout: [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15]
-/// Each pair (a[2i], a[2i+1]) is a 2-coefficient input for basemul.
-///
-/// Basemul formula for pair (a0, a1) * (b0, b1) with zeta:
-///   r0 = a0*b0 + a1*b1*zeta
-///   r1 = a0*b1 + a1*b0
-///
-/// # Safety
-///
-/// Requires AVX2 support.
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2")]
-#[inline]
-unsafe fn basemul_8x(a: __m256i, b: __m256i, zeta: __m256i, q: __m256i, qinv: __m256i) -> __m256i {
-    // Extract even indices: [a0, a2, a4, a6, a8, a10, a12, a14]
-    // Extract odd indices:  [a1, a3, a5, a7, a9, a11, a13, a15]
-    let a_even = shuffle_even_16(a);
-    let a_odd = shuffle_odd_16(a);
-    let b_even = shuffle_even_16(b);
-    let b_odd = shuffle_odd_16(b);
-
-    // Extract even zetas (for r_even = a_even*b_even + a_odd*b_odd*zeta)
-    let zeta_even = shuffle_even_16(zeta);
-
-    // r_even = a_even*b_even + a_odd*b_odd*zeta
-    let t1 = montgomery_mul_16x(a_even, b_even, q, qinv);
-    let t2 = montgomery_mul_16x(a_odd, b_odd, q, qinv);
-    let t3 = montgomery_mul_16x(t2, zeta_even, q, qinv);
-    let r_even = _mm256_add_epi16(t1, t3);
-
-    // r_odd = a_even*b_odd + a_odd*b_even
-    let t4 = montgomery_mul_16x(a_even, b_odd, q, qinv);
-    let t5 = montgomery_mul_16x(a_odd, b_even, q, qinv);
-    let r_odd = _mm256_add_epi16(t4, t5);
-
-    // Interleave back: [r0, r1, r2, r3, ...]
-    interleave_16(r_even, r_odd)
-}
-
-/// Extract even-indexed i16 values: [a0, a2, a4, ...] from [a0, a1, a2, a3, ...]
-///
-/// Uses byte shuffle to extract even i16 elements from each 128-bit lane,
-/// then combines them into a single 128-bit result broadcast to both lanes.
-///
-/// # Safety
-///
-/// Requires AVX2 support.
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2")]
-#[inline]
-unsafe fn shuffle_even_16(a: __m256i) -> __m256i {
-    // Shuffle bytes to move even i16s to lower 64 bits within each 128-bit lane.
-    // Byte indices for even i16s (0, 2, 4, 6 in each lane):
-    //   i16[0] = bytes 0-1, i16[2] = bytes 4-5, i16[4] = bytes 8-9, i16[6] = bytes 12-13
-    // The -1 values zero out the upper 64 bits (not used).
-    let shuffle_mask = _mm256_setr_epi8(
-        0, 1, 4, 5, 8, 9, 12, 13, // Lane 0: extract even i16s to low 64 bits
-        -1, -1, -1, -1, -1, -1, -1, -1, // Lane 0: zero upper 64 bits
-        0, 1, 4, 5, 8, 9, 12, 13, // Lane 1: same pattern
-        -1, -1, -1, -1, -1, -1, -1, -1, // Lane 1: zero upper 64 bits
+// SAFETY: requires AVX2 and 24 readable bytes. Overlap the two loads
+// by eight bytes so the last group never reads past the input.
+#[inline(always)]
+pub(super) unsafe fn unpack_12(ptr: *const u8) -> __m256i {
+    let bytes = _mm256_set_m128i(
+        _mm_loadu_si128(ptr.add(8).cast()),
+        _mm_loadu_si128(ptr.cast()),
     );
-    let shuffled = _mm256_shuffle_epi8(a, shuffle_mask);
-
-    // Extract the low 64 bits from each 128-bit lane
-    let lo_lane0 = _mm256_castsi256_si128(shuffled);
-    let lo_lane1 = _mm256_extracti128_si256(shuffled, 1);
-
-    // Combine into one 128-bit register: [lane0_even_4, lane1_even_4]
-    let combined = _mm_unpacklo_epi64(lo_lane0, lo_lane1);
-
-    // Broadcast to both 128-bit lanes of 256-bit register.
-    //
-    // Note: We intentionally broadcast rather than zero-extend because this
-    // function's callers may read from either lane. If zero-extension were
-    // needed, use `_mm256_zextsi128_si256` (stable since Rust 1.27.0) instead
-    // of `_mm256_castsi128_si256` (whose upper bits are undefined per Intel spec).
-    _mm256_set_m128i(combined, combined)
-}
-
-/// Extract odd-indexed i16 values: [a1, a3, a5, ...] from [a0, a1, a2, a3, ...]
-///
-/// Uses byte shuffle to extract odd i16 elements from each 128-bit lane,
-/// then combines them into a single 128-bit result broadcast to both lanes.
-///
-/// # Safety
-///
-/// Requires AVX2 support.
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2")]
-#[inline]
-unsafe fn shuffle_odd_16(a: __m256i) -> __m256i {
-    // Shuffle bytes to move odd i16s to lower 64 bits within each 128-bit lane.
-    // Byte indices for odd i16s (1, 3, 5, 7 in each lane):
-    //   i16[1] = bytes 2-3, i16[3] = bytes 6-7, i16[5] = bytes 10-11, i16[7] = bytes 14-15
-    // The -1 values zero out the upper 64 bits (not used).
-    let shuffle_mask = _mm256_setr_epi8(
-        2, 3, 6, 7, 10, 11, 14, 15, // Lane 0: extract odd i16s to low 64 bits
-        -1, -1, -1, -1, -1, -1, -1, -1, // Lane 0: zero upper 64 bits
-        2, 3, 6, 7, 10, 11, 14, 15, // Lane 1: same pattern
-        -1, -1, -1, -1, -1, -1, -1, -1, // Lane 1: zero upper 64 bits
+    let order = _mm256_setr_epi8(
+        0, 1, 1, 2, 3, 4, 4, 5, 6, 7, 7, 8, 9, 10, 10, 11, 4, 5, 5, 6, 7, 8, 8, 9, 10, 11, 11, 12,
+        13, 14, 14, 15,
     );
-    let shuffled = _mm256_shuffle_epi8(a, shuffle_mask);
-
-    // Extract the low 64 bits from each 128-bit lane
-    let lo_lane0 = _mm256_castsi256_si128(shuffled);
-    let lo_lane1 = _mm256_extracti128_si256(shuffled, 1);
-
-    // Combine into one 128-bit register: [lane0_odd_4, lane1_odd_4]
-    let combined = _mm_unpacklo_epi64(lo_lane0, lo_lane1);
-
-    // Broadcast to both 128-bit lanes of 256-bit register.
-    //
-    // Note: We intentionally broadcast rather than zero-extend because this
-    // function's callers may read from either lane. If zero-extension were
-    // needed, use `_mm256_zextsi128_si256` (stable since Rust 1.27.0) instead
-    // of `_mm256_castsi128_si256` (whose upper bits are undefined per Intel spec).
-    _mm256_set_m128i(combined, combined)
+    let pairs = _mm256_shuffle_epi8(bytes, order);
+    _mm256_blend_epi16::<0xaa>(
+        _mm256_and_si256(pairs, _mm256_set1_epi16(4095)),
+        _mm256_srli_epi16::<4>(pairs),
+    )
 }
 
-/// Interleave even and odd values: [e0, o0, e1, o1, e2, o2, ...]
-///
-/// Input:  even = [e0, e1, e2, e3, e4, e5, e6, e7, ...]
-///         odd  = [o0, o1, o2, o3, o4, o5, o6, o7, ...]
-/// Output: [e0, o0, e1, o1, e2, o2, e3, o3, e4, o4, e5, o5, e6, o6, e7, o7]
-///
-/// # Safety
-///
-/// Requires AVX2 support.
-#[cfg(target_arch = "x86_64")]
+// SAFETY: requires AVX2. Sixteen groups span exactly 384 bytes and N coefficients.
 #[target_feature(enable = "avx2")]
-#[inline]
-unsafe fn interleave_16(even: __m256i, odd: __m256i) -> __m256i {
-    // even and odd are in lower 128 bits only (from shuffle_even/odd)
-    let even_128 = _mm256_castsi256_si128(even);
-    let odd_128 = _mm256_castsi256_si128(odd);
+pub(super) unsafe fn decode_12(bytes: &[u8; 384], coeffs: &mut [i16; N]) {
+    for i in 0..N / 16 {
+        let x = unpack_12(bytes.as_ptr().add(24 * i));
+        // Values are below 2q, so unsigned underflow selects x.
+        let reduced = _mm256_min_epu16(x, _mm256_sub_epi16(x, _mm256_set1_epi16(Q)));
+        _mm256_storeu_si256(coeffs.as_mut_ptr().add(16 * i).cast(), reduced);
+    }
+}
 
-    // Unpack low: interleave first 4 pairs
-    let lo = _mm_unpacklo_epi16(even_128, odd_128);
-    // Unpack high: interleave last 4 pairs
-    let hi = _mm_unpackhi_epi16(even_128, odd_128);
+// SAFETY: requires AVX2. The caller checks that the length is a multiple of 24.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn max_12(bytes: &[u8]) -> u16 {
+    let mut max = _mm256_setzero_si256();
+    for group in bytes.chunks_exact(24) {
+        max = _mm256_max_epu16(max, unpack_12(group.as_ptr()));
+    }
+    let max = _mm_max_epu16(
+        _mm256_castsi256_si128(max),
+        _mm256_extracti128_si256::<1>(max),
+    );
+    // Inverting turns the horizontal minimum into a maximum.
+    let min = _mm_minpos_epu16(_mm_xor_si128(max, _mm_set1_epi16(-1)));
+    !(_mm_extract_epi16::<0>(min) as u16)
+}
 
-    // Combine into 256-bit register
-    _mm256_set_m128i(hi, lo)
+// SAFETY: requires AVX2. Each 16-coefficient input produces exactly 24 bytes.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn encode_12(coeffs: &[i16; N], bytes: &mut [u8; 384]) {
+    let order = _mm256_broadcastsi128_si256(_mm_setr_epi8(
+        0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, -1, -1, -1, -1,
+    ));
+    for i in 0..N / 16 {
+        let x = _mm256_loadu_si256(coeffs.as_ptr().add(i * 16).cast());
+        let pairs = _mm256_madd_epi16(x, _mm256_set1_epi32((4096 << 16) | 1));
+        let packed = _mm256_shuffle_epi8(pairs, order);
+        let lo = _mm256_castsi256_si128(packed);
+        let hi = _mm256_extracti128_si256::<1>(packed);
+        let dst = bytes.as_mut_ptr().add(i * 24);
+        _mm_storeu_si128(dst.cast(), _mm_or_si128(lo, _mm_slli_si128::<12>(hi)));
+        _mm_storel_epi64(dst.add(16).cast(), _mm_srli_si128::<4>(hi));
+    }
+}
+
+// The caller supplies reduced coefficients in (-q, q).
+// SAFETY: requires AVX2. Each 16-coefficient group occupies exactly 20 bytes.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn compress_10(coeffs: &[i16; N], bytes: &mut [u8; 320]) {
+    let order = _mm256_broadcastsi128_si256(_mm_setr_epi8(
+        0, 1, 2, 3, 4, 8, 9, 10, 11, 12, -1, -1, -1, -1, -1, -1,
+    ));
+    for i in 0..N / 16 {
+        let a = _mm256_loadu_si256(coeffs.as_ptr().add(i * 16).cast());
+        let x = _mm256_add_epi16(
+            a,
+            _mm256_and_si256(_mm256_srai_epi16::<15>(a), _mm256_set1_epi16(Q)),
+        );
+        // 2^32 = 1290167*q + 1353. Center the reciprocal error at q/2.
+        // For x in [0,q), every rounded result matches Compress_10 (tested
+        // exhaustively). A carry out of bit 31 implements reduction mod 1024.
+        let scale = |v| {
+            let product = _mm256_mullo_epi32(v, _mm256_set1_epi32(1_290_167));
+            _mm256_srli_epi32::<22>(_mm256_add_epi32(
+                product,
+                _mm256_set1_epi32((1 << 21) + 1353 / 2),
+            ))
+        };
+        let lo = scale(_mm256_unpacklo_epi16(x, _mm256_setzero_si256()));
+        let hi = scale(_mm256_unpackhi_epi16(x, _mm256_setzero_si256()));
+        let pairs = _mm256_madd_epi16(
+            _mm256_packs_epi32(lo, hi),
+            _mm256_set1_epi32((1024 << 16) | 1),
+        );
+        let quads = _mm256_or_si256(
+            _mm256_and_si256(pairs, _mm256_set1_epi64x(0xfffff)),
+            _mm256_slli_epi64::<20>(_mm256_srli_epi64::<32>(pairs)),
+        );
+        let packed = _mm256_shuffle_epi8(quads, order);
+        let lo = _mm256_castsi256_si128(packed);
+        let hi = _mm256_extracti128_si256::<1>(packed);
+        let dst = bytes.as_mut_ptr().add(i * 20);
+        _mm_storeu_si128(dst.cast(), _mm_or_si128(lo, _mm_slli_si128::<10>(hi)));
+        _mm_storeu_si32(dst.add(16).cast(), _mm_srli_si128::<6>(hi));
+    }
+}
+
+// SAFETY: requires AVX2. Both overlapping loads stay inside the 20-byte group.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn decompress_10(bytes: &[u8; 320], coeffs: &mut [i16; N]) {
+    let order = _mm256_setr_epi8(
+        0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 6, 7, 7, 8, 8, 9, 9, 10, 11, 12, 12, 13,
+        13, 14, 14, 15,
+    );
+    let shifts = _mm256_set1_epi64x(0x0001_0004_0010_0040);
+    for i in 0..N / 16 {
+        let src = bytes.as_ptr().add(i * 20);
+        let data = _mm256_set_m128i(
+            _mm_loadu_si128(src.add(4).cast()),
+            _mm_loadu_si128(src.cast()),
+        );
+        let aligned = _mm256_mullo_epi16(_mm256_shuffle_epi8(data, order), shifts);
+        // Position the ten bits at 5..15 for a rounded multiply by q / 2^15.
+        let y = _mm256_and_si256(_mm256_srli_epi16::<1>(aligned), _mm256_set1_epi16(0x7fe0));
+        let values = _mm256_mulhrs_epi16(y, _mm256_set1_epi16(Q));
+        _mm256_storeu_si256(coeffs.as_mut_ptr().add(i * 16).cast(), values);
+    }
+}
+
+// SAFETY: requires AVX2. Each pair of bytes expands to 16 coefficients.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn expand_message(m: &[u8; 32], coeffs: &mut [i16; N]) {
+    // Move a different message bit to each sign bit using fixed multipliers.
+    let shifts = _mm256_setr_epi16(
+        i16::MIN,
+        16384,
+        8192,
+        4096,
+        2048,
+        1024,
+        512,
+        256,
+        128,
+        64,
+        32,
+        16,
+        8,
+        4,
+        2,
+        1,
+    );
+    for i in 0..N / 16 {
+        let x = _mm256_set1_epi16(i16::from_le_bytes([m[2 * i], m[2 * i + 1]]));
+        let mask = _mm256_srai_epi16::<15>(_mm256_mullo_epi16(x, shifts));
+        let values = _mm256_and_si256(mask, _mm256_set1_epi16((Q + 1) / 2));
+        _mm256_storeu_si256(coeffs.as_mut_ptr().add(i * 16).cast(), values);
+    }
 }
 
 // ============================================================================
@@ -791,14 +732,14 @@ mod tests {
             b[i] = ((i * 23 + 47) % 3329) as i16;
         }
 
-        // SIMD version
-        let mut r_simd = [0i16; N];
+        let initial = core::array::from_fn(|i| (i as i16).wrapping_mul(971));
+        let mut r_simd = initial;
         unsafe {
             poly_basemul_acc_avx2(&mut r_simd, &a, &b);
         }
 
         // Scalar version
-        let mut r_scalar = [0i16; N];
+        let mut r_scalar = initial;
         let a_poly = crate::poly::Poly::from_coeffs(a);
         let b_poly = crate::poly::Poly::from_coeffs(b);
         let mut r_poly = crate::poly::Poly::from_coeffs(r_scalar);

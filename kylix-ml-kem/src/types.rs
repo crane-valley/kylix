@@ -17,9 +17,25 @@ macro_rules! define_kem_types {
         ss_size: $ss_size:expr
     ) => {
         /// Decapsulation key (secret key).
-        #[derive(Clone, Zeroize, ZeroizeOnDrop)]
+        #[derive(Clone)]
         pub struct DecapsulationKey {
             bytes: [u8; $dk_size],
+        }
+
+        impl ZeroizeOnDrop for DecapsulationKey {}
+
+        impl Drop for DecapsulationKey {
+            fn drop(&mut self) {
+                self.zeroize();
+            }
+        }
+
+        // Slice zeroization uses zeroize's bulk wipe with an optimization
+        // barrier instead of a volatile write for every key byte.
+        impl Zeroize for DecapsulationKey {
+            fn zeroize(&mut self) {
+                self.bytes.as_mut_slice().zeroize();
+            }
         }
 
         ::kylix_core::impl_fixed_bytes!(
@@ -116,11 +132,12 @@ macro_rules! define_ml_kem_variant {
             rng.fill_bytes(&mut *d);
             rng.fill_bytes(&mut *z);
 
-            let mut dk = Zeroizing::new([0u8; DECAPSULATION_KEY_SIZE]);
+            let mut dk = DecapsulationKey { bytes: [0u8; DECAPSULATION_KEY_SIZE] };
             let mut ek = [0u8; ENCAPSULATION_KEY_SIZE];
-            ml_kem_keygen_into::<K, ETA1>(&d, &z, &mut *dk, &mut ek);
+            ml_kem_keygen_into::<K, ETA1>(&d, &z, &mut dk.bytes, &mut ek);
+            // Copy into the return value so Drop still wipes the local key buffer.
             (
-                DecapsulationKey { bytes: *dk },
+                DecapsulationKey { bytes: dk.bytes },
                 EncapsulationKey { bytes: ek },
             )
         }
@@ -183,6 +200,13 @@ macro_rules! define_ml_kem_variant {
             use super::*;
             use crate::kem::ml_kem_keygen;
             use kylix_core::Error;
+
+            #[test]
+            fn wipe_clears_entire_decapsulation_key() {
+                let mut dk = DecapsulationKey { bytes: [0xa5; DECAPSULATION_KEY_SIZE] };
+                dk.zeroize();
+                assert!(dk.as_bytes().iter().all(|&byte| byte == 0));
+            }
 
             #[test]
             fn test_key_sizes() {

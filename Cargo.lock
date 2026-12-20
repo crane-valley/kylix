@@ -325,6 +325,7 @@ dependencies = [
  "proptest",
  "rand",
  "rand_core",
+ "rustversion",
  "serde",
  "serde_json",
  "sha3",
@@ -558,6 +559,12 @@ dependencies = [
  "linux-raw-sys",
  "windows-sys",
 ]
+
+[[package]]
+name = "rustversion"
+version = "1.0.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b39cdef0fa800fc44525c84ccb54a029961a8215f9619753635a9c0d2538d46d"
 
 [[package]]
 name = "rusty-fork"
