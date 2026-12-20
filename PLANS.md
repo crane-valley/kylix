@@ -61,7 +61,7 @@ Dudect-based timing tests in `timing/` directory.
 - SLH-DSA timing tests (LOW — inherently constant-time hash-based design)
 - Formal verification (ct-verif / ctgrind) for critical paths
 - Secret polynomial arithmetic still returns by value before being wrapped in `Zeroizing` (ML-KEM `PolyVec::from_bytes` of dk_pke, `inner_product`, `matrix_vec_mul`; ML-DSA `mul_vec`, `pointwise_mul`, `Poly::add`), and the public `kem::ml_kem_encaps`/`ml_kem_decaps` return the shared secret as a plain array; write into caller-owned zeroizing destinations where feasible (see docs/adr/0001)
-- Other zeroization residuals (see docs/adr/0001 and docs/adr/0002): the `Kem` trait methods return `SharedSecret` by value, so the move can leave an unwiped copy; registers and stack spills are not wiped (the per-lane word in sponge absorb and squeeze, the scratch lanes inside `keccak::f1600`, and the round temporaries and byte-wise digest output of the SLH-DSA in-crate SHA-2 compression); SLH-DSA SHA2 F runs on `sha2::compress256`, whose portable backend (CPUs without SHA-NI, thumbv7em) copies PK.seed, ADRSc and one-time WOTS+ or FORS values into unwiped locals
+- Other zeroization residuals (see docs/adr/0001 and docs/adr/0002): the `Kem` trait methods return `SharedSecret` by value, so the move can leave an unwiped copy; registers and stack spills are not wiped (the per-lane word in sponge absorb and squeeze, the scratch lanes inside `keccak::Keccak::with_f1600`, and the round temporaries and byte-wise digest output of the SLH-DSA in-crate SHA-2 compression); SLH-DSA SHA2 F runs on `sha2::block_api::compress256`, whose portable backend (CPUs without SHA-NI, thumbv7em) copies PK.seed, ADRSc and one-time WOTS+ or FORS values into unwiped locals
 
 ---
 
@@ -117,7 +117,7 @@ targets row) are tracked in the sections above, not here.
 - Hedged signing and context-string APIs, HashML-DSA and HashSLH-DSA: needs a `Signer` trait change and an ADR
 - Hazmat or test-only gating for the doc-hidden internal modules (ml-kem `kem`, ml-dsa `sign`, slh-dsa `sign`)
 - `ConstantTimeEq` for `SharedSecret`
-- `rand_core` 0.9 `TryCryptoRng` / `OsRng` support
+- `rand_core` 0.10 `TryCryptoRng` / `SysRng` support
 - Unused `Error` variants
 - `Poly::conditional_select` uses an inverted argument convention compared with `subtle`
 - SLH-DSA: tie `H::N` to the parameter-set `N` at compile time
@@ -134,10 +134,8 @@ targets row) are tracked in the sections above, not here.
 - Miri and sanitizers for the SIMD code
 - Disassembly check for division instructions on secret paths
 - Root cargo commands run without `--locked`
-- `timing/Cargo.lock` is lockfile v4, which cargo 1.75 cannot read, and the MSRV job does not cover `timing/`
 - The dudect gate cannot reliably catch very small leaks
 - `timing/dudect-gate.sh` shell hardening (P3): `mktemp` / `trap` ordering
-- Dependency lines held back by Dependabot ignores until the MSRV is raised (ADR 0003): rand / rand_core / rand_chacha 0.10 (Rust 1.85; `rand_core` 0.10 changes the public `CryptoRng` API), rayon 1.11 / rayon-core 1.13 (Rust 1.80), dudect-bencher 0.7 (Rust 1.85, rand 0.10), keccak 0.2 (Rust 1.85; removes `keccak::f1600`, so the kylix-core sponge must be ported)
 
 ### Tests
 

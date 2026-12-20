@@ -24,7 +24,7 @@ impl FuzzRng {
     }
 
     fn next_bytes(&mut self, dest: &mut [u8]) {
-        use sha3::{
+        use shake::{
             digest::{ExtendableOutput, Update, XofReader},
             Shake256,
         };
@@ -39,25 +39,24 @@ impl FuzzRng {
     }
 }
 
-impl rand_core::RngCore for FuzzRng {
-    fn next_u32(&mut self) -> u32 {
-        let mut buf = [0u8; 4];
-        self.next_bytes(&mut buf);
-        u32::from_le_bytes(buf)
+impl rand_core::TryRng for FuzzRng {
+    type Error = core::convert::Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        rand_core::utils::next_word_via_fill(self)
     }
 
-    fn next_u64(&mut self) -> u64 {
-        let mut buf = [0u8; 8];
-        self.next_bytes(&mut buf);
-        u64::from_le_bytes(buf)
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        rand_core::utils::next_word_via_fill(self)
     }
 
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), Self::Error> {
         self.next_bytes(dest);
+        Ok(())
     }
 }
 
-impl rand_core::CryptoRng for FuzzRng {}
+impl rand_core::TryCryptoRng for FuzzRng {}
 
 #[derive(Debug, Arbitrary)]
 struct KeygenInput {

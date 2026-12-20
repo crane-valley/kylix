@@ -8,7 +8,7 @@
 use crate::address::Address;
 use crate::hash::HashSuite;
 use kylix_core::hash::Shake256 as SecretShake256;
-use sha3::{
+use shake::{
     digest::{ExtendableOutput, Update, XofReader},
     Shake256,
 };

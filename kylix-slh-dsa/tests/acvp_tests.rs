@@ -107,7 +107,10 @@ fn run_keygen(parameter_set: &str, keygen: KeyGenFn<'_>) -> usize {
             passed += 1;
         }
     }
-    assert!(passed > 0, "no keyGen vectors for {parameter_set}");
+    assert_eq!(
+        passed, 10,
+        "{parameter_set}: unexpected number of keyGen cases"
+    );
     passed
 }
 
@@ -117,7 +120,7 @@ fn run_keygen(parameter_set: &str, keygen: KeyGenFn<'_>) -> usize {
 /// 2.16.840.1.101.3.4.2.x.
 fn pre_hash_body(hash_alg: &str, message: &[u8]) -> Vec<u8> {
     use sha2::Digest;
-    use sha3::digest::{ExtendableOutput, Update, XofReader};
+    use shake::digest::{ExtendableOutput, Update, XofReader};
 
     fn xof<X: Default + Update + ExtendableOutput>(message: &[u8], len: usize) -> Vec<u8> {
         let mut hasher = X::default();
@@ -138,8 +141,8 @@ fn pre_hash_body(hash_alg: &str, message: &[u8]) -> Vec<u8> {
         "SHA3-256" => (0x08, sha3::Sha3_256::digest(message).to_vec()),
         "SHA3-384" => (0x09, sha3::Sha3_384::digest(message).to_vec()),
         "SHA3-512" => (0x0A, sha3::Sha3_512::digest(message).to_vec()),
-        "SHAKE-128" => (0x0B, xof::<sha3::Shake128>(message, 32)),
-        "SHAKE-256" => (0x0C, xof::<sha3::Shake256>(message, 64)),
+        "SHAKE-128" => (0x0B, xof::<shake::Shake128>(message, 32)),
+        "SHAKE-256" => (0x0C, xof::<shake::Shake256>(message, 64)),
         other => panic!("unsupported preHash algorithm {other}"),
     };
     let mut body = vec![
@@ -314,9 +317,10 @@ fn run_sigver(parameter_set: &str, verify: VerifyFn<'_>) -> SigVerCounts {
             }
         }
     }
-    assert!(
-        counts.internal > 0 && counts.pure > 0 && counts.pre_hash > 0,
-        "{parameter_set}: missing internal, external/pure or external/preHash sigVer vectors"
+    assert_eq!(
+        (counts.internal, counts.pure, counts.pre_hash),
+        (14, 14, 14),
+        "{parameter_set}: unexpected sigVer counts (internal, external/pure, external/preHash)"
     );
     assert!(
         counts.accepted > 0,

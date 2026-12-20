@@ -95,21 +95,22 @@ fn load_expected_file(path: &str) -> AcvpExpectedFile {
     load_json(path)
 }
 
-/// Pair prompt and expected test cases, failing if the counts differ so a
-/// truncated or mismatched file cannot silently skip cases.
+/// Pin the group size as well as checking the pair: both files can be truncated together.
 fn paired_tests<'a>(
     prompt_group: &'a PromptTestGroup,
     expected_group: &'a ExpectedGroup<serde_json::Value>,
+    expected_cases: usize,
 ) -> impl Iterator<Item = (&'a serde_json::Value, &'a serde_json::Value)> {
-    assert!(
-        !prompt_group.tests.is_empty(),
-        "tgId={}: empty test group",
-        prompt_group.tg_id
-    );
     assert_eq!(
         prompt_group.tests.len(),
         expected_group.tests.len(),
         "tgId={}: prompt/expected test count mismatch",
+        prompt_group.tg_id
+    );
+    assert_eq!(
+        prompt_group.tests.len(),
+        expected_cases,
+        "tgId={}: unexpected number of cases",
         prompt_group.tg_id
     );
     prompt_group.tests.iter().zip(expected_group.tests.iter())
@@ -145,7 +146,7 @@ mod keygen_512 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 25) {
             let prompt: KeyGenPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: KeyGenExpected =
@@ -203,7 +204,7 @@ mod keygen_768 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 25) {
             let prompt: KeyGenPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: KeyGenExpected =
@@ -261,7 +262,7 @@ mod keygen_1024 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 25) {
             let prompt: KeyGenPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: KeyGenExpected =
@@ -326,7 +327,7 @@ mod encaps_512 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 25) {
             let prompt: EncapsPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: EncapsExpected =
@@ -388,7 +389,7 @@ mod encaps_768 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 25) {
             let prompt: EncapsPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: EncapsExpected =
@@ -450,7 +451,7 @@ mod encaps_1024 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 25) {
             let prompt: EncapsPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: EncapsExpected =
@@ -516,7 +517,7 @@ mod decaps_512 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 10) {
             let prompt: DecapsPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: DecapsExpected =
@@ -572,7 +573,7 @@ mod decaps_768 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 10) {
             let prompt: DecapsPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: DecapsExpected =
@@ -628,7 +629,7 @@ mod decaps_1024 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+        for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 10) {
             let prompt: DecapsPrompt =
                 serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
             let expected: DecapsExpected =
@@ -698,7 +699,7 @@ fn run_key_check(parameter_set: &str, function: &str, accepts: impl Fn(&[u8]) ->
         .expect("Expected test group not found");
 
     let (mut accepted, mut rejected) = (0, 0);
-    for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group) {
+    for (prompt_val, expected_val) in paired_tests(prompt_group, expected_group, 10) {
         let prompt: KeyCheckPrompt =
             serde_json::from_value(prompt_val.clone()).expect("Failed to parse prompt");
         let expected: KeyCheckExpected =

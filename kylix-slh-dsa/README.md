@@ -26,7 +26,7 @@ Add the Git dependency and pin a `rev` for reproducible builds (replace
 ```toml
 [dependencies]
 kylix-slh-dsa = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>" }
-rand = "0.9"
+rand = "0.10"
 ```
 
 ### Sign and Verify
@@ -55,15 +55,6 @@ Enable the `parallel` feature for faster signing via multi-threaded FORS computa
 
 ```toml
 kylix-slh-dsa = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>", features = ["parallel"] }
-```
-
-For Rust 1.75, add these entries to the consuming project's `[dependencies]`
-before generating its lockfile. Newer Rayon versions require Rust 1.80 or
-later. Kylix leaves the upper bounds open for projects using newer toolchains.
-
-```toml
-rayon = "=1.10.0"
-rayon-core = "=1.12.1"
 ```
 
 ### Serialization

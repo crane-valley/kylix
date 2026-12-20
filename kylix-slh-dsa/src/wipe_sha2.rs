@@ -7,7 +7,6 @@
 //! [`Sha256Accel`] instead runs the sha2 crate's block function, which keeps its
 //! own unwiped scratch; see ADR 0002 for where each type is used.
 
-use sha2::digest::generic_array::GenericArray;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 const IPAD: u8 = 0x36;
@@ -269,11 +268,8 @@ define_compress!(
     small_sigma1: (19, 61, 6)
 );
 
-fn sha2_compress256(state: &mut [u32; 8], block: &[u8], _scratch: &mut ()) {
-    sha2::compress256(
-        state,
-        core::slice::from_ref(GenericArray::from_slice(block)),
-    );
+fn sha2_compress256(state: &mut [u32; 8], block: &[u8; 64], _scratch: &mut ()) {
+    sha2::block_api::compress256(state, core::slice::from_ref(block));
 }
 
 macro_rules! define_hasher {
@@ -324,14 +320,13 @@ macro_rules! define_hasher {
                     }
                     self.compress_buf();
                 }
-                let mut blocks = data.chunks_exact($block);
-                for block in &mut blocks {
+                while let Some((block, rest)) = data.split_first_chunk::<$block>() {
                     $compress(&mut self.state, block, &mut self.scratch);
                     self.blocks = self.blocks.wrapping_add(1);
+                    data = rest;
                 }
-                let rest = blocks.remainder();
-                self.buf[..rest.len()].copy_from_slice(rest);
-                self.pos = rest.len();
+                self.buf[..data.len()].copy_from_slice(data);
+                self.pos = data.len();
             }
 
             /// Write the first `out.len()` bytes of the digest into `out`, then
@@ -472,7 +467,7 @@ mod tests {
         compress256, compress512, hmac_sha256_into, hmac_sha512_into, Sha256, Sha256Accel,
         Sha256Scratch, Sha512, Sha512Scratch, IV256, IV512,
     };
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use sha2::Digest;
 
     const MAX: usize = 3 * 128 + 1;

@@ -4,7 +4,7 @@
 //! to a skip when a partial source archive omits that directory, unless
 //! `KYLIX_REQUIRE_ACVP=1` is set, in which case the missing directory fails the test.
 
-use rand_core::{CryptoRng, RngCore};
+use rand_core::{TryCryptoRng, TryRng};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use std::fs;
@@ -63,16 +63,18 @@ impl SeedRng {
     }
 }
 
-impl RngCore for SeedRng {
-    fn next_u32(&mut self) -> u32 {
-        rand_core::impls::next_u32_via_fill(self)
+impl TryRng for SeedRng {
+    type Error = core::convert::Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        rand_core::utils::next_word_via_fill(self)
     }
 
-    fn next_u64(&mut self) -> u64 {
-        rand_core::impls::next_u64_via_fill(self)
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        rand_core::utils::next_word_via_fill(self)
     }
 
-    fn fill_bytes(&mut self, dst: &mut [u8]) {
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
         let end = self.pos + dst.len();
         assert!(
             end <= self.bytes.len(),
@@ -82,10 +84,11 @@ impl RngCore for SeedRng {
         );
         dst.copy_from_slice(&self.bytes[self.pos..end]);
         self.pos = end;
+        Ok(())
     }
 }
 
-impl CryptoRng for SeedRng {}
+impl TryCryptoRng for SeedRng {}
 
 /// Load and deserialize an ACVP prompt or expected-results JSON file.
 pub fn load_json<T: DeserializeOwned>(path: &str) -> T {
