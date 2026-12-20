@@ -221,6 +221,7 @@ version = "0.5.0"
 dependencies = [
  "kylix-core",
  "rand_core",
+ "rustversion",
  "sha3",
  "shake",
  "subtle",
@@ -337,6 +338,12 @@ name = "rand_core"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+
+[[package]]
+name = "rustversion"
+version = "1.0.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b39cdef0fa800fc44525c84ccb54a029961a8215f9619753635a9c0d2538d46d"
 
 [[package]]
 name = "sha3"

@@ -34,6 +34,12 @@ mod neon;
 
 #[inline]
 pub(crate) fn decode_12(bytes: &[u8; 384], poly: &mut Poly) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    if has_avx2() {
+        // SAFETY: AVX2 was detected above.
+        unsafe { avx2::decode_12(bytes, &mut poly.coeffs) };
+        return true;
+    }
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     {
         neon::decode_12(bytes, &mut poly.coeffs);
@@ -52,12 +58,37 @@ pub(crate) fn max_12(bytes: &[u8]) -> Option<u16> {
     if bytes.len() % 24 == 0 {
         return Some(neon::max_12(bytes));
     }
+    #[cfg(target_arch = "x86_64")]
+    if bytes.len() % 24 == 0 && has_avx2() {
+        // SAFETY: AVX2 and complete groups checked above.
+        return Some(unsafe { avx2::max_12(bytes) });
+    }
     let _ = bytes;
     None
 }
 
 // Generate has_avx2() / has_neon() detection functions
 kylix_core::define_has_avx2!();
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn encode_12(poly: &Poly, bytes: &mut [u8; 384]) -> bool {
+    if !has_avx2() {
+        return false;
+    }
+    // SAFETY: AVX2 was detected above.
+    unsafe { avx2::encode_12(&poly.coeffs, bytes) };
+    true
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn expand_message(m: &[u8; 32], poly: &mut Poly) -> bool {
+    if !has_avx2() {
+        return false;
+    }
+    // SAFETY: AVX2 was detected above.
+    unsafe { avx2::expand_message(m, &mut poly.coeffs) };
+    true
+}
 
 // NTT dispatch
 kylix_core::define_simd_dispatch! {

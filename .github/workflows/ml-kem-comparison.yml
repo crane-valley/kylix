@@ -79,6 +79,9 @@ jobs:
           set -eo pipefail
           export LIBOQS_DIR="$GITHUB_WORKSPACE/liboqs/build"
           uname -sm
+          if [ "$(uname -m)" = x86_64 ]; then
+            lscpu | grep -E 'Model name|Flags'
+          fi
           rustc -V
           git -C reference rev-parse HEAD
           git rev-parse HEAD
@@ -88,7 +91,7 @@ jobs:
             for version in $versions; do
               echo "### Trial $trial, $version" | tee -a "$GITHUB_STEP_SUMMARY"
               "$RUNNER_TEMP/$version" bench --compare --with liboqs -a ml-kem-768 \
-                -i 10000 --report markdown | tee result.md
+                -i 30000 --report markdown | tee result.md
               grep -q '^| liboqs |' result.md
               cat result.md >> "$GITHUB_STEP_SUMMARY"
             done

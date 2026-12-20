@@ -36,6 +36,12 @@ fn unpack_12bit_coeffs(chunk: &[u8]) -> (u16, u16) {
 /// * `poly` - Polynomial with coefficients in [0, q-1]
 /// * `bytes` - 384-byte destination for the encoding
 pub fn poly_to_bytes(poly: &Poly, bytes: &mut [u8]) {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some(out) = bytes.first_chunk_mut::<384>() {
+        if crate::simd::encode_12(poly, out) {
+            return;
+        }
+    }
     for i in 0..128 {
         // Two coefficients -> three bytes
         let c0 = poly.coeffs[2 * i] as u16;
@@ -101,6 +107,10 @@ pub fn poly_from_bytes(bytes: &[u8]) -> Poly {
 /// # Returns
 /// Polynomial with coefficients in {0, 1665}
 pub fn msg_to_poly(m: &[u8; 32], poly: &mut Poly) {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::expand_message(m, poly) {
+        return;
+    }
     const HALF_Q: i16 = (Q as i16 + 1) / 2; // 1665
 
     for i in 0..32 {
@@ -205,6 +215,20 @@ mod tests {
     }
     #[cfg(not(feature = "std"))]
     use alloc::vec;
+
+    #[test]
+    fn byte_encode_12_matches_bit_layout_without_overwriting_suffix() {
+        let poly = Poly::from_coeffs(core::array::from_fn(|i| {
+            ((313 * i + 79) % usize::from(Q)) as i16
+        }));
+        let mut bytes = [0xa5; 400];
+        poly_to_bytes(&poly, &mut bytes);
+        for (pair, encoded) in poly.coeffs.chunks_exact(2).zip(bytes.chunks_exact(3)) {
+            let bits = pair[0] as u32 | ((pair[1] as u32) << 12);
+            assert_eq!(encoded, &bits.to_le_bytes()[..3]);
+        }
+        assert_eq!(&bytes[384..], &[0xa5; 16]);
+    }
 
     #[test]
     fn test_poly_to_bytes_from_bytes_roundtrip() {
@@ -329,6 +353,17 @@ mod tests {
             let mut poly = Poly::new();
             poly.coeffs[0] = x;
             assert_eq!(poly_to_msg(&poly)[0] & 1, bit, "poly_to_msg bit for {}", x);
+        }
+    }
+
+    #[test]
+    fn expand_message_preserves_each_bit_position() {
+        for bit in 0..256 {
+            let mut m = [0; 32];
+            m[bit / 8] = 1 << (bit % 8);
+            let mut expected = [0; 256];
+            expected[bit] = 1665;
+            assert_eq!(msg_to_poly(&m).coeffs, expected);
         }
     }
 

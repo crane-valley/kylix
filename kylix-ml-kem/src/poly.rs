@@ -21,10 +21,16 @@ use zeroize::Zeroize;
 /// - Standard form: coefficients in [0, q-1]
 /// - NTT form: coefficients represent evaluations at roots of unity
 /// - Montgomery form: coefficients multiplied by R = 2^16 mod q
-#[derive(Clone, Zeroize)]
+#[derive(Clone)]
 pub struct Poly {
     /// 256 coefficients of the polynomial.
     pub coeffs: [i16; N],
+}
+
+impl Zeroize for Poly {
+    fn zeroize(&mut self) {
+        self.coeffs.as_mut_slice().zeroize();
+    }
 }
 
 impl Default for Poly {
@@ -519,6 +525,13 @@ mod tests {
         let mut poly = Poly::default();
         super::poly_cbd(eta, bytes, &mut poly);
         poly
+    }
+
+    #[test]
+    fn wipe_clears_all_coefficients() {
+        let mut poly = Poly::from_coeffs([i16::MIN; N]);
+        poly.zeroize();
+        assert_eq!(poly.coeffs, [0; N]);
     }
 
     #[test]
