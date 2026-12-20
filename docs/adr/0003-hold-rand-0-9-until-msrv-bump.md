@@ -13,8 +13,10 @@ on that toolchain:
   `rand_core::CryptoRng` bounds in `kylix-core/src/traits.rs` are what every
   keygen, encapsulation and signing entry point accepts, and rand_core 0.10
   reworks the `CryptoRng`/`RngCore` trait hierarchy.
-- rayon 1.11 and rayon-core 1.13 declare rust-version 1.80. kylix-slh-dsa
-  already pins them to `<1.11` and `<1.13` for its `parallel` feature.
+- rayon 1.11 and rayon-core 1.13 declare rust-version 1.80. The workspace
+  lockfile holds compatible versions. Since #243 the manifest allows newer
+  versions to avoid conflicts with other Rayon consumers. Rust 1.75 users
+  enable `parallel` with the pins in the kylix-slh-dsa README.
 - dudect-bencher 0.7 (used only by the `timing/` workspace) declares
   rust-version 1.85 and depends on rand 0.10.
 - keccak 0.2 declares rust-version 1.85 and removes `keccak::f1600`, the

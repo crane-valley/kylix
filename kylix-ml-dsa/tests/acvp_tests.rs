@@ -147,6 +147,26 @@ fn load_siggen_expected_file(path: &str) -> AcvpSigGenExpectedFile {
 // KeyGen Tests
 // ============================================================================
 
+fn keygen_cases<'a>(
+    prompt: &'a KeyGenPromptGroup,
+    expected: &'a ExpectedGroup<KeyGenExpected>,
+) -> impl Iterator<Item = (&'a KeyGenPrompt, &'a KeyGenExpected)> {
+    assert_eq!(
+        prompt.tests.len(),
+        expected.tests.len(),
+        "KeyGen tgId={}: prompt/expected test count mismatch",
+        prompt.tg_id
+    );
+    // Check the pinned group size too, so truncating both files cannot pass.
+    assert_eq!(
+        prompt.tests.len(),
+        25,
+        "KeyGen tgId={}: unexpected number of cases",
+        prompt.tg_id
+    );
+    prompt.tests.iter().zip(&expected.tests)
+}
+
 #[cfg(feature = "ml-dsa-44")]
 mod keygen_44 {
     use super::*;
@@ -171,7 +191,7 @@ mod keygen_44 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt, expected) in prompt_group.tests.iter().zip(expected_group.tests.iter()) {
+        for (prompt, expected) in keygen_cases(prompt_group, expected_group) {
             assert_eq!(prompt.tc_id, expected.tc_id, "Test case ID mismatch");
 
             let seed: [u8; 32] = hex_decode(&prompt.seed)
@@ -226,7 +246,7 @@ mod keygen_65 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt, expected) in prompt_group.tests.iter().zip(expected_group.tests.iter()) {
+        for (prompt, expected) in keygen_cases(prompt_group, expected_group) {
             assert_eq!(prompt.tc_id, expected.tc_id, "Test case ID mismatch");
 
             let seed: [u8; 32] = hex_decode(&prompt.seed)
@@ -281,7 +301,7 @@ mod keygen_87 {
             .expect("Expected test group not found");
 
         let mut passed = 0;
-        for (prompt, expected) in prompt_group.tests.iter().zip(expected_group.tests.iter()) {
+        for (prompt, expected) in keygen_cases(prompt_group, expected_group) {
             assert_eq!(prompt.tc_id, expected.tc_id, "Test case ID mismatch");
 
             let seed: [u8; 32] = hex_decode(&prompt.seed)

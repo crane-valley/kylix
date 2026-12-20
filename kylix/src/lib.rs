@@ -5,9 +5,9 @@
 //!
 //! The facade crate re-exports the main algorithms behind feature flags:
 //!
-//! - [`ml_kem`] for ML-KEM key encapsulation
-//! - [`ml_dsa`] for ML-DSA signatures
-//! - [`slh_dsa`] for SLH-DSA stateless hash-based signatures
+//! - `ml_kem` for ML-KEM key encapsulation
+//! - `ml_dsa` for ML-DSA signatures
+//! - `slh_dsa` for SLH-DSA stateless hash-based signatures
 //!
 //! This library is experimental and has not been audited. Do not use it in
 //! production.

@@ -19,7 +19,8 @@ use rayon::prelude::*;
 /// Generate a FORS signature in parallel into a pre-allocated buffer.
 ///
 /// Parallelizes across K independent FORS trees using `par_chunks_mut`.
-pub fn fors_sign_parallel_to<H: HashSuite + Send + Sync>(
+/// Workers call the associated functions without capturing a value of type `H`.
+pub fn fors_sign_parallel_to<H: HashSuite>(
     out: &mut [u8],
     md: &[u8],
     sk_seed: &[u8],

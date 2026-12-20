@@ -201,6 +201,7 @@ dependencies = [
  "keccak",
  "rand_core 0.9.5",
  "zeroize",
+ "zeroize_derive",
 ]
 
 [[package]]

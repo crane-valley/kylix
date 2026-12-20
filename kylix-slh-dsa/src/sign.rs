@@ -363,60 +363,6 @@ fn fors_tree_address(idx_tree: u64, idx_leaf: u32) -> Address {
 ///
 /// # Returns
 /// Signature bytes
-#[allow(clippy::too_many_arguments)]
-#[cfg(feature = "parallel")]
-pub fn slh_sign<
-    H: HashSuite + Send + Sync,
-    const N: usize,
-    const WOTS_LEN: usize,
-    const WOTS_LEN1: usize,
-    const H_PRIME: usize,
-    const D: usize,
-    const K: usize,
-    const A: usize,
-    const MD_BYTES: usize,
->(
-    sk: &SecretKey<N>,
-    message: &[u8],
-    opt_rand: Option<&[u8]>,
-) -> Vec<u8> {
-    slh_sign_with_prefix::<H, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A, MD_BYTES>(
-        sk,
-        &[],
-        message,
-        opt_rand,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-#[cfg(feature = "parallel")]
-pub(crate) fn slh_sign_with_prefix<
-    H: HashSuite + Send + Sync,
-    const N: usize,
-    const WOTS_LEN: usize,
-    const WOTS_LEN1: usize,
-    const H_PRIME: usize,
-    const D: usize,
-    const K: usize,
-    const A: usize,
-    const MD_BYTES: usize,
->(
-    sk: &SecretKey<N>,
-    message_prefix: &[u8],
-    message: &[u8],
-    opt_rand: Option<&[u8]>,
-) -> Vec<u8> {
-    slh_sign_impl::<H, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A, MD_BYTES>(
-        sk,
-        message_prefix,
-        message,
-        opt_rand,
-    )
-}
-
-/// Sign a message using SLH-DSA (sequential version).
-#[allow(clippy::too_many_arguments)]
-#[cfg(not(feature = "parallel"))]
 pub fn slh_sign<
     H: HashSuite,
     const N: usize,
@@ -440,57 +386,13 @@ pub fn slh_sign<
     )
 }
 
-#[allow(clippy::too_many_arguments)]
-#[cfg(not(feature = "parallel"))]
-pub(crate) fn slh_sign_with_prefix<
-    H: HashSuite,
-    const N: usize,
-    const WOTS_LEN: usize,
-    const WOTS_LEN1: usize,
-    const H_PRIME: usize,
-    const D: usize,
-    const K: usize,
-    const A: usize,
-    const MD_BYTES: usize,
->(
-    sk: &SecretKey<N>,
-    message_prefix: &[u8],
-    message: &[u8],
-    opt_rand: Option<&[u8]>,
-) -> Vec<u8> {
-    slh_sign_impl::<H, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A, MD_BYTES>(
-        sk,
-        message_prefix,
-        message,
-        opt_rand,
-    )
-}
-
-/// Hash-suite bound required by the signing body.
-///
-/// The parallel FORS backend needs `Send + Sync`, the sequential one does not.
-/// Selecting the bound here lets a single `slh_sign_impl` body serve both
-/// feature arms. The public wrappers keep their own spelled-out bounds, which
-/// are part of the public API and must not be unified.
-#[cfg(feature = "parallel")]
-trait SignHashSuite: HashSuite + Send + Sync {}
-
-#[cfg(feature = "parallel")]
-impl<H: HashSuite + Send + Sync> SignHashSuite for H {}
-
-#[cfg(not(feature = "parallel"))]
-trait SignHashSuite: HashSuite {}
-
-#[cfg(not(feature = "parallel"))]
-impl<H: HashSuite> SignHashSuite for H {}
-
-/// FORS signing step of `slh_sign_impl`.
+/// FORS signing step of `slh_sign_with_prefix`.
 ///
 /// Takes `adrs` by shared reference in both arms: the sequential backend
 /// mutates the address it is given, so that mutation is confined to a local
 /// copy here and the caller regenerates the address for FORS pk recovery. This
 /// keeps the byte output of the two arms identical.
-fn fors_sign_dispatch<H: SignHashSuite>(
+fn fors_sign_dispatch<H: HashSuite>(
     out: &mut [u8],
     md: &[u8],
     sk_seed: &[u8],
@@ -510,8 +412,8 @@ fn fors_sign_dispatch<H: SignHashSuite>(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn slh_sign_impl<
-    H: SignHashSuite,
+pub(crate) fn slh_sign_with_prefix<
+    H: HashSuite,
     const N: usize,
     const WOTS_LEN: usize,
     const WOTS_LEN1: usize,
@@ -892,9 +794,11 @@ mod tests {
 
         let message = b"Hello, SLH-DSA!";
 
-        let signature = slh_sign::<Shake128Hash, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A, MD_BYTES>(
-            &sk, message, None,
-        );
+        // This generic caller must compile even if another dependency enables parallel.
+        fn sign<H: HashSuite>(sk: &SecretKey<N>, message: &[u8]) -> Vec<u8> {
+            slh_sign::<H, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A, MD_BYTES>(sk, message, None)
+        }
+        let signature = sign::<Shake128Hash>(&sk, message);
 
         let valid = slh_verify::<Shake128Hash, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A>(
             &pk, message, &signature,

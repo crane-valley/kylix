@@ -34,7 +34,9 @@ kylix-ml-dsa = { path = "kylix-ml-dsa", version = "0.5.0", default-features = fa
 kylix-slh-dsa = { path = "kylix-slh-dsa", version = "0.5.0", default-features = false }
 
 # External dependencies
-zeroize = { version = "1.8", default-features = false, features = ["derive", "alloc"] }
+# A fresh Cargo 1.75 consumer ignores this workspace's lockfile. Both
+# zeroize 1.9 and zeroize_derive 1.5 require Rust 1.85.
+zeroize = { version = ">=1.8, <1.9", default-features = false, features = ["derive", "alloc"] }
 rand_core = { version = "0.9", default-features = false }
 subtle = { version = "2.5", default-features = false }
 

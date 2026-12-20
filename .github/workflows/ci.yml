@@ -216,7 +216,12 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo doc --all-features --no-deps
+      - name: Document full and partial feature sets
+        run: |
+          cargo doc --all-features --no-deps
+          for feature in std ml-kem ml-dsa slh-dsa slh-dsa-sha2; do
+            cargo doc -p kylix-pqc --no-default-features --features "$feature" --no-deps
+          done
         env:
           RUSTDOCFLAGS: -Dwarnings
 
@@ -233,6 +238,31 @@ jobs:
       # which needs a newer compiler than the MSRV. Excluding it keeps this job
       # checking only the crates whose MSRV we actually promise.
       - run: cargo check --workspace --all-features --exclude kylix-test-util --locked
+
+      # Git consumers resolve their own dependency graph without our Cargo.lock.
+      - name: Check a fresh downstream project
+        run: |
+          consumer=$(mktemp -d)
+          mkdir "$consumer/src"
+          echo 'pub use kylix_pqc::*;' > "$consumer/src/lib.rs"
+          cat > "$consumer/Cargo.toml" <<EOF
+          [package]
+          name = "consumer"
+          version = "0.1.0"
+          edition = "2021"
+
+          [dependencies]
+          kylix-pqc = { path = "$GITHUB_WORKSPACE/kylix" }
+          EOF
+          cargo check --manifest-path "$consumer/Cargo.toml"
+
+          # Exercise the documented Rust 1.75 parallel configuration separately.
+          cat >> "$consumer/Cargo.toml" <<EOF
+          kylix-slh-dsa = { path = "$GITHUB_WORKSPACE/kylix-slh-dsa", features = ["parallel"] }
+          rayon = "=1.10.0"
+          rayon-core = "=1.12.1"
+          EOF
+          cargo check --manifest-path "$consumer/Cargo.toml"
 
   constant-time:
     name: Constant-Time Check
