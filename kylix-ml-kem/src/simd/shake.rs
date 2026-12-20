@@ -274,21 +274,32 @@ pub(super) unsafe fn decapsulation_hashes(
     h: &mut [u8; 32],
     j: &mut [u8; 32],
 ) {
-    const RATE_WORDS: usize = 136 / 8;
+    const RATE: usize = 136;
+    const RATE_WORDS: usize = RATE / 8;
+    // Only word-aligned inputs with equal permutation counts can share this loop.
+    if ek.len() % 8 != 0 || c.len() % 8 != 0 || ek.len() / RATE != (z.len() + c.len()) / RATE {
+        crate::hash::hash_j(z, c, j);
+        *h = crate::hash::hash_h(ek);
+        return;
+    }
+
     let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
     let key = ek.chunks_exact(8);
     let rejection = z.chunks_exact(8).chain(c.chunks_exact(8));
-    let blocks = ek.len() / 136;
+    let blocks = ek.len() / RATE;
 
     // Append each domain suffix at its own word boundary, then zero-pad.
     let mut key = key.map(read_word).chain([0x06]);
     let mut rejection = rejection.map(read_word).chain([0x1f]);
     for block in 0..=blocks {
         for word in &mut state[..RATE_WORDS] {
-            let mut lanes = [0; WIDTH];
-            lanes[0] = key.next().unwrap_or_default();
-            lanes[1] = rejection.next().unwrap_or_default();
-            *word = xor(*word, pack(lanes));
+            let a = key.next().unwrap_or_default();
+            let b = rejection.next().unwrap_or_default();
+            #[cfg(target_arch = "aarch64")]
+            let pair = vcombine_u64(vcreate_u64(a), vcreate_u64(b));
+            #[cfg(target_arch = "x86_64")]
+            let pair = _mm256_setr_epi64x(a as i64, b as i64, 0, 0);
+            *word = xor(*word, pair);
         }
         if block == blocks {
             state[RATE_WORDS - 1] = xor(state[RATE_WORDS - 1], pack([1 << 63; WIDTH]));
@@ -300,9 +311,15 @@ pub(super) unsafe fn decapsulation_hashes(
         .zip(j.chunks_exact_mut(8))
         .zip(state.iter())
     {
-        let lanes = unpack(word);
-        h.copy_from_slice(&lanes[0].to_le_bytes());
-        j.copy_from_slice(&lanes[1].to_le_bytes());
+        #[cfg(target_arch = "aarch64")]
+        let (a, b) = (vgetq_lane_u64::<0>(word), vgetq_lane_u64::<1>(word));
+        #[cfg(target_arch = "x86_64")]
+        let (a, b) = (
+            _mm256_extract_epi64::<0>(word) as u64,
+            _mm256_extract_epi64::<1>(word) as u64,
+        );
+        h.copy_from_slice(&a.to_le_bytes());
+        j.copy_from_slice(&b.to_le_bytes());
     }
 }
 

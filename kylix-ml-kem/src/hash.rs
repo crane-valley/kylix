@@ -76,7 +76,7 @@ pub(crate) fn decapsulation_hashes(
     j: &mut [u8; 32],
 ) -> [u8; 32] {
     #[cfg(feature = "simd")]
-    if ek.len() % 8 == 0 && c.len() % 8 == 0 && ek.len() / 136 == (z.len() + c.len()) / 136 {
+    {
         let mut h = [0; 32];
         if crate::simd::decapsulation_hashes(ek, z, c, &mut h, j) {
             return h;
