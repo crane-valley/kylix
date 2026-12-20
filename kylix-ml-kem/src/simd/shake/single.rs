@@ -68,9 +68,52 @@ pub(super) unsafe fn sample(rho: &[u8; 32], i: u8, j: u8, poly: &mut Poly) {
     }
 }
 
+// The 32 vector registers can hold all 25 Keccak words, avoiding the
+// spills in the scalar round even when only one hash is needed.
+#[rustversion::since(1.89)]
+#[target_feature(enable = "avx2,avx512f,avx512vl")]
+unsafe fn key_hash_vl(input: &[u8]) -> [u8; 32] {
+    use core::arch::x86_64::*;
+    let mut state = [_mm256_setzero_si256(); 25];
+    let mut words = input.chunks_exact(8).map(read_word).chain([0x06]);
+    let blocks = input.len() / 136;
+    for block in 0..=blocks {
+        for word in &mut state[..17] {
+            let x = words.next().unwrap_or_default();
+            *word = _mm256_xor_si256(*word, _mm256_set1_epi64x(x as i64));
+        }
+        if block == blocks {
+            state[16] = _mm256_xor_si256(state[16], _mm256_set1_epi64x(i64::MIN));
+        }
+        super::permute_rounds(&mut state);
+    }
+    let mut h = [0; 32];
+    for (dst, &word) in h.chunks_exact_mut(8).zip(&state) {
+        dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());
+    }
+    h
+}
+
+#[rustversion::since(1.89)]
+fn try_vl(input: &[u8]) -> Option<[u8; 32]> {
+    if crate::simd::has_avx2() && super::has_vl() {
+        // SAFETY: AVX2 and AVX-512F/VL were checked above.
+        return Some(unsafe { key_hash_vl(input) });
+    }
+    None
+}
+
+#[rustversion::before(1.89)]
+fn try_vl(_: &[u8]) -> Option<[u8; 32]> {
+    None
+}
+
 pub(in crate::simd) fn key_hash(input: &[u8]) -> Option<[u8; 32]> {
     if input.len() % 8 != 0 || !available() {
         return None;
+    }
+    if let Some(h) = try_vl(input) {
+        return Some(h);
     }
     let mut a = [0; 25];
     let mut blocks = input.chunks_exact(136);
