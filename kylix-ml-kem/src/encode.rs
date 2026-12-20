@@ -163,12 +163,17 @@ pub(crate) fn check_ek_modulus(ek: &[u8]) -> bool {
     let t_bytes = &ek[..t_len];
     // Each decoded value is 12 bits. Adding 4096 - q sets bit 12 exactly
     // for values >= q. Accumulate every carry before the constant-time test.
-    let mut carries = 0u16;
-    for chunk in t_bytes.chunks_exact(3) {
-        let (c0, c1) = unpack_12bit_coeffs(chunk);
-        carries |= (c0 + (4096 - Q)) | (c1 + (4096 - Q));
+    let mut valid = Choice::from(1);
+    // Each 384-byte polynomial consists of exactly sixteen such groups.
+    for group in t_bytes.chunks_exact(24) {
+        let mut carries = 0u16;
+        for chunk in group.chunks_exact(3) {
+            let (c0, c1) = unpack_12bit_coeffs(chunk);
+            carries |= (c0 + (4096 - Q)) | (c1 + (4096 - Q));
+        }
+        valid &= (carries >> 12).ct_eq(&0);
     }
-    bool::from((carries >> 12).ct_eq(&0))
+    bool::from(valid)
 }
 
 #[cfg(test)]
@@ -361,7 +366,7 @@ mod tests {
 
     #[test]
     fn check_each_12_bit_value_in_both_positions() {
-        let mut ek = [0u8; 384 + 32];
+        let mut ek = [0u8; 2 * 384 + 32];
         for x in 0..4096u16 {
             for shift in [0, 12] {
                 ek[381..384].copy_from_slice(&((x as u32) << shift).to_le_bytes()[..3]);

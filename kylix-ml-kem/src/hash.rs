@@ -131,7 +131,7 @@ impl Xof {
 
     /// Consume a prefix of the buffered triples, retaining the rest for the next read.
     #[inline]
-    pub fn consume_triples(&mut self, consume: impl FnOnce(&[u8]) -> usize) {
+    pub(crate) fn consume_triples(&mut self, consume: impl FnOnce(&[u8]) -> usize) {
         if self.block_len - self.block_pos < 3 {
             let carry = self.block_len - self.block_pos;
             self.block.copy_within(self.block_pos..self.block_len, 0);
@@ -140,7 +140,7 @@ impl Xof {
             self.block_len = XOF_BLOCK_BYTES;
         }
         let used = consume(&self.block[self.block_pos..self.block_len]);
-        debug_assert!(used <= self.block_len - self.block_pos && used % 3 == 0);
+        assert!(used <= self.block_len - self.block_pos && used % 3 == 0);
         self.block_pos += used;
     }
 }
@@ -251,21 +251,23 @@ mod tests {
         let mut buffered = Xof::new(&rho, 0, 0);
         let mut reference = Xof::new(&rho, 0, 0);
 
-        for _ in 0..159 {
-            let mut out = [0u8; 3];
-            reference.squeeze(&mut out);
-            buffered.consume_triples(|block| {
-                assert_eq!(&block[..3], &out);
-                3
-            });
+        for count in [56, 112, 159] {
+            for _ in 0..count {
+                let mut out = [0u8; 3];
+                reference.squeeze(&mut out);
+                buffered.consume_triples(|block| {
+                    assert_eq!(&block[..3], &out);
+                    3
+                });
+            }
+
+            let mut buffered_tail = [0u8; 32];
+            let mut reference_tail = [0u8; 32];
+            buffered.squeeze(&mut buffered_tail);
+            reference.squeeze(&mut reference_tail);
+
+            assert_eq!(buffered_tail, reference_tail);
         }
-
-        let mut buffered_tail = [0u8; 32];
-        let mut reference_tail = [0u8; 32];
-        buffered.squeeze(&mut buffered_tail);
-        reference.squeeze(&mut reference_tail);
-
-        assert_eq!(buffered_tail, reference_tail);
     }
 
     #[test]

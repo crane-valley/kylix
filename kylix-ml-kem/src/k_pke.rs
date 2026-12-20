@@ -377,8 +377,10 @@ mod tests {
             {
                 let mut expected = Poly::new();
                 let mut buf = [0u8; 192];
-                prf(&seed, i as u8, &mut buf);
-                poly_cbd(if i < K { ETA } else { 2 }, &buf, &mut expected);
+                let eta = if i < K { ETA } else { 2 };
+                let buf = &mut buf[..64 * eta];
+                prf(&seed, i as u8, buf);
+                poly_cbd(eta, buf, &mut expected);
                 assert_eq!(got.coeffs, expected.coeffs);
             }
         }
