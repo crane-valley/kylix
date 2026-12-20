@@ -23,6 +23,10 @@ impl<const RATE: usize> Sponge<RATE> {
         }
     }
 
+    fn permute(&mut self) {
+        keccak::Keccak::new().with_f1600(|f| f(&mut self.lanes));
+    }
+
     fn absorb(&mut self, data: &[u8]) {
         let mut done = 0;
         while done < data.len() {
@@ -36,7 +40,7 @@ impl<const RATE: usize> Sponge<RATE> {
             self.pos += take;
             done += take;
             if self.pos == RATE {
-                keccak::f1600(&mut self.lanes);
+                self.permute();
                 self.pos = 0;
             }
         }
@@ -45,7 +49,7 @@ impl<const RATE: usize> Sponge<RATE> {
     fn pad(&mut self, domain: u8) {
         self.lanes[self.pos / 8] ^= u64::from(domain) << (8 * (self.pos % 8));
         self.lanes[RATE / 8 - 1] ^= 0x80u64 << 56;
-        keccak::f1600(&mut self.lanes);
+        self.permute();
         self.pos = 0;
     }
 
@@ -53,7 +57,7 @@ impl<const RATE: usize> Sponge<RATE> {
         let mut done = 0;
         while done < out.len() {
             if self.pos == RATE {
-                keccak::f1600(&mut self.lanes);
+                self.permute();
                 self.pos = 0;
             }
             let offset = self.pos % 8;
@@ -269,8 +273,8 @@ mod tests {
                     }
                 }
                 fn reference(data: &[u8], out: &mut [u8]) {
-                    use sha3::digest::{ExtendableOutput, Update, XofReader};
-                    let mut hasher = sha3::$theirs::default();
+                    use shake::digest::{ExtendableOutput, Update, XofReader};
+                    let mut hasher = shake::$theirs::default();
                     hasher.update(data);
                     hasher.finalize_xof().read(out);
                 }

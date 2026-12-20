@@ -3,7 +3,7 @@
 [![CI](https://github.com/crane-valley/kylix/actions/workflows/ci.yml/badge.svg)](https://github.com/crane-valley/kylix/actions/workflows/ci.yml)
 [![Benchmarks](https://img.shields.io/badge/Benchmarks-GitHub%20Pages-orange)](https://crane-valley.github.io/kylix-cli/dev/bench/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![MSRV](https://img.shields.io/badge/MSRV-1.75-blue.svg)](https://blog.rust-lang.org/2023/12/28/Rust-1.75.0.html)
+[![MSRV](https://img.shields.io/badge/MSRV-1.85-blue.svg)](https://blog.rust-lang.org/2025/02/20/Rust-1.85.0/)
 
 A post-quantum cryptography library implementing NIST FIPS standards in pure Rust.
 
@@ -57,7 +57,7 @@ your `Cargo.toml` and pin a `rev` for reproducible builds (replace
 ```toml
 [dependencies]
 kylix-pqc = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>" }
-rand = "0.9"
+rand = "0.10"
 ```
 
 To enable SHA2-based SLH-DSA variants alongside the default algorithms:
@@ -65,7 +65,7 @@ To enable SHA2-based SLH-DSA variants alongside the default algorithms:
 ```toml
 [dependencies]
 kylix-pqc = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>", features = ["slh-dsa-sha2"] }
-rand = "0.9"
+rand = "0.10"
 ```
 
 For a SHA2-only SLH-DSA build, disable default features and enable
@@ -203,11 +203,14 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Minimum Supported Rust Version
 
-The default features support Rust 1.75. To keep fresh builds compatible
-with Cargo 1.75, Kylix requires `zeroize` 1.8.x and `zeroize_derive` 1.4.x.
-This can conflict with dependencies that require newer minor versions.
-See [parallel signing](kylix-slh-dsa/README.md#parallel-signing) for the
-additional Rayon constraints when using that optional feature on Rust 1.75.
+Kylix requires Rust 1.85 or later and uses Edition 2021. Pass an RNG
+implementing `rand_core` 0.10's `CryptoRng`, such as `rand::rng()` from
+`rand` 0.10. Custom RNGs must implement the new trait hierarchy.
+
+For fresh builds on Rust 1.85, Kylix pins `keccak` to 0.2.2 and the
+optional `sha2` dependency to 0.11.0. Projects that require a newer
+patch of either crate in the same minor series may see a Cargo
+resolution conflict. Development tools and tests use stable Rust.
 
 ## License
 

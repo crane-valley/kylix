@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: crane-valley/kylix-cli
-          ref: 38fe3d2547cec61cd6afa7971abb1d0e758b2d10
+          ref: 183b772bfc3e538e3a0489b4e1311b8eaa6a3204
           path: cli
           persist-credentials: false
       - name: Build the pinned baseline and the candidate
@@ -64,7 +64,7 @@ jobs:
           rustc -V
           # The CLI pin is a fixed reference, independent of the PR base.
           for trial in 1 2 3; do
-            echo "### Trial $trial, pinned reference (04fb5e1)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "### Trial $trial, pinned reference (60cbb19)" | tee -a "$GITHUB_STEP_SUMMARY"
             "$RUNNER_TEMP/baseline" bench --compare --with liboqs -a ml-kem-768 \
               -i 10000 --report markdown | tee -a "$GITHUB_STEP_SUMMARY"
             echo "### Trial $trial, candidate" | tee -a "$GITHUB_STEP_SUMMARY"

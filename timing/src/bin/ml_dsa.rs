@@ -11,7 +11,7 @@
 
 use std::hint::black_box;
 
-use dudect_bencher::rand::{Rng, RngCore};
+use dudect_bencher::rand::{Rng, RngExt};
 use dudect_bencher::{ctbench_main, BenchRng, Class, CtRunner};
 use kylix_ml_dsa::ml_dsa_65::{MlDsa65, SigningKey, VerificationKey};
 use kylix_ml_dsa::params::ml_dsa_65::{BETA, C_TILDE_BYTES, ETA, GAMMA1, GAMMA2, K, L, OMEGA, TAU};
@@ -48,7 +48,7 @@ fn bench_sign_65(runner: &mut CtRunner, rng: &mut BenchRng) {
     let mut rnd = [0u8; 32];
 
     for _ in 0..ITERATIONS {
-        let (class, sk) = if rng.gen::<bool>() {
+        let (class, sk) = if rng.random::<bool>() {
             (Class::Left, &data.sk_left)
         } else {
             (Class::Right, &data.sk_right)

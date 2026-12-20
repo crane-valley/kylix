@@ -20,11 +20,12 @@ cargo clippy --all-targets --no-default-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-CI runs `cargo fmt --all --check` (instead of `cargo fmt --all`) and also fails a PR on the documentation, MSRV (`1.75`), `no_std`, and `wasm32` SIMD128 checks below, as well as tests at `opt-level` 0 and `z`, the `cargo audit` job, and the constant-time (dudect) gate (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
+CI runs `cargo fmt --all --check` (instead of `cargo fmt --all`) and also fails a PR on the documentation, MSRV (`1.85.0`), `no_std`, and `wasm32` SIMD128 checks below, as well as tests at `opt-level` 0 and `z`, the `cargo audit` job, and the constant-time (dudect) gate (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
 
 ```sh
 RUSTDOCFLAGS=-Dwarnings cargo doc --all-features --no-deps
-cargo +1.75 check --workspace --all-features --exclude kylix-test-util
+cargo +1.85.0 check --workspace --all-features --exclude kylix-test-util --locked
+cargo +1.85.0 check --manifest-path timing/Cargo.toml --locked
 
 KEM=ml-kem-512,ml-kem-768,ml-kem-1024
 DSA=ml-dsa-44,ml-dsa-65,ml-dsa-87
