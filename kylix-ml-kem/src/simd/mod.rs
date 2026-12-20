@@ -32,6 +32,30 @@ mod avx2;
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 mod neon;
 
+#[inline]
+pub(crate) fn decode_12(bytes: &[u8; 384], poly: &mut Poly) -> bool {
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    {
+        neon::decode_12(bytes, &mut poly.coeffs);
+        true
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "neon")))]
+    {
+        let _ = (bytes, poly);
+        false
+    }
+}
+
+#[inline]
+pub(crate) fn max_12(bytes: &[u8]) -> Option<u16> {
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    if bytes.len() % 24 == 0 {
+        return Some(neon::max_12(bytes));
+    }
+    let _ = bytes;
+    None
+}
+
 // Generate has_avx2() / has_neon() detection functions
 kylix_core::define_has_avx2!();
 
@@ -95,6 +119,12 @@ kylix_core::define_simd_dispatch! {
     pub fn noise(seed:&[u8;32],first:&mut [Poly],second:&mut [Poly],last:Option<&mut Poly>) -> bool;
     avx2: shake::noise(seed,first,second,last),
     neon: shake::noise(seed,first,second,last)
+}
+
+kylix_core::define_simd_dispatch! {
+    pub fn decapsulation_hashes(ek: &[u8], z: &[u8; 32], c: &[u8], h: &mut [u8; 32], j: &mut [u8; 32]) -> bool;
+    avx2: shake::decapsulation_hashes(ek, z, c, h, j),
+    neon: shake::decapsulation_hashes(ek, z, c, h, j)
 }
 
 // One copy of the twiddle per coefficient lets a shuffle select either

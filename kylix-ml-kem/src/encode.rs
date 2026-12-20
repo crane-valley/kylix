@@ -64,6 +64,13 @@ pub fn poly_to_bytes(poly: &Poly, bytes: &mut [u8]) {
 pub fn poly_from_bytes(bytes: &[u8]) -> Poly {
     let mut poly = Poly::new();
 
+    #[cfg(feature = "simd")]
+    if let Some(input) = bytes.first_chunk::<384>() {
+        if crate::simd::decode_12(input, &mut poly) {
+            return poly;
+        }
+    }
+
     // Direct indexing: chunks_exact would divide the (public) length by 3,
     // leaving divide instructions in this secret-key decoder at some opt-levels.
     for i in 0..128 {
@@ -161,6 +168,10 @@ pub(crate) fn check_ek_modulus(ek: &[u8]) -> bool {
     }
 
     let t_bytes = &ek[..t_len];
+    #[cfg(feature = "simd")]
+    if let Some(max) = crate::simd::max_12(t_bytes) {
+        return bool::from(((max + (4096 - Q)) >> 12).ct_eq(&0));
+    }
     // Each decoded value is 12 bits. Adding 4096 - q sets bit 12 exactly
     // for values >= q. Accumulate every carry before the constant-time test.
     let mut valid = Choice::from(1);
@@ -372,6 +383,21 @@ mod tests {
                 ek[381..384].copy_from_slice(&((x as u32) << shift).to_le_bytes()[..3]);
                 assert_eq!(check_ek_modulus(&ek), x < Q);
             }
+        }
+    }
+
+    #[test]
+    fn modulus_check_covers_every_coefficient_and_excludes_rho() {
+        let mut ek = [0; 384 + 32];
+        ek[384..].fill(0xff);
+        assert!(check_ek_modulus(&ek));
+        for pair in 0..128 {
+            let start = 3 * pair;
+            for shift in [0, 12] {
+                ek[start..start + 3].copy_from_slice(&(u32::from(Q) << shift).to_le_bytes()[..3]);
+                assert!(!check_ek_modulus(&ek));
+            }
+            ek[start..start + 3].fill(0);
         }
     }
 

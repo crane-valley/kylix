@@ -1,10 +1,10 @@
-//! Fixed-input SHAKE batches for ML-KEM. Each vector holds one Keccak
+//! Batched Keccak permutations for ML-KEM. Each vector holds one Keccak
 //! word from each of four (AVX2) or two (NEON) independent sponges.
 
-use crate::hash::XOF_BLOCK_BYTES;
+use crate::hash::{Xof, XOF_BLOCK_BYTES};
 use crate::params::common::N;
 use crate::poly::{poly_cbd, Poly};
-use crate::sample::{sample_block, sample_ntt_from_seed};
+use crate::sample::sample_block;
 use zeroize::Zeroizing;
 
 #[cfg(target_arch = "aarch64")]
@@ -25,7 +25,7 @@ macro_rules! rot {
         )
     }};
 }
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", not(target_feature = "sha3")))]
 macro_rules! rot {
     ($v:expr, $n:literal) => {{
         let v = $v;
@@ -82,6 +82,15 @@ unsafe fn permute(a: &mut State) {
                 xor(a[i + 10], xor(a[i + 15], a[i + 20])),
             )
         });
+        // Arm SHA-3 can fold the theta correction into each rho rotation.
+        // Keep the same pi cycle and rotation constants on every backend.
+        #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+        let d: [Word; 5] = core::array::from_fn(|i| vrax1q_u64(c[(i + 4) % 5], c[(i + 1) % 5]));
+        #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+        {
+            a[0] = xor(a[0], d[0]);
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
         for i in 0..5 {
             let d = xor(c[(i + 4) % 5], rot!(c[(i + 1) % 5], 1));
             for row in a.chunks_exact_mut(5) {
@@ -92,8 +101,24 @@ unsafe fn permute(a: &mut State) {
         macro_rules! cycle {
             ($($dest:literal => $shift:literal),*) => {{
                 let mut t = a[1];
-                $(t = core::mem::replace(&mut a[$dest], rot!(t, $shift));)*
-                a[1] = rot!(t, 44);
+                #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+                let mut src = 1;
+                $(
+                    #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+                    let next = {
+                        let v = vxarq_u64::<{64 - $shift}>(t, d[src % 5]);
+                        src = $dest;
+                        v
+                    };
+                    #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
+                    let next = rot!(t, $shift);
+                    t = core::mem::replace(&mut a[$dest], next);
+                )*
+                #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+                let last = vxarq_u64::<{64 - 44}>(t, d[src % 5]);
+                #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
+                let last = rot!(t, 44);
+                a[1] = last;
             }};
         }
         cycle!(10=>1, 7=>3, 11=>6, 17=>10, 18=>15, 3=>21, 5=>28, 16=>36,
@@ -120,10 +145,15 @@ unsafe fn permute(a: &mut State) {
     }
 }
 
+#[inline]
+fn read_word(b: &[u8]) -> u64 {
+    u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]])
+}
+
 #[inline(always)]
 unsafe fn absorb_seed(a: &mut State, seed: &[u8; 32]) {
     for (i, b) in seed.chunks_exact(8).enumerate() {
-        let v = u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+        let v = read_word(b);
         a[i] = pack([v; WIDTH]);
     }
 }
@@ -244,7 +274,77 @@ pub(super) unsafe fn matrix<const K: usize>(
     for idx in base..K * K {
         let (r, c) = (idx / K, idx % K);
         let (i, j) = if transpose { (c, r) } else { (r, c) };
-        out[r][c] = sample_ntt_from_seed(rho, i as u8, j as u8);
+        // ML-KEM-768 has one polynomial left. Keep SIMD rejection even
+        // when a single SHAKE128 stream suffices.
+        let mut xof = Xof::new(rho, i as u8, j as u8);
+        let mut block = [0; XOF_BLOCK_BYTES];
+        let mut n = 0;
+        while n < N {
+            xof.squeeze(&mut block);
+            reject(&block, &mut out[r][c], &mut n);
+        }
+    }
+}
+
+/// Compute H(ek) and J(z || c) in independent lanes of one sponge batch.
+///
+/// # Safety
+/// Requires AVX2 on x86-64 or NEON on AArch64.
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+pub(super) unsafe fn decapsulation_hashes(
+    ek: &[u8],
+    z: &[u8; 32],
+    c: &[u8],
+    h: &mut [u8; 32],
+    j: &mut [u8; 32],
+) {
+    const RATE: usize = 136;
+    const RATE_WORDS: usize = RATE / 8;
+    // Only word-aligned inputs with equal permutation counts can share this loop.
+    if ek.len() % 8 != 0 || c.len() % 8 != 0 || ek.len() / RATE != (z.len() + c.len()) / RATE {
+        crate::hash::hash_j(z, c, j);
+        *h = crate::hash::hash_h(ek);
+        return;
+    }
+
+    let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
+    let key = ek.chunks_exact(8);
+    let rejection = z.chunks_exact(8).chain(c.chunks_exact(8));
+    let blocks = ek.len() / RATE;
+
+    // Append each domain suffix at its own word boundary, then zero-pad.
+    let mut key = key.map(read_word).chain([0x06]);
+    let mut rejection = rejection.map(read_word).chain([0x1f]);
+    for block in 0..=blocks {
+        for word in &mut state[..RATE_WORDS] {
+            let a = key.next().unwrap_or_default();
+            let b = rejection.next().unwrap_or_default();
+            #[cfg(target_arch = "aarch64")]
+            let pair = vcombine_u64(vcreate_u64(a), vcreate_u64(b));
+            #[cfg(target_arch = "x86_64")]
+            let pair = _mm256_setr_epi64x(a as i64, b as i64, 0, 0);
+            *word = xor(*word, pair);
+        }
+        if block == blocks {
+            state[RATE_WORDS - 1] = xor(state[RATE_WORDS - 1], pack([1 << 63; WIDTH]));
+        }
+        permute(&mut state);
+    }
+    for ((h, j), &word) in h
+        .chunks_exact_mut(8)
+        .zip(j.chunks_exact_mut(8))
+        .zip(state.iter())
+    {
+        #[cfg(target_arch = "aarch64")]
+        let (a, b) = (vgetq_lane_u64::<0>(word), vgetq_lane_u64::<1>(word));
+        #[cfg(target_arch = "x86_64")]
+        let (a, b) = (
+            _mm256_extract_epi64::<0>(word) as u64,
+            _mm256_extract_epi64::<1>(word) as u64,
+        );
+        h.copy_from_slice(&a.to_le_bytes());
+        j.copy_from_slice(&b.to_le_bytes());
     }
 }
 

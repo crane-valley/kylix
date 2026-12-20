@@ -102,6 +102,7 @@ pub const fn to_mont(a: i16) -> i16 {
     montgomery_reduce((a as i32) * MONT_R2)
 }
 
+#[cfg(test)]
 /// Convert from Montgomery form: a * R mod q -> a mod q
 ///
 /// # Arguments

@@ -67,6 +67,25 @@ pub fn hash_j(z: &[u8; 32], ciphertext: &[u8], output: &mut [u8]) {
     hasher.finalize_xof().read(output);
 }
 
+/// All three ML-KEM parameter sets need the same number of 136-byte
+/// blocks for H and J. Keep the independent hashes for other input shapes.
+pub(crate) fn decapsulation_hashes(
+    ek: &[u8],
+    z: &[u8; 32],
+    c: &[u8],
+    j: &mut [u8; 32],
+) -> [u8; 32] {
+    #[cfg(feature = "simd")]
+    {
+        let mut h = [0; 32];
+        if crate::simd::decapsulation_hashes(ek, z, c, &mut h, j) {
+            return h;
+        }
+    }
+    hash_j(z, c, j);
+    hash_h(ek)
+}
+
 /// XOF (Extendable Output Function) for sampling matrix A.
 ///
 /// Uses SHAKE128 initialized with rho || j || i for A[i][j].
@@ -106,8 +125,16 @@ impl Xof {
     ///
     /// # Arguments
     /// * `out` - Buffer to fill with XOF output
-    // Not called from production paths; exercised by this module's unit tests.
-    #[allow(dead_code)]
+    #[cfg(any(
+        test,
+        all(
+            feature = "simd",
+            any(
+                target_arch = "x86_64",
+                all(target_arch = "aarch64", target_feature = "neon")
+            )
+        )
+    ))]
     #[inline]
     pub fn squeeze(&mut self, out: &mut [u8]) {
         let mut written = 0;
@@ -165,6 +192,34 @@ pub fn prf(sigma: &[u8; 32], nonce: u8, output: &mut [u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paired_hashes_match_independent_sponges() {
+        let ek: [u8; 1568] = core::array::from_fn(|i| (i * 17 + 3) as u8);
+        let c: [u8; 1568] = core::array::from_fn(|i| (i * 31 + 7) as u8);
+        let z = core::array::from_fn(|i| (i * 13 + 5) as u8);
+        for (key_len, ct_len) in [
+            (800, 768),
+            (1184, 1088),
+            (1568, 1568),
+            (128, 96),
+            (136, 104),
+            (264, 104),
+            (136, 232),
+            (135, 96),
+            (128, 95),
+            (136, 96),
+            (128, 104),
+        ] {
+            let (ek, c) = (&ek[..key_len], &c[..ct_len]);
+            let mut j = [0; 32];
+            let h = decapsulation_hashes(ek, &z, c, &mut j);
+            let mut expected = [0; 32];
+            hash_j(&z, c, &mut expected);
+            assert_eq!(h, hash_h(ek));
+            assert_eq!(j, expected);
+        }
+    }
 
     #[test]
     fn test_hash_h_deterministic() {

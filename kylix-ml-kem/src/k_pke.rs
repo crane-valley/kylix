@@ -12,9 +12,7 @@ use crate::hash::{hash_g, prf};
 use crate::matrix::{matrix_vec_mul, sample_matrix};
 use crate::ntt::inv_ntt;
 use crate::params::common::N;
-use crate::poly::{
-    poly_cbd, poly_compress, poly_decompress, poly_from_mont, poly_reduce, poly_to_mont, Poly,
-};
+use crate::poly::{poly_cbd, poly_compress, poly_decompress, poly_reduce, Poly};
 use crate::polyvec::PolyVec;
 use zeroize::Zeroizing;
 
@@ -201,24 +199,18 @@ pub fn k_pke_encrypt<
     r_vec.ntt();
 
     // 7. Compute u = NTT^-1(A^T * r_vec) + e1
-    // A^T is normal form (sampled), r_vec has NTT form
-    // After basemul, call to_mont to compensate for R^-1
-    // After inv_ntt, call from_mont to convert from Montgomery form back to normal form
+    // The inverse NTT contributes R, cancelling the R^-1 from basemul.
+    // Reduce each accumulated product before the first butterfly to bound sums.
     let mut u = Zeroizing::new(matrix_vec_mul(&a_t, &r_vec));
-    u.to_mont(); // Compensate for R^-1 from basemul
+    u.reduce();
     u.inv_ntt();
-    u.from_mont(); // Convert from Montgomery form back to normal form
     u.add_assign(&e1);
     u.reduce();
 
     // 8. Compute v = NTT^-1(t^T * r_vec) + e2 + mu
-    // After basemul, call to_mont to compensate for R^-1
-    // After inv_ntt, call from_mont to convert from Montgomery form back to normal form
     let mut v = Zeroizing::new(t.inner_product(&r_vec));
-    poly_to_mont(&mut v); // Compensate for R^-1 from basemul
-    inv_ntt(&mut v);
-    poly_from_mont(&mut v); // Convert from Montgomery form back to normal form
     poly_reduce(&mut v);
+    inv_ntt(&mut v);
 
     // Add e2
     for i in 0..N {
@@ -283,14 +275,10 @@ pub fn k_pke_decrypt<const K: usize, const DU: usize, const DV: usize>(
     let s = Zeroizing::new(PolyVec::<K>::from_bytes(dk_pke));
 
     // 5. Compute w = v - NTT^-1(s^T * NTT(u))
-    // After basemul, call to_mont to compensate for R^-1
-    // After inv_ntt, call from_mont to convert from Montgomery form back to normal form
     u.ntt();
     let mut s_t_u = Zeroizing::new(s.inner_product(&u));
-    poly_to_mont(&mut s_t_u); // Compensate for R^-1 from basemul
-    inv_ntt(&mut s_t_u);
-    poly_from_mont(&mut s_t_u); // Convert from Montgomery form back to normal form
     poly_reduce(&mut s_t_u);
+    inv_ntt(&mut s_t_u);
 
     // w = v - s_t_u
     let mut w = Zeroizing::new(Poly::new());

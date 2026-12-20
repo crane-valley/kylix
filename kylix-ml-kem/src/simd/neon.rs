@@ -38,65 +38,17 @@ const BARRETT_V: i16 = 20159;
 // Core reduction operations for 16-bit coefficients
 // ============================================================================
 
-/// Compute high 16 bits of signed 16x16->32 multiply for 8 values.
-///
-/// Returns (a * b) >> 16 for each pair.
-///
-/// # Safety
-///
-/// The caller must ensure the `neon` target feature is available on the
-/// executing CPU.
-#[cfg(target_arch = "aarch64")]
-#[target_feature(enable = "neon")]
-#[inline]
-unsafe fn mulhi_s16(a: int16x8_t, b: int16x8_t) -> int16x8_t {
-    // Split into halves
-    let a_lo = vget_low_s16(a);
-    let a_hi = vget_high_s16(a);
-    let b_lo = vget_low_s16(b);
-    let b_hi = vget_high_s16(b);
-
-    // Widening multiply: 16x16 -> 32
-    let prod_lo = vmull_s16(a_lo, b_lo); // 4x i32
-    let prod_hi = vmull_s16(a_hi, b_hi); // 4x i32
-
-    // Extract high 16 bits (>> 16)
-    let hi_lo = vshrn_n_s32(prod_lo, 16); // 4x i16
-    let hi_hi = vshrn_n_s32(prod_hi, 16); // 4x i16
-    vcombine_s16(hi_lo, hi_hi)
-}
-
-/// Efficient Barrett reduction on 8 values in parallel.
-///
-/// Uses pqcrystals/kyber-style approach with 16-bit operations.
-/// Pattern: mulhi -> shift -> mul -> sub
+/// Barrett reduction on eight lanes. Doubling cannot saturate because
+/// the second multiplier is the fixed constant 20159.
 ///
 /// # Safety
-///
 /// Requires NEON support.
-#[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "neon")]
 #[inline]
 unsafe fn barrett_reduce_8x(a: int16x8_t) -> int16x8_t {
-    let v = vdupq_n_s16(BARRETT_V);
-    let q = vdupq_n_s16(Q);
-
-    // t = (a * v) >> 16 (high 16 bits of signed multiply)
-    let t = mulhi_s16(a, v);
-
-    // t = t >> 10 (total shift: >> 26)
-    let t = vshrq_n_s16(t, 10);
-
-    // t = t * q (low 16 bits)
-    let t = vmulq_s16(t, q);
-
-    // result = a - t
-    vsubq_s16(a, t)
+    let high = vqdmulhq_s16(a, vdupq_n_s16(BARRETT_V));
+    vmlsq_s16(a, vshrq_n_s16::<11>(high), vdupq_n_s16(Q))
 }
-
-// ============================================================================
-// Core Montgomery operations for 16-bit coefficients
-// ============================================================================
 
 /// Montgomery multiplication on 8 values in parallel.
 ///
@@ -114,45 +66,14 @@ unsafe fn montgomery_mul_8x(
     q: int16x8_t,
     qinv: int16x8_t,
 ) -> int16x8_t {
-    // Step 1-2: Compute a * b, get low and high 16 bits
-    // vqdmulhq_s16 gives approximately (a * b * 2) >> 16, but we need exact high bits
-    // Use widening multiply instead
-    let ab_lo = vmulq_s16(a, b); // Low 16 bits of each product
-
-    // For high bits, we need to do widening multiply and extract high parts
-    // Split into low and high halves
-    let a_lo = vget_low_s16(a);
-    let a_hi = vget_high_s16(a);
-    let b_lo = vget_low_s16(b);
-    let b_hi = vget_high_s16(b);
-
-    // Widening multiply: 16x16 -> 32
-    let ab_wide_lo = vmull_s16(a_lo, b_lo); // 4x i32
-    let ab_wide_hi = vmull_s16(a_hi, b_hi); // 4x i32
-
-    // Extract high 16 bits
-    let ab_hi_lo = vshrn_n_s32(ab_wide_lo, 16); // 4x i16
-    let ab_hi_hi = vshrn_n_s32(ab_wide_hi, 16); // 4x i16
-    let ab_hi = vcombine_s16(ab_hi_lo, ab_hi_hi);
-
-    // Step 3: t = ab_lo * QINV mod 2^16
-    let t = vmulq_s16(ab_lo, qinv);
-
-    // Step 4: tq_hi = (t * q) >> 16
-    let t_lo = vget_low_s16(t);
-    let t_hi = vget_high_s16(t);
-    let q_lo = vget_low_s16(q);
-    let q_hi = vget_high_s16(q);
-
-    let tq_wide_lo = vmull_s16(t_lo, q_lo);
-    let tq_wide_hi = vmull_s16(t_hi, q_hi);
-
-    let tq_hi_lo = vshrn_n_s32(tq_wide_lo, 16);
-    let tq_hi_hi = vshrn_n_s32(tq_wide_hi, 16);
-    let tq_hi = vcombine_s16(tq_hi_lo, tq_hi_hi);
-
-    // Step 5: result = ab_hi - tq_hi
-    vsubq_s16(ab_hi, tq_hi)
+    // The low halves cancel exactly. Subtract before narrowing so both
+    // products and the correction share one extraction of the high halves.
+    let t = vmulq_s16(vmulq_s16(a, b), qinv);
+    let lo = vmull_s16(vget_low_s16(a), vget_low_s16(b));
+    let hi = vmull_high_s16(a, b);
+    let lo = vmlsl_s16(lo, vget_low_s16(t), vget_low_s16(q));
+    let hi = vmlsl_high_s16(hi, t, q);
+    vshrn_high_n_s32::<16>(vshrn_n_s32::<16>(lo), hi)
 }
 
 // ============================================================================
@@ -249,29 +170,43 @@ unsafe fn inv_butterfly_neon(a: &mut [i16; N], start: usize, len: usize, zeta: i
 // NTT implementations
 // ============================================================================
 
-// SAFETY: NEON dispatch, eight coefficients per load/store.
+// Unzipping groups of len coefficients keeps one twiddle per butterfly.
+const fn packed_zetas(len: usize, inverse: bool) -> [i16; N / 2] {
+    let full = super::short_zetas(len, inverse);
+    let mut table = [0; N / 2];
+    let mut i = 0;
+    while i < N / 2 {
+        table[i] = full[2 * len * (i / len)];
+        i += 1;
+    }
+    table
+}
+
+// SAFETY: NEON dispatch, two vectors per 16 coefficients and one per eight twiddles.
 #[target_feature(enable = "neon")]
 unsafe fn short_stages<const INVERSE: bool>(a: &mut [i16; N]) {
     let q = vdupq_n_s16(Q);
     let qinv = vdupq_n_s16(QINV);
-    for (i, chunk) in a.chunks_exact_mut(8).enumerate() {
+    for (i, chunk) in a.chunks_exact_mut(16).enumerate() {
         let mut x = vld1q_s16(chunk.as_ptr());
+        let mut y = vld1q_s16(chunk.as_ptr().add(8));
         macro_rules! stage {
             ($len:literal) => {{
-                const FORWARD: [i16; N] = super::short_zetas($len, false);
-                const BACKWARD: [i16; N] = super::short_zetas($len, true);
+                const FORWARD: [i16; N / 2] = packed_zetas($len, false);
+                const BACKWARD: [i16; N / 2] = packed_zetas($len, true);
                 let table = if INVERSE { &BACKWARD } else { &FORWARD };
                 let z = vld1q_s16(table.as_ptr().add(i * 8));
-                let pairs = vreinterpretq_s32_s16(x);
                 let (lo, hi) = if $len == 2 {
+                    let x = vreinterpretq_s32_s16(x);
+                    let y = vreinterpretq_s32_s16(y);
                     (
-                        vreinterpretq_s16_s32(vtrn1q_s32(pairs, pairs)),
-                        vreinterpretq_s16_s32(vtrn2q_s32(pairs, pairs)),
+                        vreinterpretq_s16_s32(vuzp1q_s32(x, y)),
+                        vreinterpretq_s16_s32(vuzp2q_s32(x, y)),
                     )
                 } else {
                     (
-                        vcombine_s16(vget_low_s16(x), vget_low_s16(x)),
-                        vcombine_s16(vget_high_s16(x), vget_high_s16(x)),
+                        vcombine_s16(vget_low_s16(x), vget_low_s16(y)),
+                        vcombine_s16(vget_high_s16(x), vget_high_s16(y)),
                     )
                 };
                 let (sum, diff) = if INVERSE {
@@ -283,14 +218,15 @@ unsafe fn short_stages<const INVERSE: bool>(a: &mut [i16; N]) {
                     let t = montgomery_mul_8x(z, hi, q, qinv);
                     (vaddq_s16(lo, t), vsubq_s16(lo, t))
                 };
-                x = if $len == 2 {
-                    vreinterpretq_s16_s32(vtrn1q_s32(
-                        vreinterpretq_s32_s16(sum),
-                        vreinterpretq_s32_s16(diff),
-                    ))
+                if $len == 2 {
+                    let sum = vreinterpretq_s32_s16(sum);
+                    let diff = vreinterpretq_s32_s16(diff);
+                    x = vreinterpretq_s16_s32(vzip1q_s32(sum, diff));
+                    y = vreinterpretq_s16_s32(vzip2q_s32(sum, diff));
                 } else {
-                    vcombine_s16(vget_low_s16(sum), vget_low_s16(diff))
-                };
+                    x = vcombine_s16(vget_low_s16(sum), vget_low_s16(diff));
+                    y = vcombine_s16(vget_high_s16(sum), vget_high_s16(diff));
+                }
             }};
         }
         if INVERSE {
@@ -301,6 +237,7 @@ unsafe fn short_stages<const INVERSE: bool>(a: &mut [i16; N]) {
             stage!(2);
         }
         vst1q_s16(chunk.as_mut_ptr(), x);
+        vst1q_s16(chunk.as_mut_ptr().add(8), y);
     }
 }
 
@@ -372,7 +309,7 @@ pub unsafe fn inv_ntt_neon(a: &mut [i16; N]) {
 
 /// Accumulate polynomial basemul: r += a * b in NTT domain using NEON.
 ///
-/// Processes 8 coefficients (2 coefficient groups, 4 basemul operations) per iteration.
+/// Deinterleaved loads put eight independent coefficient pairs in each batch.
 ///
 /// # Safety
 ///
@@ -383,173 +320,81 @@ pub unsafe fn poly_basemul_acc_neon(r: &mut [i16; N], a: &[i16; N], b: &[i16; N]
     let q = vdupq_n_s16(Q);
     let qinv = vdupq_n_s16(QINV);
 
-    // Process 8 coefficients (2 groups) per iteration
-    // 256 coefficients / 8 = 32 iterations
-    for i in 0..32 {
-        let base = i * 8;
-        // ZETAS[64..128] contain the precomputed twiddle factors for basemul.
-        // The NTT uses ZETAS[0..64] for butterfly operations, while basemul
-        // uses ZETAS[64..128] for the polynomial ring structure (X^2 - zeta).
-        let zeta_idx = 64 + i * 2;
+    const TWIDDLES: [i16; N / 2] = {
+        let mut table = [0; N / 2];
+        let mut i = 0;
+        while i < N / 4 {
+            table[2 * i] = ZETAS[N / 4 + i];
+            table[2 * i + 1] = -ZETAS[N / 4 + i];
+            i += 1;
+        }
+        table
+    };
 
-        // Load 8 coefficients from a, b, and r
-        let va = vld1q_s16(a.as_ptr().add(base));
-        let vb = vld1q_s16(b.as_ptr().add(base));
-        let vr = vld1q_s16(r.as_ptr().add(base));
+    // Each load/store spans exactly 16 coefficients or eight twiddles.
+    for i in (0..N).step_by(16) {
+        let a = vld2q_s16(a.as_ptr().add(i));
+        let b = vld2q_s16(b.as_ptr().add(i));
+        let acc = vld2q_s16(r.as_ptr().add(i));
+        let z = vld1q_s16(TWIDDLES.as_ptr().add(i / 2));
 
-        // Prepare zeta vector: [z0, z0, -z0, -z0, z1, z1, -z1, -z1]
-        let z0 = ZETAS[zeta_idx];
-        let z1 = ZETAS[zeta_idx + 1];
-        let zeta_arr: [i16; 8] = [z0, z0, -z0, -z0, z1, z1, -z1, -z1];
-        let zeta_v = vld1q_s16(zeta_arr.as_ptr());
-
-        // Compute basemul for all 4 pairs
-        let result = basemul_4x_neon(va, vb, zeta_v, q, qinv);
-
-        // Accumulate: r += result
-        let vr_new = vaddq_s16(vr, result);
-        vst1q_s16(r.as_mut_ptr().add(base), vr_new);
+        let high = montgomery_mul_8x(a.1, b.1, q, qinv);
+        let even = vaddq_s16(
+            vaddq_s16(acc.0, montgomery_mul_8x(a.0, b.0, q, qinv)),
+            montgomery_mul_8x(high, z, q, qinv),
+        );
+        let odd = vaddq_s16(
+            vaddq_s16(acc.1, montgomery_mul_8x(a.0, b.1, q, qinv)),
+            montgomery_mul_8x(a.1, b.0, q, qinv),
+        );
+        vst2q_s16(r.as_mut_ptr().add(i), int16x8x2_t(even, odd));
     }
 }
 
-/// Compute 4 basemul operations in parallel using NEON.
-///
-/// Input layout: [a0, a1, a2, a3, a4, a5, a6, a7]
-/// Each pair (a[2i], a[2i+1]) is a 2-coefficient input for basemul.
-///
-/// # Safety
-///
-/// Requires NEON support.
-#[cfg(target_arch = "aarch64")]
-#[target_feature(enable = "neon")]
+// A 24-byte load separates the three bytes of eight ByteDecode12 pairs.
+// The middle byte contributes its low nibble to even and high nibble to odd.
 #[inline]
-unsafe fn basemul_4x_neon(
-    a: int16x8_t,
-    b: int16x8_t,
-    zeta: int16x8_t,
-    q: int16x8_t,
-    qinv: int16x8_t,
-) -> int16x8_t {
-    // Extract even indices: [a0, a2, a4, a6] -> duplicate to [a0, a0, a2, a2, a4, a4, a6, a6]
-    // Extract odd indices:  [a1, a3, a5, a7]
-    let a_even = shuffle_even_8(a);
-    let a_odd = shuffle_odd_8(a);
-    let b_even = shuffle_even_8(b);
-    let b_odd = shuffle_odd_8(b);
-
-    // Extract even zetas
-    let zeta_even = shuffle_even_8(zeta);
-
-    // r_even = a_even*b_even + a_odd*b_odd*zeta
-    let t1 = montgomery_mul_8x(a_even, b_even, q, qinv);
-    let t2 = montgomery_mul_8x(a_odd, b_odd, q, qinv);
-    let t3 = montgomery_mul_8x(t2, zeta_even, q, qinv);
-    let r_even = vaddq_s16(t1, t3);
-
-    // r_odd = a_even*b_odd + a_odd*b_even
-    let t4 = montgomery_mul_8x(a_even, b_odd, q, qinv);
-    let t5 = montgomery_mul_8x(a_odd, b_even, q, qinv);
-    let r_odd = vaddq_s16(t4, t5);
-
-    // Interleave back: [r0, r1, r2, r3, ...]
-    interleave_8(r_even, r_odd)
-}
-
-/// Extract even-indexed i16 values using NEON.
-/// [a0, a1, a2, a3, a4, a5, a6, a7] -> [a0, a2, a4, a6, a0, a2, a4, a6]
-///
-/// The lower 4 elements contain the even values, replicated to upper 4 for consistent
-/// vector width in subsequent operations.
-///
-/// # Safety
-///
-/// Requires NEON support.
-#[cfg(target_arch = "aarch64")]
-#[target_feature(enable = "neon")]
-#[inline]
-unsafe fn shuffle_even_8(a: int16x8_t) -> int16x8_t {
-    // Use table lookup (vqtbl1q_u8) to extract bytes of even-indexed i16 values.
-    // Each i16 occupies 2 bytes in little-endian order:
-    //   i16[0] = bytes 0,1   i16[1] = bytes 2,3
-    //   i16[2] = bytes 4,5   i16[3] = bytes 6,7
-    //   i16[4] = bytes 8,9   i16[5] = bytes 10,11
-    //   i16[6] = bytes 12,13 i16[7] = bytes 14,15
-    //
-    // We want even indices (0, 2, 4, 6), so bytes: 0,1, 4,5, 8,9, 12,13
-    // Packed as little-endian u64: 0x0D0C_0908_0504_0100
-    // Upper 64 bits use 0xFF (invalid index) which zeroes output bytes.
-    let tbl_idx = vcombine_u8(
-        vcreate_u8(0x0D0C_0908_0504_0100_u64), // Bytes for i16[0,2,4,6]
-        vcreate_u8(0xFFFF_FFFF_FFFF_FFFF_u64), // Invalid indices -> zero
+unsafe fn unpack_12(bytes: *const u8) -> (uint16x8_t, uint16x8_t) {
+    let groups = vld3_u8(bytes);
+    let middle = vmovl_u8(groups.1);
+    let even = vorrq_u16(
+        vmovl_u8(groups.0),
+        vshlq_n_u16::<8>(vandq_u16(middle, vdupq_n_u16(15))),
     );
-
-    let a_bytes: uint8x16_t = vreinterpretq_u8_s16(a);
-    let result_bytes = vqtbl1q_u8(a_bytes, tbl_idx);
-
-    // Lower 64 bits now contain [a0, a2, a4, a6]. Replicate to upper half
-    // so all 8 lanes contain valid data for subsequent operations.
-    // Note: We use replication instead of zeroing the upper half because
-    // interleave_8 only uses the lower 4 elements anyway, and replication
-    // provides consistent behavior if the result is used elsewhere.
-    let lo = vget_low_s16(vreinterpretq_s16_u8(result_bytes));
-    vcombine_s16(lo, lo)
+    let odd = vorrq_u16(vshrq_n_u16::<4>(middle), vshll_n_u8::<4>(groups.2));
+    (even, odd)
 }
 
-/// Extract odd-indexed i16 values using NEON.
-/// [a0, a1, a2, a3, a4, a5, a6, a7] -> [a1, a3, a5, a7, a1, a3, a5, a7]
-///
-/// The lower 4 elements contain the odd values, replicated to upper 4 for consistent
-/// vector width in subsequent operations.
-///
-/// # Safety
-///
-/// Requires NEON support.
-#[cfg(target_arch = "aarch64")]
-#[target_feature(enable = "neon")]
-#[inline]
-unsafe fn shuffle_odd_8(a: int16x8_t) -> int16x8_t {
-    // Use table lookup (vqtbl1q_u8) to extract bytes of odd-indexed i16 values.
-    // Each i16 occupies 2 bytes in little-endian order:
-    //   i16[1] = bytes 2,3   i16[3] = bytes 6,7
-    //   i16[5] = bytes 10,11 i16[7] = bytes 14,15
-    //
-    // We want odd indices (1, 3, 5, 7), so bytes: 2,3, 6,7, 10,11, 14,15
-    // Packed as little-endian u64: 0x0F0E_0B0A_0706_0302
-    // Upper 64 bits use 0xFF (invalid index) which zeroes output bytes.
-    let tbl_idx = vcombine_u8(
-        vcreate_u8(0x0F0E_0B0A_0706_0302_u64), // Bytes for i16[1,3,5,7]
-        vcreate_u8(0xFFFF_FFFF_FFFF_FFFF_u64), // Invalid indices -> zero
-    );
-
-    let a_bytes: uint8x16_t = vreinterpretq_u8_s16(a);
-    let result_bytes = vqtbl1q_u8(a_bytes, tbl_idx);
-
-    // Lower 64 bits now contain [a1, a3, a5, a7]. Replicate to upper half
-    // so all 8 lanes contain valid data for subsequent operations.
-    // Note: We use replication instead of zeroing the upper half because
-    // interleave_8 only uses the lower 4 elements anyway, and replication
-    // provides consistent behavior if the result is used elsewhere.
-    let lo = vget_low_s16(vreinterpretq_s16_u8(result_bytes));
-    vcombine_s16(lo, lo)
+pub(super) fn decode_12(bytes: &[u8; 384], coeffs: &mut [i16; N]) {
+    // SAFETY: NEON is enabled for this module. Each group reads 24 bytes
+    // and writes 16 coefficients, exactly covering both arrays.
+    unsafe {
+        let q = vdupq_n_u16(Q as u16);
+        // Fixed offsets also avoid length division in unoptimized decoders.
+        for i in 0..N / 16 {
+            let (even, odd) = unpack_12(bytes.as_ptr().add(24 * i));
+            // A 12-bit input is below 2q. Underflow wraps above the input.
+            let even = vminq_u16(even, vsubq_u16(even, q));
+            let odd = vminq_u16(odd, vsubq_u16(odd, q));
+            vst2q_s16(
+                coeffs.as_mut_ptr().add(16 * i),
+                int16x8x2_t(vreinterpretq_s16_u16(even), vreinterpretq_s16_u16(odd)),
+            );
+        }
+    }
 }
 
-/// Interleave even and odd values: [e0, e1, e2, e3] + [o0, o1, o2, o3] -> [e0, o0, e1, o1, e2, o2, e3, o3]
-///
-/// # Safety
-///
-/// Requires NEON support.
-#[cfg(target_arch = "aarch64")]
-#[target_feature(enable = "neon")]
-#[inline]
-unsafe fn interleave_8(even: int16x8_t, odd: int16x8_t) -> int16x8_t {
-    // even and odd have valid values in lower 4 elements
-    let even_lo = vget_low_s16(even);
-    let odd_lo = vget_low_s16(odd);
-
-    // vzip interleaves: [e0,e1,e2,e3] + [o0,o1,o2,o3] -> [e0,o0,e1,o1], [e2,o2,e3,o3]
-    let zipped = vzip_s16(even_lo, odd_lo);
-
-    vcombine_s16(zipped.0, zipped.1)
+pub(super) fn max_12(bytes: &[u8]) -> u16 {
+    debug_assert_eq!(bytes.len() % 24, 0);
+    // SAFETY: NEON is enabled and every load has 24 bytes available.
+    unsafe {
+        let mut max = vdupq_n_u16(0);
+        for group in bytes.chunks_exact(24) {
+            let (even, odd) = unpack_12(group.as_ptr());
+            max = vmaxq_u16(max, vmaxq_u16(even, odd));
+        }
+        vmaxvq_u16(max)
+    }
 }
 
 // ============================================================================
@@ -562,12 +407,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reductions_match_signed_scalar_arithmetic() {
+        for base in (i16::MIN as i32..=i16::MAX as i32).step_by(8) {
+            let a: [i16; 8] = core::array::from_fn(|i| (base + i as i32) as i16);
+            let b = a.map(|x| x.wrapping_mul(113).wrapping_add(17));
+            let mut product = [0; 8];
+            let mut reduced = [0; 8];
+            // SAFETY: this module requires NEON and each array has eight lanes.
+            unsafe {
+                let x = vld1q_s16(a.as_ptr());
+                let y = vld1q_s16(b.as_ptr());
+                let p = montgomery_mul_8x(x, y, vdupq_n_s16(Q), vdupq_n_s16(QINV));
+                vst1q_s16(product.as_mut_ptr(), p);
+                vst1q_s16(reduced.as_mut_ptr(), barrett_reduce_8x(x));
+            }
+            for i in 0..8 {
+                assert_eq!(product[i], crate::reduce::montgomery_mul(a[i], b[i]));
+                let quotient = (i32::from(a[i]) * i32::from(BARRETT_V)) >> 26;
+                assert_eq!(
+                    i32::from(reduced[i]),
+                    i32::from(a[i]) - quotient * i32::from(Q)
+                );
+            }
+        }
+    }
+
+    #[test]
     fn test_ntt_simd_equivalence() {
         // Create test polynomial
         let mut poly_simd = [0i16; N];
         let mut poly_scalar = [0i16; N];
         for i in 0..N {
-            let val = ((i * 17 + 31) % 3329) as i16;
+            let val = ((i * 173 + 31) % 6657) as i16 - 3328;
             poly_simd[i] = val;
             poly_scalar[i] = val;
         }
@@ -589,7 +460,7 @@ mod tests {
         let mut poly_simd = [0i16; N];
         let mut poly_scalar = [0i16; N];
         for i in 0..N {
-            let val = ((i * 23 + 47) % 3329) as i16;
+            let val = ((i * 233 + 47) % 6657) as i16 - 3328;
             poly_simd[i] = val;
             poly_scalar[i] = val;
         }
@@ -620,8 +491,8 @@ mod tests {
         let mut b = [0i16; N];
         let mut r_init = [0i16; N];
         for i in 0..N {
-            a[i] = ((i * 17 + 31) % 3329) as i16;
-            b[i] = ((i * 23 + 47) % 3329) as i16;
+            a[i] = ((i * 173 + 31) % 6657) as i16 - 3328;
+            b[i] = ((i * 233 + 47) % 6657) as i16 - 3328;
             r_init[i] = ((i * 7 + 3) % 3329) as i16;
         }
 
