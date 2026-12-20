@@ -14,40 +14,12 @@ updates:
       time: "09:00"
       timezone: "Asia/Tokyo"
     open-pull-requests-limit: 5
-    # Kylix supports Rust 1.75; these lines need a newer toolchain:
-    # - hmac 0.13, sha2 0.11, sha3 0.11, zeroize 1.9 and rand/rand_chacha/
-    #   rand_core 0.10 need Rust 1.85. rand_core 0.10 also changes the public
-    #   CryptoRng/RngCore trait API (docs/adr/0003).
-    # - keccak 0.2 needs Rust 1.85 and removes `keccak::f1600`, which the
-    #   kylix-core sponge uses (docs/adr/0001).
-    # - rayon 1.11 and rayon-core 1.13 need Rust 1.80.
-    # - dudect-bencher 0.7 needs Rust 1.85 and rand 0.10.
-    # Remove the matching constraint when the workspace MSRV is raised.
+    # These patches require Rust 1.88 (sha2) or 1.89 (keccak).
     ignore:
-      - dependency-name: "dudect-bencher"
-        versions: [">=0.7.0"]
-      - dependency-name: "hmac"
-        versions: [">=0.13.0"]
       - dependency-name: "keccak"
-        versions: [">=0.2.0"]
-      - dependency-name: "rand"
-        versions: [">=0.10.0"]
-      - dependency-name: "rand_chacha"
-        versions: [">=0.10.0"]
-      - dependency-name: "rand_core"
-        versions: [">=0.10.0"]
-      - dependency-name: "rayon"
-        versions: [">=1.11.0"]
-      - dependency-name: "rayon-core"
-        versions: [">=1.13.0"]
+        versions: ["0.2.3", "0.2.4"]
       - dependency-name: "sha2"
-        versions: [">=0.11.0"]
-      - dependency-name: "sha3"
-        versions: [">=0.11.0"]
-      - dependency-name: "zeroize"
-        versions: [">=1.9.0"]
-      - dependency-name: "zeroize_derive"
-        versions: [">=1.5.0"]
+        versions: ["0.11.1", "0.11.2", "0.11.3"]
     assignees:
       - "kiyoaki"
     labels:
