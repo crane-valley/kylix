@@ -8,6 +8,15 @@
 The Rust 1.85 migration adopts the rand 0.10 family across all workspaces,
 Rayon 1.12 and dudect-bencher 0.7. It removes the corresponding Dependabot
 holds and checks a fresh consumer with rand 0.10 and parallel signing.
+
+A fresh Edition 2021 consumer may resolve dependencies without MSRV
+fallback. Keep exact requirements for keccak 0.2.2 and optional sha2
+0.11.0 while newer patches require Rust 1.89 and 1.88 respectively.
+This can block consumers requiring a newer patch. Dependabot ignores
+only the known incompatible releases so that newer fixes are reviewed.
+Revisit the pins on each new release or MSRV change. Relax them when
+fresh builds pass on the minimum toolchain without consumer overrides.
+
 The original decision follows for historical context.
 
 ## Context and Problem Statement
