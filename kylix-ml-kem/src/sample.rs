@@ -4,7 +4,7 @@
 //! polynomials uniformly from the XOF output.
 
 use crate::hash::Xof;
-use crate::params::common::Q;
+use crate::params::common::{N, Q};
 use crate::poly::Poly;
 
 /// Sample a polynomial in NTT domain from XOF output (FIPS 203 Algorithm 7).
@@ -26,25 +26,35 @@ pub fn sample_ntt(xof: &mut Xof) -> Poly {
     let mut poly = Poly::new();
     let mut j = 0;
 
-    while j < 256 {
-        let buf = xof.squeeze_three();
+    while j < N {
+        xof.consume_triples(|block| sample_block(block, &mut poly, &mut j));
+    }
+    poly
+}
 
-        // Extract two 12-bit values from 3 bytes
-        let d1 = (buf[0] as u16) | (((buf[1] as u16) & 0x0F) << 8);
-        let d2 = ((buf[1] as u16) >> 4) | ((buf[2] as u16) << 4);
-
-        // Rejection sampling: only accept values < q
-        if d1 < Q {
-            poly.coeffs[j] = d1 as i16;
-            j += 1;
+/// Rejected public candidates are overwritten at the same position.
+/// Stop after the triple containing the last accepted coefficient.
+#[inline]
+pub(crate) fn sample_block(block: &[u8], poly: &mut Poly, filled: &mut usize) -> usize {
+    let mut n = *filled;
+    let mut used = 0;
+    for b in block.chunks_exact(3) {
+        let lo = u16::from_le_bytes([b[0], b[1]]) & 0xfff;
+        let hi = u16::from_le_bytes([b[1], b[2]]) >> 4;
+        used += 3;
+        poly.coeffs[n] = lo as i16;
+        n += usize::from(lo < Q);
+        if n == N {
+            break;
         }
-        if j < 256 && d2 < Q {
-            poly.coeffs[j] = d2 as i16;
-            j += 1;
+        poly.coeffs[n] = hi as i16;
+        n += usize::from(hi < Q);
+        if n == N {
+            break;
         }
     }
-
-    poly
+    *filled = n;
+    used
 }
 
 /// Sample a polynomial in NTT domain with given seed and indices.

@@ -54,3 +54,66 @@ kylix_core::define_simd_dispatch! {
     avx2: avx2::poly_basemul_acc_avx2(r, a, b),
     neon: neon::poly_basemul_acc_neon(r, a, b)
 }
+
+#[cfg(any(
+    target_arch = "x86_64",
+    all(target_arch = "aarch64", target_feature = "neon")
+))]
+mod shake;
+
+pub(crate) fn sample_matrix<const K: usize>(
+    rho: &[u8; 32],
+    transpose: bool,
+    out: &mut [[Poly; K]; K],
+) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    if !has_avx2() {
+        return false;
+    }
+    #[cfg(any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", target_feature = "neon")
+    ))]
+    {
+        // SAFETY: AVX2 checked above or NEON enabled at compile time.
+        unsafe {
+            shake::matrix(rho, transpose, out);
+        }
+        true
+    }
+    #[cfg(not(any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", target_feature = "neon")
+    )))]
+    {
+        let _ = (rho, transpose, out);
+        false
+    }
+}
+
+kylix_core::define_simd_dispatch! {
+    pub fn noise(seed:&[u8;32],first:&mut [Poly],second:&mut [Poly],last:Option<&mut Poly>) -> bool;
+    avx2: shake::noise(seed,first,second,last),
+    neon: shake::noise(seed,first,second,last)
+}
+
+// One copy of the twiddle per coefficient lets a shuffle select either
+// half of each short butterfly without changing the coefficient layout.
+#[cfg(any(
+    target_arch = "x86_64",
+    all(target_arch = "aarch64", target_feature = "neon")
+))]
+const fn short_zetas(len: usize, inverse: bool) -> [i16; N] {
+    let mut z = [0; N];
+    let mut i = 0;
+    while i < N {
+        let group = i / (2 * len);
+        z[i] = if inverse {
+            -crate::ntt::ZETAS[N / len - 1 - group]
+        } else {
+            crate::ntt::ZETAS[N / (2 * len) + group]
+        };
+        i += 1;
+    }
+    z
+}

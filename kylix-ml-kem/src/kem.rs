@@ -281,7 +281,13 @@ pub(crate) fn ml_kem_decaps_into<
 
     // 5. Constant-time comparison and selection
     // If c == c': return K', else return K_bar
-    let ciphertexts_equal = c.ct_eq(&c_prime[..]);
+    // Both lengths are fixed by the parameter set. Accumulate every
+    // difference before applying the constant-time barrier.
+    let diff = c
+        .iter()
+        .zip(c_prime.iter())
+        .fold(0u8, |d, (x, y)| d | (x ^ y));
+    let ciphertexts_equal = diff.ct_eq(&0);
 
     for i in 0..32 {
         shared_secret[i] = u8::conditional_select(&k_bar[i], &k_prime[i], ciphertexts_equal);

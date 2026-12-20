@@ -1,0 +1,75 @@
+name: ML-KEM comparison
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'kylix-ml-kem/src/**'
+      - '.github/workflows/ml-kem-comparison.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Check native SIMD against ACVP
+        env:
+          KYLIX_REQUIRE_ACVP: '1'
+        run: cargo test --locked -p kylix-ml-kem --all-features
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: crane-valley/kylix-cli
+          ref: 38fe3d2547cec61cd6afa7971abb1d0e758b2d10
+          path: cli
+          persist-credentials: false
+      - name: Build the pinned baseline and the candidate
+        working-directory: cli
+        run: |
+          cargo build --locked --release -p kylix-cli --features bench
+          cp target/release/kylix "$RUNNER_TEMP/baseline"
+          cargo build --offline --release -p kylix-cli --features bench \
+            --config "patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$GITHUB_WORKSPACE/kylix\""
+          cargo tree --offline -p kylix-cli --features bench \
+            --config "patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$GITHUB_WORKSPACE/kylix\"" |
+            grep -F "($GITHUB_WORKSPACE/kylix-ml-kem)"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: open-quantum-safe/liboqs
+          ref: 5a1a854b0dc9f2141bdc771c555ee60c37950183 # 0.16.0
+          path: liboqs
+          persist-credentials: false
+      - name: Build speed_kem
+        run: |
+          cmake -S liboqs -B liboqs/build -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=OFF
+          cmake --build liboqs/build --target speed_kem --parallel 3
+      - name: Compare ML-KEM-768 three times
+        run: |
+          set -eo pipefail
+          export LIBOQS_DIR="$GITHUB_WORKSPACE/liboqs/build"
+          uname -sm
+          rustc -V
+          # The CLI pin is a fixed reference, independent of the PR base.
+          for trial in 1 2 3; do
+            echo "### Trial $trial, pinned reference (04fb5e1)" | tee -a "$GITHUB_STEP_SUMMARY"
+            "$RUNNER_TEMP/baseline" bench --compare --with liboqs -a ml-kem-768 \
+              -i 10000 --report markdown | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "### Trial $trial, candidate" | tee -a "$GITHUB_STEP_SUMMARY"
+            cli/target/release/kylix bench --compare --with liboqs -a ml-kem-768 \
+              -i 10000 --report markdown | tee result.md
+            grep -q '^| liboqs |' result.md
+            cat result.md >> "$GITHUB_STEP_SUMMARY"
+          done
