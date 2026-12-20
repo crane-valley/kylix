@@ -287,6 +287,7 @@ dependencies = [
  "rand_core 0.9.5",
  "sha3",
  "zeroize",
+ "zeroize_derive",
 ]
 
 [[package]]

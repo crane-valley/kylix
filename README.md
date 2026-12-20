@@ -203,7 +203,11 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Minimum Supported Rust Version
 
-This crate requires Rust 1.75 or later.
+The default features support Rust 1.75. To keep fresh builds compatible
+with Cargo 1.75, Kylix requires `zeroize` 1.8.x and `zeroize_derive` 1.4.x.
+This can conflict with dependencies that require newer minor versions.
+See [parallel signing](kylix-slh-dsa/README.md#parallel-signing) for the
+additional Rayon constraints when using that optional feature on Rust 1.75.
 
 ## License
 
