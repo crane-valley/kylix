@@ -351,6 +351,50 @@ pub unsafe fn poly_basemul_acc_neon(r: &mut [i16; N], a: &[i16; N], b: &[i16; N]
     }
 }
 
+// A 24-byte load separates the three bytes of eight ByteDecode12 pairs.
+// The middle byte contributes its low nibble to even and high nibble to odd.
+#[inline]
+unsafe fn unpack_12(bytes: *const u8) -> (uint16x8_t, uint16x8_t) {
+    let groups = vld3_u8(bytes);
+    let middle = vmovl_u8(groups.1);
+    let even = vorrq_u16(
+        vmovl_u8(groups.0),
+        vshlq_n_u16::<8>(vandq_u16(middle, vdupq_n_u16(15))),
+    );
+    let odd = vorrq_u16(vshrq_n_u16::<4>(middle), vshll_n_u8::<4>(groups.2));
+    (even, odd)
+}
+
+pub(super) fn decode_12(bytes: &[u8; 384], coeffs: &mut [i16; N]) {
+    // SAFETY: NEON is enabled for this module. Each group reads 24 bytes
+    // and writes 16 coefficients, exactly covering both arrays.
+    unsafe {
+        let q = vdupq_n_u16(Q as u16);
+        for (input, out) in bytes.chunks_exact(24).zip(coeffs.chunks_exact_mut(16)) {
+            let (even, odd) = unpack_12(input.as_ptr());
+            // A 12-bit input is below 2q. Underflow wraps above the input.
+            let even = vminq_u16(even, vsubq_u16(even, q));
+            let odd = vminq_u16(odd, vsubq_u16(odd, q));
+            vst2q_s16(
+                out.as_mut_ptr(),
+                int16x8x2_t(vreinterpretq_s16_u16(even), vreinterpretq_s16_u16(odd)),
+            );
+        }
+    }
+}
+
+pub(super) fn max_12(bytes: &[u8]) -> u16 {
+    // SAFETY: NEON is enabled and every load has 24 bytes available.
+    unsafe {
+        let mut max = vdupq_n_u16(0);
+        for group in bytes.chunks_exact(24) {
+            let (even, odd) = unpack_12(group.as_ptr());
+            max = vmaxq_u16(max, vmaxq_u16(even, odd));
+        }
+        vmaxvq_u16(max)
+    }
+}
+
 // ============================================================================
 // Tests
 // ============================================================================

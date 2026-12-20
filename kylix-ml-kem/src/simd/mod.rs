@@ -32,6 +32,30 @@ mod avx2;
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 mod neon;
 
+#[inline]
+pub(crate) fn decode_12(bytes: &[u8; 384], poly: &mut Poly) -> bool {
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    {
+        neon::decode_12(bytes, &mut poly.coeffs);
+        true
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "neon")))]
+    {
+        let _ = (bytes, poly);
+        false
+    }
+}
+
+#[inline]
+pub(crate) fn max_12(bytes: &[u8]) -> Option<u16> {
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    if bytes.len() % 24 == 0 {
+        return Some(neon::max_12(bytes));
+    }
+    let _ = bytes;
+    None
+}
+
 // Generate has_avx2() / has_neon() detection functions
 kylix_core::define_has_avx2!();
 

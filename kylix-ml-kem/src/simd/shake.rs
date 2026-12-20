@@ -25,7 +25,7 @@ macro_rules! rot {
         )
     }};
 }
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", not(target_feature = "sha3")))]
 macro_rules! rot {
     ($v:expr, $n:literal) => {{
         let v = $v;
@@ -82,6 +82,15 @@ unsafe fn permute(a: &mut State) {
                 xor(a[i + 10], xor(a[i + 15], a[i + 20])),
             )
         });
+        // Arm SHA-3 can fold the theta correction into each rho rotation.
+        // Keep the same pi cycle and rotation constants on every backend.
+        #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+        let d: [Word; 5] = core::array::from_fn(|i| vrax1q_u64(c[(i + 4) % 5], c[(i + 1) % 5]));
+        #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+        {
+            a[0] = xor(a[0], d[0]);
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
         for i in 0..5 {
             let d = xor(c[(i + 4) % 5], rot!(c[(i + 1) % 5], 1));
             for row in a.chunks_exact_mut(5) {
@@ -92,8 +101,24 @@ unsafe fn permute(a: &mut State) {
         macro_rules! cycle {
             ($($dest:literal => $shift:literal),*) => {{
                 let mut t = a[1];
-                $(t = core::mem::replace(&mut a[$dest], rot!(t, $shift));)*
-                a[1] = rot!(t, 44);
+                #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+                let mut src = 1;
+                $(
+                    #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+                    let next = {
+                        let v = vxarq_u64::<{64 - $shift}>(t, d[src % 5]);
+                        src = $dest;
+                        v
+                    };
+                    #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
+                    let next = rot!(t, $shift);
+                    t = core::mem::replace(&mut a[$dest], next);
+                )*
+                #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
+                let last = vxarq_u64::<{64 - 44}>(t, d[src % 5]);
+                #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
+                let last = rot!(t, 44);
+                a[1] = last;
             }};
         }
         cycle!(10=>1, 7=>3, 11=>6, 17=>10, 18=>15, 3=>21, 5=>28, 16=>36,
