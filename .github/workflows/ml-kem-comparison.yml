@@ -29,6 +29,12 @@ jobs:
         env:
           KYLIX_REQUIRE_ACVP: '1'
         run: cargo test --locked -p kylix-ml-kem --all-features
+      - name: Check NEON without compile-time SHA-3 against ACVP
+        if: runner.arch == 'ARM64'
+        env:
+          KYLIX_REQUIRE_ACVP: '1'
+          RUSTFLAGS: -C target-feature=-sha3
+        run: cargo test --locked -p kylix-ml-kem --all-features
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: crane-valley/kylix-cli

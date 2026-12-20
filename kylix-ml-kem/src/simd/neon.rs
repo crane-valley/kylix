@@ -370,13 +370,14 @@ pub(super) fn decode_12(bytes: &[u8; 384], coeffs: &mut [i16; N]) {
     // and writes 16 coefficients, exactly covering both arrays.
     unsafe {
         let q = vdupq_n_u16(Q as u16);
-        for (input, out) in bytes.chunks_exact(24).zip(coeffs.chunks_exact_mut(16)) {
-            let (even, odd) = unpack_12(input.as_ptr());
+        // Fixed offsets also avoid length division in unoptimized decoders.
+        for i in 0..N / 16 {
+            let (even, odd) = unpack_12(bytes.as_ptr().add(24 * i));
             // A 12-bit input is below 2q. Underflow wraps above the input.
             let even = vminq_u16(even, vsubq_u16(even, q));
             let odd = vminq_u16(odd, vsubq_u16(odd, q));
             vst2q_s16(
-                out.as_mut_ptr(),
+                coeffs.as_mut_ptr().add(16 * i),
                 int16x8x2_t(vreinterpretq_s16_u16(even), vreinterpretq_s16_u16(odd)),
             );
         }
@@ -384,6 +385,7 @@ pub(super) fn decode_12(bytes: &[u8; 384], coeffs: &mut [i16; N]) {
 }
 
 pub(super) fn max_12(bytes: &[u8]) -> u16 {
+    debug_assert_eq!(bytes.len() % 24, 0);
     // SAFETY: NEON is enabled and every load has 24 bytes available.
     unsafe {
         let mut max = vdupq_n_u16(0);
