@@ -455,6 +455,14 @@ mod tests {
         // The "bad" shared secret should still be deterministic
         let ss3 = ml_kem_decaps::<K768, ETA1_768, ETA2_768, DU_768, DV_768>(&dk, &c).unwrap();
         assert_eq!(ss2, ss3);
+
+        c[0] ^= 0xff;
+        let last = c.len() - 1;
+        c[last] ^= 0x10;
+        let mut rejected = [0; 32];
+        hash_j(&z, &c, &mut rejected);
+        let ss4 = ml_kem_decaps::<K768, ETA1_768, ETA2_768, DU_768, DV_768>(&dk, &c).unwrap();
+        assert_eq!(ss4, rejected);
     }
 
     #[test]

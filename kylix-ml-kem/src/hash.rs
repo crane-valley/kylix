@@ -271,6 +271,22 @@ mod tests {
     }
 
     #[test]
+    fn triples_after_a_partial_read_cross_the_rate_boundary() {
+        for skip in [1, 2] {
+            let mut buffered = Xof::new(&[7; 32], 0, 1);
+            let mut reference = Xof::new(&[7; 32], 0, 1);
+            let mut stream = [0; 170];
+            reference.squeeze(&mut stream);
+            buffered.consume_triples(|_| 165);
+            buffered.squeeze(&mut [0; 2][..skip]);
+            buffered.consume_triples(|block| {
+                assert_eq!(&block[..3], &stream[165 + skip..168 + skip]);
+                3
+            });
+        }
+    }
+
+    #[test]
     fn test_prf_deterministic() {
         let sigma = [0x42u8; 32];
         let mut out1 = [0u8; 128];

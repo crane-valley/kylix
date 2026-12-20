@@ -42,7 +42,7 @@ jobs:
           cp target/release/kylix "$RUNNER_TEMP/baseline"
           cargo build --offline --release -p kylix-cli --features bench \
             --config "patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$GITHUB_WORKSPACE/kylix\""
-          cargo tree --offline -p kylix-cli --features bench \
+          cargo tree --locked --color never --edges normal -p kylix-cli --features bench \
             --config "patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$GITHUB_WORKSPACE/kylix\"" |
             grep -F "($GITHUB_WORKSPACE/kylix-ml-kem)"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
