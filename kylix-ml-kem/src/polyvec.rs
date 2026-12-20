@@ -72,16 +72,6 @@ impl<const K: usize> PolyVec<K> {
         }
     }
 
-    /// Convert all polynomials from Montgomery form to standard form.
-    ///
-    /// Should be called after inv_ntt to convert back to standard coefficients.
-    pub fn from_mont(&mut self) {
-        use crate::poly::poly_from_mont;
-        for poly in &mut self.polys {
-            poly_from_mont(poly);
-        }
-    }
-
     /// Convert all polynomials to Montgomery form.
     ///
     /// Called after a basemul accumulation to cancel the R^-1 factor that

@@ -8,7 +8,7 @@
 use alloc::{vec, vec::Vec};
 
 use crate::encode::check_ek_modulus;
-use crate::hash::{hash_g, hash_h, hash_j};
+use crate::hash::{decapsulation_hashes, hash_g, hash_h};
 use crate::k_pke::{k_pke_decrypt, k_pke_encrypt, k_pke_keygen};
 use kylix_core::{Error, Result};
 use subtle::{ConditionallySelectable, ConstantTimeEq};
@@ -246,7 +246,9 @@ pub(crate) fn ml_kem_decaps_into<
         .try_into()
         .expect("infallible: z_bytes is 32 bytes after dk length check");
 
-    let computed_h = hash_h(ek);
+    // Step 4 is independent of decryption and can share the key check's permutation.
+    let mut k_bar = Zeroizing::new([0u8; 32]);
+    let computed_h = decapsulation_hashes(ek, z, c, &mut k_bar);
     if !bool::from(h.ct_eq(&computed_h)) {
         return Err(Error::EncodingError);
     }
@@ -274,10 +276,6 @@ pub(crate) fn ml_kem_decaps_into<
     // 3. c' = K-PKE.Encrypt(ek, m', r')
     let mut c_prime = Zeroizing::new(vec![0u8; expected_c_size]);
     k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(ek, &m_prime, &r_prime, &mut c_prime);
-
-    // 4. K_bar = J(z || c)
-    let mut k_bar = Zeroizing::new([0u8; 32]);
-    hash_j(z, c, &mut k_bar[..]);
 
     // 5. Constant-time comparison and selection
     // If c == c': return K', else return K_bar
@@ -460,7 +458,7 @@ mod tests {
         let last = c.len() - 1;
         c[last] ^= 0x10;
         let mut rejected = [0; 32];
-        hash_j(&z, &c, &mut rejected);
+        crate::hash::hash_j(&z, &c, &mut rejected);
         let ss4 = ml_kem_decaps::<K768, ETA1_768, ETA2_768, DU_768, DV_768>(&dk, &c).unwrap();
         assert_eq!(ss4, rejected);
     }

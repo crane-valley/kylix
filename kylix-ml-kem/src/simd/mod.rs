@@ -97,6 +97,12 @@ kylix_core::define_simd_dispatch! {
     neon: shake::noise(seed,first,second,last)
 }
 
+kylix_core::define_simd_dispatch! {
+    pub fn decapsulation_hashes(ek: &[u8], z: &[u8; 32], c: &[u8], h: &mut [u8; 32], j: &mut [u8; 32]) -> bool;
+    avx2: shake::decapsulation_hashes(ek, z, c, h, j),
+    neon: shake::decapsulation_hashes(ek, z, c, h, j)
+}
+
 // One copy of the twiddle per coefficient lets a shuffle select either
 // half of each short butterfly without changing the coefficient layout.
 #[cfg(any(

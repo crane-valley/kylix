@@ -11,7 +11,7 @@
 use crate::params::common::Q;
 use crate::poly::{compress, Poly};
 use crate::reduce::cond_reduce;
-use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
+use subtle::{Choice, ConstantTimeEq};
 
 /// Unpack two 12-bit coefficients from a 3-byte chunk (ByteDecode12).
 ///
@@ -98,8 +98,8 @@ pub fn msg_to_poly(m: &[u8; 32], poly: &mut Poly) {
 
     for i in 0..32 {
         for j in 0..8 {
-            let bit = Choice::from((m[i] >> j) & 1);
-            poly.coeffs[8 * i + j] = i16::conditional_select(&0, &HALF_Q, bit);
+            let mask = -i16::from((m[i] >> j) & 1);
+            poly.coeffs[8 * i + j] = mask & HALF_Q;
         }
     }
 }

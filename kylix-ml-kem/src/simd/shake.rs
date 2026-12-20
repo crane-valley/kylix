@@ -1,10 +1,10 @@
-//! Fixed-input SHAKE batches for ML-KEM. Each vector holds one Keccak
+//! Batched Keccak permutations for ML-KEM. Each vector holds one Keccak
 //! word from each of four (AVX2) or two (NEON) independent sponges.
 
-use crate::hash::XOF_BLOCK_BYTES;
+use crate::hash::{Xof, XOF_BLOCK_BYTES};
 use crate::params::common::N;
 use crate::poly::{poly_cbd, Poly};
-use crate::sample::{sample_block, sample_ntt_from_seed};
+use crate::sample::sample_block;
 use zeroize::Zeroizing;
 
 #[cfg(target_arch = "aarch64")]
@@ -120,10 +120,15 @@ unsafe fn permute(a: &mut State) {
     }
 }
 
+#[inline]
+fn read_word(b: &[u8]) -> u64 {
+    u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]])
+}
+
 #[inline(always)]
 unsafe fn absorb_seed(a: &mut State, seed: &[u8; 32]) {
     for (i, b) in seed.chunks_exact(8).enumerate() {
-        let v = u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+        let v = read_word(b);
         a[i] = pack([v; WIDTH]);
     }
 }
@@ -244,7 +249,60 @@ pub(super) unsafe fn matrix<const K: usize>(
     for idx in base..K * K {
         let (r, c) = (idx / K, idx % K);
         let (i, j) = if transpose { (c, r) } else { (r, c) };
-        out[r][c] = sample_ntt_from_seed(rho, i as u8, j as u8);
+        // ML-KEM-768 has one polynomial left. Keep SIMD rejection even
+        // when a single SHAKE128 stream suffices.
+        let mut xof = Xof::new(rho, i as u8, j as u8);
+        let mut block = [0; XOF_BLOCK_BYTES];
+        let mut n = 0;
+        while n < N {
+            xof.squeeze(&mut block);
+            reject(&block, &mut out[r][c], &mut n);
+        }
+    }
+}
+
+/// Compute H(ek) and J(z || c) in independent lanes of one sponge batch.
+///
+/// # Safety
+/// Requires AVX2 on x86-64 or NEON on AArch64.
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+pub(super) unsafe fn decapsulation_hashes(
+    ek: &[u8],
+    z: &[u8; 32],
+    c: &[u8],
+    h: &mut [u8; 32],
+    j: &mut [u8; 32],
+) {
+    const RATE_WORDS: usize = 136 / 8;
+    let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
+    let key = ek.chunks_exact(8);
+    let rejection = z.chunks_exact(8).chain(c.chunks_exact(8));
+    let blocks = ek.len() / 136;
+
+    // Append each domain suffix at its own word boundary, then zero-pad.
+    let mut key = key.map(read_word).chain([0x06]);
+    let mut rejection = rejection.map(read_word).chain([0x1f]);
+    for block in 0..=blocks {
+        for word in &mut state[..RATE_WORDS] {
+            let mut lanes = [0; WIDTH];
+            lanes[0] = key.next().unwrap_or_default();
+            lanes[1] = rejection.next().unwrap_or_default();
+            *word = xor(*word, pack(lanes));
+        }
+        if block == blocks {
+            state[RATE_WORDS - 1] = xor(state[RATE_WORDS - 1], pack([1 << 63; WIDTH]));
+        }
+        permute(&mut state);
+    }
+    for ((h, j), &word) in h
+        .chunks_exact_mut(8)
+        .zip(j.chunks_exact_mut(8))
+        .zip(state.iter())
+    {
+        let lanes = unpack(word);
+        h.copy_from_slice(&lanes[0].to_le_bytes());
+        j.copy_from_slice(&lanes[1].to_le_bytes());
     }
 }
 

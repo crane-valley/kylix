@@ -35,16 +35,28 @@ jobs:
           ref: 183b772bfc3e538e3a0489b4e1311b8eaa6a3204
           path: cli
           persist-credentials: false
-      - name: Build the pinned baseline and the candidate
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: reference
+          persist-credentials: false
+      - name: Build the PR base and candidate with the same CLI
         working-directory: cli
         run: |
-          cargo build --locked --release -p kylix-cli --features bench
-          cp target/release/kylix "$RUNNER_TEMP/baseline"
-          cargo build --offline --release -p kylix-cli --features bench \
-            --config "patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$GITHUB_WORKSPACE/kylix\""
-          cargo tree --locked --color never --edges normal -p kylix-cli --features bench \
-            --config "patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$GITHUB_WORKSPACE/kylix\"" |
-            grep -F "($GITHUB_WORKSPACE/kylix-ml-kem)"
+          set -eo pipefail
+          cargo fetch --locked
+          cp Cargo.lock "$RUNNER_TEMP/cli.lock"
+          for version in reference candidate; do
+            root="$GITHUB_WORKSPACE"
+            if [ "$version" = reference ]; then root="$root/reference"; fi
+            cp "$RUNNER_TEMP/cli.lock" Cargo.lock
+            patch="patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$root/kylix\""
+            export CARGO_TARGET_DIR="$RUNNER_TEMP/build-$version"
+            cargo build --offline --release -p kylix-cli --features bench --config "$patch"
+            cargo tree --locked --color never --edges normal -p kylix-cli --features bench \
+              --config "$patch" | grep -F "($root/kylix-ml-kem)"
+            cp "$CARGO_TARGET_DIR/release/kylix" "$RUNNER_TEMP/$version"
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: open-quantum-safe/liboqs
@@ -56,20 +68,22 @@ jobs:
           cmake -S liboqs -B liboqs/build -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=OFF
           cmake --build liboqs/build --target speed_kem --parallel 3
-      - name: Compare ML-KEM-768 three times
+      - name: Compare ML-KEM-768 five times
         run: |
           set -eo pipefail
           export LIBOQS_DIR="$GITHUB_WORKSPACE/liboqs/build"
           uname -sm
           rustc -V
-          # The CLI pin is a fixed reference, independent of the PR base.
-          for trial in 1 2 3; do
-            echo "### Trial $trial, pinned reference (60cbb19)" | tee -a "$GITHUB_STEP_SUMMARY"
-            "$RUNNER_TEMP/baseline" bench --compare --with liboqs -a ml-kem-768 \
-              -i 10000 --report markdown | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "### Trial $trial, candidate" | tee -a "$GITHUB_STEP_SUMMARY"
-            cli/target/release/kylix bench --compare --with liboqs -a ml-kem-768 \
-              -i 10000 --report markdown | tee result.md
-            grep -q '^| liboqs |' result.md
-            cat result.md >> "$GITHUB_STEP_SUMMARY"
+          git -C reference rev-parse HEAD
+          git rev-parse HEAD
+          for trial in 1 2 3 4 5; do
+            versions="reference candidate"
+            if (( trial % 2 == 0 )); then versions="candidate reference"; fi
+            for version in $versions; do
+              echo "### Trial $trial, $version" | tee -a "$GITHUB_STEP_SUMMARY"
+              "$RUNNER_TEMP/$version" bench --compare --with liboqs -a ml-kem-768 \
+                -i 10000 --report markdown | tee result.md
+              grep -q '^| liboqs |' result.md
+              cat result.md >> "$GITHUB_STEP_SUMMARY"
+            done
           done

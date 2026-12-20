@@ -69,7 +69,7 @@ define_ntt_forward! {
 ///
 /// Uses Gentleman-Sande butterfly with decimation-in-frequency.
 /// The final scaling by `INV_N_MONT` multiplies by 128^(-1) and by R, so the
-/// output is in Montgomery form (callers apply `from_mont`).
+/// R cancels the R^(-1) in a base product, but remains for a plain round trip.
 ///
 /// # Arguments
 /// * `poly` - Polynomial in NTT domain to transform (modified in-place)
@@ -141,6 +141,22 @@ pub fn basemul(r: &mut [i16], a: &[i16], b: &[i16], zeta: i16) {
 mod tests {
     use super::*;
     use crate::reduce::barrett_reduce_full;
+
+    #[test]
+    fn reduced_products_match_explicit_montgomery_conversions() {
+        use crate::reduce::{barrett_reduce, from_mont, to_mont};
+        for offset in 0..256 {
+            let coeffs = core::array::from_fn(|i| (i * 257 + offset) as i16);
+            let mut reduced = Poly::from_coeffs(coeffs.map(barrett_reduce));
+            let mut converted = Poly::from_coeffs(coeffs.map(to_mont));
+            inv_ntt(&mut reduced);
+            inv_ntt(&mut converted);
+            assert_eq!(
+                reduced.coeffs.map(barrett_reduce_full),
+                converted.coeffs.map(from_mont).map(barrett_reduce_full)
+            );
+        }
+    }
 
     #[test]
     fn test_ntt_inv_ntt_roundtrip() {
