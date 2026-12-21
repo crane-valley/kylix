@@ -558,6 +558,23 @@ pub(super) unsafe fn decompress_10(bytes: &[u8; 320], coeffs: &mut [i16; N]) {
     }
 }
 
+// Compress_1 is symmetric under negation modulo q. For coefficients in
+// (-q, q), the bit is set exactly when q/4 < |x| < 3q/4.
+// SAFETY: requires AVX2. Each load reads one full group of 16 coefficients.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn decode_message(coeffs: &[i16; N], m: &mut [u8; 32]) {
+    let lower = _mm256_set1_epi16(Q / 4);
+    let upper = _mm256_set1_epi16(3 * Q / 4 + 1);
+    for (src, dst) in coeffs.chunks_exact(16).zip(m.chunks_exact_mut(2)) {
+        let x = _mm256_abs_epi16(_mm256_loadu_si256(src.as_ptr().cast()));
+        let bits = _mm256_and_si256(_mm256_cmpgt_epi16(x, lower), _mm256_cmpgt_epi16(upper, x));
+        let lo = _mm256_castsi256_si128(bits);
+        let hi = _mm256_extracti128_si256::<1>(bits);
+        let mask = _mm_movemask_epi8(_mm_packs_epi16(lo, hi)) as u16;
+        dst.copy_from_slice(&mask.to_le_bytes());
+    }
+}
+
 // SAFETY: requires AVX2. Each pair of bytes expands to 16 coefficients.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn expand_message(m: &[u8; 32], coeffs: &mut [i16; N]) {
