@@ -68,6 +68,7 @@ fn sample_noise<const ETA1: usize, const ETA2: usize>(
     }
 }
 
+#[cfg(all(feature = "simd", target_arch = "x86_64"))]
 #[inline]
 fn sample_inputs<const K: usize, const ETA1: usize, const ETA2: usize>(
     rho: &[u8; 32],
@@ -77,7 +78,6 @@ fn sample_inputs<const K: usize, const ETA1: usize, const ETA2: usize>(
     second: &mut PolyVec<K>,
     mut last: Option<&mut Poly>,
 ) -> [[Poly; K]; K] {
-    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     if K == 3 && ETA1 == 2 && ETA2 == 2 {
         if let Some(matrix) = crate::simd::mixed::sample_768(
             rho,
@@ -136,8 +136,14 @@ pub fn k_pke_keygen<const K: usize, const ETA1: usize>(
     rho.copy_from_slice(&g_output[..32]);
     sigma.copy_from_slice(&g_output[32..]);
 
+    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
+    let a: [[Poly; K]; K] = sample_matrix(&rho, false);
+
     let mut s = Zeroizing::new(PolyVec::<K>::new());
     let mut e = Zeroizing::new(PolyVec::<K>::new());
+    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
+    sample_noise::<ETA1, ETA1>(&sigma, &mut s.polys, &mut e.polys, None);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     let a = sample_inputs::<K, ETA1, ETA1>(&rho, false, &sigma, &mut s, &mut e, None);
 
     // 5. Convert s and e to NTT domain
@@ -211,9 +217,15 @@ pub fn k_pke_encrypt<
 
     let t: PolyVec<K> = PolyVec::from_bytes(t_bytes);
 
+    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
+    let a_t: [[Poly; K]; K] = sample_matrix(rho, true);
+
     let mut r_vec = Zeroizing::new(PolyVec::<K>::new());
     let mut e1 = Zeroizing::new(PolyVec::<K>::new());
     let mut e2 = Zeroizing::new(Poly::new());
+    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
+    sample_noise::<ETA1, ETA2>(r, &mut r_vec.polys, &mut e1.polys, Some(&mut e2));
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     let a_t = sample_inputs::<K, ETA1, ETA2>(rho, true, r, &mut r_vec, &mut e1, Some(&mut e2));
 
     // 6. Convert r_vec to NTT domain

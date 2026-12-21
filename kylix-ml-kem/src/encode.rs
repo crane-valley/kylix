@@ -130,11 +130,13 @@ pub fn msg_to_poly(m: &[u8; 32], poly: &mut Poly) {
 /// This is used for decoding the message m in K-PKE decryption.
 ///
 /// # Arguments
-/// * `poly` - Polynomial to decode
-///
-/// # Returns
-/// 32-byte message
+/// * `poly` - Polynomial with coefficients reduced to (-q, q) by the decryptor
+/// * `m` - Output buffer for the 32-byte message
 pub fn poly_to_msg(poly: &Poly, m: &mut [u8; 32]) {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::decode_message(poly, m) {
+        return;
+    }
     m.fill(0);
 
     for i in 0..32 {
@@ -353,6 +355,17 @@ mod tests {
             let mut poly = Poly::new();
             poly.coeffs[0] = x;
             assert_eq!(poly_to_msg(&poly)[0] & 1, bit, "poly_to_msg bit for {}", x);
+        }
+    }
+
+    #[test]
+    fn decode_message_preserves_each_bit_position() {
+        for bit in 0..256 {
+            let mut poly = Poly::new();
+            poly.coeffs[bit] = if bit % 2 == 0 { 833 } else { -833 };
+            let mut expected = [0; 32];
+            expected[bit / 8] = 1 << (bit % 8);
+            assert_eq!(poly_to_msg(&poly), expected);
         }
     }
 

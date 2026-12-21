@@ -81,6 +81,17 @@ pub(crate) fn encode_12(poly: &Poly, bytes: &mut [u8; 384]) -> bool {
     true
 }
 
+/// Decode coefficients in (-q, q) when AVX2 is available.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn decode_message(poly: &Poly, m: &mut [u8; 32]) -> bool {
+    if !has_avx2() {
+        return false;
+    }
+    // SAFETY: AVX2 was detected above.
+    unsafe { avx2::decode_message(&poly.coeffs, m) };
+    true
+}
+
 #[cfg(target_arch = "x86_64")]
 pub(crate) fn expand_message(m: &[u8; 32], poly: &mut Poly) -> bool {
     if !has_avx2() {
