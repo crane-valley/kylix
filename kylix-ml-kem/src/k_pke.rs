@@ -50,6 +50,15 @@ fn sample_noise<const ETA1: usize, const ETA2: usize>(
     mut last: Option<&mut Poly>,
 ) {
     #[cfg(feature = "simd")]
+    if ETA1 == 3
+        && first.len() == 2
+        && second.len() == 2
+        && ((ETA2 == 3 && last.is_none()) || (ETA2 == 2 && last.is_some()))
+        && crate::simd::noise_512(seed, first, second, last.as_deref_mut())
+    {
+        return;
+    }
+    #[cfg(feature = "simd")]
     if ETA1 == 2 && ETA2 == 2 && crate::simd::noise(seed, first, second, last.as_deref_mut()) {
         return;
     }
@@ -379,31 +388,39 @@ mod tests {
 
     #[test]
     fn batched_noise_matches_sequential_nonces() {
-        fn check<const K: usize, const ETA: usize>() {
-            let seed = [0xa5; 32];
+        fn check<const K: usize, const ETA: usize, const SECOND: usize>(encrypt: bool) {
+            let seed = core::array::from_fn(|i| i as u8);
             let mut first = PolyVec::<K>::new();
             let mut second = PolyVec::<K>::new();
             let mut last = Poly::new();
-            sample_noise::<ETA, 2>(&seed, &mut first.polys, &mut second.polys, Some(&mut last));
+            sample_noise::<ETA, SECOND>(
+                &seed,
+                &mut first.polys,
+                &mut second.polys,
+                encrypt.then_some(&mut last),
+            );
             for (i, got) in first
                 .polys
                 .iter()
                 .chain(&second.polys)
-                .chain([&last])
+                .chain(encrypt.then_some(&last))
                 .enumerate()
             {
                 let mut expected = Poly::new();
                 let mut buf = [0u8; 192];
-                let eta = if i < K { ETA } else { 2 };
+                let eta = if i < K { ETA } else { SECOND };
                 let buf = &mut buf[..64 * eta];
                 prf(&seed, i as u8, buf);
                 poly_cbd(eta, buf, &mut expected);
                 assert_eq!(got.coeffs, expected.coeffs);
             }
         }
-        check::<2, 3>();
-        check::<3, 2>();
-        check::<4, 2>();
+        check::<2, 3, 3>(false);
+        check::<2, 3, 2>(true);
+        check::<3, 2, 2>(false);
+        check::<3, 2, 2>(true);
+        check::<4, 2, 2>(false);
+        check::<4, 2, 2>(true);
     }
 
     #[test]

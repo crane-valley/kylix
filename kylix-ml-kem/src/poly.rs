@@ -210,6 +210,10 @@ pub(crate) fn poly_basemul_acc_scalar(r: &mut Poly, a: &Poly, b: &Poly) {
 
 /// Reduce all coefficients of a polynomial using Barrett reduction.
 pub fn poly_reduce(poly: &mut Poly) {
+    #[cfg(feature = "simd")]
+    if crate::simd::reduce(poly) {
+        return;
+    }
     for i in 0..N {
         poly.coeffs[i] = barrett_reduce(poly.coeffs[i]);
     }
@@ -217,6 +221,10 @@ pub fn poly_reduce(poly: &mut Poly) {
 
 /// Reduce all coefficients to canonical form [0, q-1].
 pub fn poly_reduce_full(poly: &mut Poly) {
+    #[cfg(feature = "simd")]
+    if crate::simd::reduce_full(poly) {
+        return;
+    }
     for i in 0..N {
         poly.coeffs[i] = barrett_reduce_full(poly.coeffs[i]);
     }
@@ -227,6 +235,10 @@ pub fn poly_reduce_full(poly: &mut Poly) {
 /// Should be called on polynomials sampled in NTT domain before multiplying
 /// with other Montgomery-form polynomials.
 pub fn poly_to_mont(poly: &mut Poly) {
+    #[cfg(feature = "simd")]
+    if crate::simd::to_mont(poly) {
+        return;
+    }
     use crate::reduce::to_mont;
     for i in 0..N {
         poly.coeffs[i] = to_mont(poly.coeffs[i]);
@@ -421,6 +433,12 @@ fn poly_decompress_10(bytes: &[u8]) -> Poly {
 
 // Compression with d=11 (352 bytes for 256 coefficients)
 fn poly_compress_11(poly: &Poly, out: &mut [u8]) {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some(dst) = out.first_chunk_mut::<352>() {
+        if crate::simd::compress_11(poly, dst) {
+            return;
+        }
+    }
     for i in 0..32 {
         let mut t = [0u16; 8];
         for j in 0..8 {
@@ -443,6 +461,12 @@ fn poly_compress_11(poly: &Poly, out: &mut [u8]) {
 
 fn poly_decompress_11(bytes: &[u8]) -> Poly {
     let mut poly = Poly::default();
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some(src) = bytes.first_chunk::<352>() {
+        if crate::simd::decompress_11(src, &mut poly) {
+            return poly;
+        }
+    }
     for i in 0..32 {
         let b = &bytes[11 * i..11 * i + 11];
         poly.coeffs[8 * i] = decompress((b[0] as u16) | ((b[1] as u16 & 0x07) << 8), 11);
@@ -711,6 +735,48 @@ mod tests {
                 decompressed.coeffs[i],
                 error
             );
+        }
+    }
+
+    #[test]
+    fn reductions_and_montgomery_conversion_match_scalar_for_every_i16() {
+        for start in (i16::MIN as i32..=i16::MAX as i32).step_by(N) {
+            let mut reduced =
+                Poly::from_coeffs(core::array::from_fn(|i| (start + i as i32) as i16));
+            let mut rounded = reduced.clone();
+            let mut mont = reduced.clone();
+            poly_reduce(&mut rounded);
+            poly_reduce_full(&mut reduced);
+            poly_to_mont(&mut mont);
+            for i in 0..N {
+                let x = (start + i as i32) as i16;
+                assert_eq!(rounded.coeffs[i], barrett_reduce(x));
+                assert_eq!(reduced.coeffs[i], barrett_reduce_full(x));
+                assert_eq!(mont.coeffs[i], crate::reduce::to_mont(x));
+            }
+        }
+    }
+
+    #[test]
+    fn eleven_bit_encoding_matches_reference() {
+        let mut poly = Poly::new();
+        for start in (1 - Q as i16..Q as i16).step_by(N) {
+            let mut expected = [0u8; 352];
+            for (i, x) in poly.coeffs.iter_mut().enumerate() {
+                *x = (start + i as i16).min(Q as i16 - 1);
+                let code = compress_ref(*x, 11);
+                for bit in 0..11 {
+                    let offset = i * 11 + bit;
+                    expected[offset / 8] |= (((code >> bit) & 1) as u8) << (offset % 8);
+                }
+            }
+            let mut encoded = [0u8; 352];
+            poly_compress(&poly, 11, &mut encoded);
+            assert_eq!(encoded, expected);
+            let decoded = poly_decompress(&expected, 11);
+            for (x, y) in poly.coeffs.iter().zip(decoded.coeffs) {
+                assert_eq!(y, decompress_ref(compress_ref(*x, 11), 11));
+            }
         }
     }
 

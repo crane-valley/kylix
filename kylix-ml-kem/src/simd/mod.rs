@@ -71,14 +71,10 @@ pub(crate) fn max_12(bytes: &[u8]) -> Option<u16> {
 // Generate has_avx2() / has_neon() detection functions
 kylix_core::define_has_avx2!();
 
-#[cfg(target_arch = "x86_64")]
-pub(crate) fn encode_12(poly: &Poly, bytes: &mut [u8; 384]) -> bool {
-    if !has_avx2() {
-        return false;
-    }
-    // SAFETY: AVX2 was detected above.
-    unsafe { avx2::encode_12(&poly.coeffs, bytes) };
-    true
+kylix_core::define_simd_dispatch! {
+    pub fn encode_12(poly: &Poly, bytes: &mut [u8; 384]) -> bool;
+    avx2: avx2::encode_12(&poly.coeffs, bytes),
+    neon: neon::encode_12(&poly.coeffs, bytes)
 }
 
 /// Decode coefficients in (-q, q) when AVX2 is available.
@@ -121,6 +117,45 @@ pub(crate) fn decompress_10(bytes: &[u8; 320], poly: &mut Poly) -> bool {
     // SAFETY: AVX2 was detected above.
     unsafe { avx2::decompress_10(bytes, &mut poly.coeffs) };
     true
+}
+
+#[cfg(target_arch = "x86_64")]
+/// Compress coefficients in (-q, q), as required by poly_compress.
+pub(crate) fn compress_11(poly: &Poly, bytes: &mut [u8; 352]) -> bool {
+    if !has_avx2() {
+        return false;
+    }
+    // SAFETY: AVX2 was detected above.
+    unsafe { avx2::compress_11(&poly.coeffs, bytes) };
+    true
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn decompress_11(bytes: &[u8; 352], poly: &mut Poly) -> bool {
+    if !has_avx2() {
+        return false;
+    }
+    // SAFETY: AVX2 was detected above.
+    unsafe { avx2::decompress_11(bytes, &mut poly.coeffs) };
+    true
+}
+
+kylix_core::define_simd_dispatch! {
+    pub fn reduce(poly: &mut Poly) -> bool;
+    avx2: avx2::reduce(&mut poly.coeffs),
+    neon: neon::reduce(&mut poly.coeffs)
+}
+
+kylix_core::define_simd_dispatch! {
+    pub fn reduce_full(poly: &mut Poly) -> bool;
+    avx2: avx2::reduce_full(&mut poly.coeffs),
+    neon: neon::reduce_full(&mut poly.coeffs)
+}
+
+kylix_core::define_simd_dispatch! {
+    pub fn to_mont(poly: &mut Poly) -> bool;
+    avx2: avx2::to_mont(&mut poly.coeffs),
+    neon: neon::to_mont(&mut poly.coeffs)
 }
 
 // NTT dispatch
@@ -185,6 +220,12 @@ pub(crate) fn sample_matrix<const K: usize>(
         let _ = (rho, transpose, out);
         false
     }
+}
+
+kylix_core::define_simd_dispatch! {
+    pub fn noise_512(seed:&[u8;32],first:&mut [Poly],second:&mut [Poly],last:Option<&mut Poly>) -> bool;
+    avx2: shake::noise_512(seed,first,second,last),
+    neon: shake::noise_512(seed,first,second,last)
 }
 
 kylix_core::define_simd_dispatch! {

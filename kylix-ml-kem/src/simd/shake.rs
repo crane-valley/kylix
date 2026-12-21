@@ -3,7 +3,7 @@
 
 use crate::hash::{Xof, XOF_BLOCK_BYTES};
 use crate::params::common::N;
-use crate::poly::{poly_cbd, Poly};
+use crate::poly::Poly;
 use crate::sample::sample_block;
 use zeroize::Zeroizing;
 
@@ -335,6 +335,12 @@ pub(super) unsafe fn matrix<const K: usize>(
     let mut base = wide::matrix_batches(rho, transpose, out);
     #[cfg(target_arch = "aarch64")]
     let mut base = 0;
+    #[cfg(target_arch = "x86_64")]
+    let packed = if K == 2 {
+        wide::packed_rejection()
+    } else {
+        None
+    };
     while base + WIDTH <= K * K {
         let mut state = [pack([0; WIDTH]); 25];
         absorb_seed(&mut state, rho);
@@ -357,7 +363,13 @@ pub(super) unsafe fn matrix<const K: usize>(
                 for (dst, &word) in block.chunks_exact_mut(8).zip(&state) {
                     dst.copy_from_slice(&unpack(word)[i].to_le_bytes());
                 }
-                reject(&block, &mut out[(base + i) / K][(base + i) % K], n);
+                let poly = &mut out[(base + i) / K][(base + i) % K];
+                #[cfg(target_arch = "x86_64")]
+                if let Some(reject_packed) = packed {
+                    reject_packed(&block, poly, n);
+                    continue;
+                }
+                reject(&block, poly, n);
             }
         }
         base += WIDTH;
@@ -392,6 +404,15 @@ fn has_vl() -> bool {
     false
 }
 
+// SAFETY: called only inside decapsulation_hashes with AVX2 or NEON enabled.
+#[inline(always)]
+unsafe fn pair_words(a: u64, b: u64) -> Word {
+    #[cfg(target_arch = "aarch64")]
+    return vcombine_u64(vcreate_u64(a), vcreate_u64(b));
+    #[cfg(target_arch = "x86_64")]
+    return _mm256_setr_epi64x(a as i64, b as i64, 0, 0);
+}
+
 /// Compute H(ek) and J(z || c) in independent lanes of one sponge batch.
 ///
 /// # Safety
@@ -408,35 +429,58 @@ pub(super) unsafe fn decapsulation_hashes(
     const RATE: usize = 136;
     const RATE_WORDS: usize = RATE / 8;
     // Only word-aligned inputs with equal permutation counts can share this loop.
-    if ek.len() % 8 != 0 || c.len() % 8 != 0 || ek.len() / RATE != (z.len() + c.len()) / RATE {
+    if ek.len() < RATE
+        || ek.len() % 8 != 0
+        || c.len() % 8 != 0
+        || ek.len() / RATE != (z.len() + c.len()) / RATE
+    {
         crate::hash::hash_j(z, c, j);
         *h = crate::hash::hash_h(ek);
         return;
     }
 
     let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
-    let key = ek.chunks_exact(8);
-    let rejection = z.chunks_exact(8).chain(c.chunks_exact(8));
-    let blocks = ek.len() / RATE;
-
-    // Append each domain suffix at its own word boundary, then zero-pad.
-    let mut key = key.map(read_word).chain([0x06]);
-    let mut rejection = rejection.map(read_word).chain([0x1f]);
-    for block in 0..=blocks {
-        for word in &mut state[..RATE_WORDS] {
-            let a = key.next().unwrap_or_default();
-            let b = rejection.next().unwrap_or_default();
-            #[cfg(target_arch = "aarch64")]
-            let pair = vcombine_u64(vcreate_u64(a), vcreate_u64(b));
-            #[cfg(target_arch = "x86_64")]
-            let pair = _mm256_setr_epi64x(a as i64, b as i64, 0, 0);
-            *word = xor(*word, pair);
-        }
-        if block == blocks {
-            state[RATE_WORDS - 1] = xor(state[RATE_WORDS - 1], pack([1 << 63; WIDTH]));
+    // After the first block, both inputs are contiguous for every full rate.
+    let mut keys = ek[RATE..].chunks_exact(RATE);
+    let mut ciphertexts = c[RATE - z.len()..].chunks_exact(RATE);
+    for (word, (a, b)) in state.iter_mut().zip(
+        ek[..RATE]
+            .chunks_exact(8)
+            .zip(z.chunks_exact(8).chain(c.chunks_exact(8))),
+    ) {
+        *word = pair_words(read_word(a), read_word(b));
+    }
+    permute(&mut state);
+    for (key, ct) in keys.by_ref().zip(ciphertexts.by_ref()) {
+        for (word, (a, b)) in state
+            .iter_mut()
+            .zip(key.chunks_exact(8).zip(ct.chunks_exact(8)))
+        {
+            *word = xor(*word, pair_words(read_word(a), read_word(b)));
         }
         permute(&mut state);
     }
+
+    // The final rate block can have different lengths and domain suffixes.
+    let mut key = keys
+        .remainder()
+        .chunks_exact(8)
+        .map(read_word)
+        .chain([0x06]);
+    let mut rejection = ciphertexts
+        .remainder()
+        .chunks_exact(8)
+        .map(read_word)
+        .chain([0x1f]);
+    for word in &mut state[..RATE_WORDS] {
+        let pair = pair_words(
+            key.next().unwrap_or_default(),
+            rejection.next().unwrap_or_default(),
+        );
+        *word = xor(*word, pair);
+    }
+    state[RATE_WORDS - 1] = xor(state[RATE_WORDS - 1], pack([1 << 63; WIDTH]));
+    permute(&mut state);
     for ((h, j), &word) in h
         .chunks_exact_mut(8)
         .zip(j.chunks_exact_mut(8))
@@ -451,6 +495,144 @@ pub(super) unsafe fn decapsulation_hashes(
         );
         h.copy_from_slice(&a.to_le_bytes());
         j.copy_from_slice(&b.to_le_bytes());
+    }
+}
+
+fn noise_bytes(storage: &mut [Word]) -> &mut [u8] {
+    let len = core::mem::size_of_val(storage);
+    // SAFETY: integer vectors have no padding and accept any bit pattern.
+    // The byte slice borrows the entire initialized buffer exclusively.
+    unsafe { core::slice::from_raw_parts_mut(storage.as_mut_ptr().cast(), len) }
+}
+
+/// SHAKE256 for the four key-generation or five encryption nonces of ML-KEM-512.
+/// Both output slices must have length two, as checked by sample_noise.
+/// # Safety
+/// Requires AVX2 on x86-64 or NEON on AArch64.
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+pub(super) unsafe fn noise_512(
+    seed: &[u8; 32],
+    first: &mut [Poly],
+    second: &mut [Poly],
+    last: Option<&mut Poly>,
+) {
+    debug_assert_eq!((first.len(), second.len()), (2, 2));
+    let encrypt = last.is_some();
+    let mut outputs = first.iter_mut().chain(second);
+    // Keep the buffer in vector words so Zeroizing wipes a full word per store.
+    let mut storage = Zeroizing::new([pack([0; WIDTH]); 24]);
+    let bytes = noise_bytes(&mut storage[..]);
+    for base in (0..4).step_by(WIDTH) {
+        let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
+        absorb_seed(&mut state, seed);
+        state[4] = pack(core::array::from_fn(|i| 0x1f00 | (base + i) as u64));
+        state[16] = pack([1 << 63; WIDTH]);
+        permute(&mut state);
+        for (lane, buf) in bytes.chunks_exact_mut(192).enumerate() {
+            for (dst, &word) in buf[..136].chunks_exact_mut(8).zip(state.iter()) {
+                dst.copy_from_slice(&unpack(word)[lane].to_le_bytes());
+            }
+        }
+
+        // Eta 3 needs 56 more bytes after the first 136-byte rate block.
+        // During encryption only nonces 0 and 1 need a second squeeze.
+        if !encrypt || base == 0 {
+            #[cfg(target_arch = "x86_64")]
+            if encrypt {
+                // Reuse the finished third lane for nonce 4 while preserving
+                // the first two sponges. No extra permutation is needed.
+                for (i, word) in state.iter_mut().enumerate() {
+                    let x = match i {
+                        0..=3 => read_word(&seed[8 * i..8 * i + 8]),
+                        4 => 0x1f04,
+                        16 => 1 << 63,
+                        _ => 0,
+                    };
+                    *word = _mm256_blend_epi32::<0xf0>(*word, _mm256_set1_epi64x(x as i64));
+                }
+            }
+            permute(&mut state);
+            let count = if encrypt { 2 } else { WIDTH };
+            for (lane, buf) in bytes.chunks_exact_mut(192).take(count).enumerate() {
+                for (dst, &word) in buf[136..].chunks_exact_mut(8).zip(state.iter()) {
+                    dst.copy_from_slice(&unpack(word)[lane].to_le_bytes());
+                }
+            }
+        }
+        for (lane, (buf, dst)) in bytes.chunks_exact(192).zip(&mut outputs).enumerate() {
+            if encrypt && base + lane >= 2 {
+                decode_eta2(&buf[..128], dst);
+            } else {
+                #[cfg(target_arch = "x86_64")]
+                super::avx2::cbd3(buf, &mut dst.coeffs);
+                #[cfg(target_arch = "aarch64")]
+                super::neon::cbd3(buf, &mut dst.coeffs);
+            }
+        }
+        #[cfg(target_arch = "x86_64")]
+        if encrypt {
+            for (chunk, &word) in bytes[..128].chunks_exact_mut(8).zip(state.iter()) {
+                chunk.copy_from_slice(&unpack(word)[2].to_le_bytes());
+            }
+        }
+    }
+    if let Some(dst) = last {
+        #[cfg(target_arch = "aarch64")]
+        crate::hash::prf(seed, 4, &mut bytes[..128]);
+        decode_eta2(&bytes[..128], dst);
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn decode_eta2(bytes: &[u8], dst: &mut Poly) {
+    for (chunk, coeffs) in bytes.chunks_exact(32).zip(dst.coeffs.chunks_exact_mut(64)) {
+        mixed::cbd2(_mm256_loadu_si256(chunk.as_ptr().cast()), coeffs);
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "neon")]
+unsafe fn decode_eta2(bytes: &[u8], dst: &mut Poly) {
+    // Each nibble maps to popcount(low two bits) - popcount(high two bits).
+    // TBL selects entirely within a register.
+    let values: [i8; 16] = [0, 1, 1, 2, -1, 0, 0, 1, -1, 0, 0, 1, -2, -1, -1, 0];
+    let table = vld1q_s8(values.as_ptr());
+    for (chunk, coeffs) in bytes.chunks_exact(16).zip(dst.coeffs.chunks_exact_mut(32)) {
+        let input = vld1q_u8(chunk.as_ptr());
+        let even = vqtbl1q_s8(table, vandq_u8(input, vdupq_n_u8(15)));
+        let odd = vqtbl1q_s8(table, vshrq_n_u8::<4>(input));
+        let out = coeffs.as_mut_ptr();
+        vst2q_s16(
+            out,
+            int16x8x2_t(vmovl_s8(vget_low_s8(even)), vmovl_s8(vget_low_s8(odd))),
+        );
+        vst2q_s16(
+            out.add(16),
+            int16x8x2_t(vmovl_high_s8(even), vmovl_high_s8(odd)),
+        );
+    }
+}
+
+// The ninth eta-2 nonce in ML-KEM-1024 encryption needs only one block.
+// SAFETY: requires AVX2, checked before entering the wide backend.
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+#[target_feature(enable = "avx2")]
+unsafe fn noise_tail(seed: &[u8; 32], dst: &mut Poly) {
+    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
+    absorb_seed(&mut state, seed);
+    state[4] = _mm256_set1_epi64x(0x1f08);
+    state[16] = _mm256_set1_epi64x(i64::MIN);
+    permute(&mut state);
+    for (words, coeffs) in state[..16]
+        .chunks_exact(4)
+        .zip(dst.coeffs.chunks_exact_mut(64))
+    {
+        let lo = _mm256_unpacklo_epi64(words[0], words[1]);
+        let hi = _mm256_unpacklo_epi64(words[2], words[3]);
+        mixed::cbd2(_mm256_permute2x128_si256::<0x20>(lo, hi), coeffs);
     }
 }
 
@@ -473,7 +655,8 @@ pub(super) unsafe fn noise(
         last
     };
     let mut polys = first.iter_mut().chain(second).chain(last);
-    let mut buf = Zeroizing::new([0u8; 128]);
+    let mut storage = Zeroizing::new([pack([0; WIDTH]); 16 / WIDTH]);
+    let buf = noise_bytes(&mut storage[..]);
     let mut base = 0;
     while let Some(poly) = polys.next() {
         // eta=2 needs exactly 128 bytes, within one SHAKE256 rate block.
@@ -491,7 +674,7 @@ pub(super) unsafe fn noise(
             for (chunk, &word) in buf.chunks_exact_mut(8).zip(state.iter()) {
                 chunk.copy_from_slice(&unpack(word)[i].to_le_bytes());
             }
-            poly_cbd(2, &buf[..], dst);
+            decode_eta2(buf, dst);
         }
         base += WIDTH;
     }

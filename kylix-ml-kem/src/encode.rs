@@ -36,7 +36,7 @@ fn unpack_12bit_coeffs(chunk: &[u8]) -> (u16, u16) {
 /// * `poly` - Polynomial with coefficients in [0, q-1]
 /// * `bytes` - 384-byte destination for the encoding
 pub fn poly_to_bytes(poly: &Poly, bytes: &mut [u8]) {
-    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    #[cfg(feature = "simd")]
     if let Some(out) = bytes.first_chunk_mut::<384>() {
         if crate::simd::encode_12(poly, out) {
             return;

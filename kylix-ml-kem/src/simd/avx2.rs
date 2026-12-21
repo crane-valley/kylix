@@ -449,6 +449,43 @@ pub(super) unsafe fn unpack_12(ptr: *const u8) -> __m256i {
     )
 }
 
+// Two eta-3 coefficients fit in each 12-bit field. Sum the three
+// bit planes in parallel, then subtract the adjacent 3-bit counts.
+// SAFETY: requires AVX2. Each 24-byte chunk produces 32 coefficients.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn cbd3(bytes: &[u8], coeffs: &mut [i16; N]) {
+    debug_assert_eq!(bytes.len(), 192);
+    for (src, dst) in bytes.chunks_exact(24).zip(coeffs.chunks_exact_mut(32)) {
+        let x = unpack_12(src.as_ptr());
+        let mask = _mm256_set1_epi16(0x249);
+        let d = _mm256_add_epi16(
+            _mm256_and_si256(x, mask),
+            _mm256_add_epi16(
+                _mm256_and_si256(_mm256_srli_epi16::<1>(x), mask),
+                _mm256_and_si256(_mm256_srli_epi16::<2>(x), mask),
+            ),
+        );
+        let diff = |v| {
+            _mm256_sub_epi16(
+                _mm256_and_si256(v, _mm256_set1_epi16(7)),
+                _mm256_and_si256(_mm256_srli_epi16::<3>(v), _mm256_set1_epi16(7)),
+            )
+        };
+        let even = diff(d);
+        let odd = diff(_mm256_srli_epi16::<6>(d));
+        let lo = _mm256_unpacklo_epi16(even, odd);
+        let hi = _mm256_unpackhi_epi16(even, odd);
+        _mm256_storeu_si256(
+            dst.as_mut_ptr().cast(),
+            _mm256_permute2x128_si256::<0x20>(lo, hi),
+        );
+        _mm256_storeu_si256(
+            dst.as_mut_ptr().add(16).cast(),
+            _mm256_permute2x128_si256::<0x31>(lo, hi),
+        );
+    }
+}
+
 // SAFETY: requires AVX2. Sixteen groups span exactly 384 bytes and N coefficients.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn decode_12(bytes: &[u8; 384], coeffs: &mut [i16; N]) {
@@ -474,6 +511,47 @@ pub(super) unsafe fn max_12(bytes: &[u8]) -> u16 {
     // Inverting turns the horizontal minimum into a maximum.
     let min = _mm_minpos_epu16(_mm_xor_si128(max, _mm_set1_epi16(-1)));
     !(_mm_extract_epi16::<0>(min) as u16)
+}
+
+// SAFETY: requires AVX2. Each access spans a full group of 16 coefficients.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn reduce(coeffs: &mut [i16; N]) {
+    let v = _mm256_set1_epi16(BARRETT_V);
+    let q = _mm256_set1_epi16(Q);
+    for chunk in coeffs.chunks_exact_mut(16) {
+        let ptr = chunk.as_mut_ptr().cast();
+        let a = _mm256_loadu_si256(ptr);
+        // After taking the signed high half, rounding the remaining ten
+        // bits is exactly (a * V + 2^25) >> 26. MULHRS rounds at bit 15.
+        let high = _mm256_mulhi_epi16(a, v);
+        let t = _mm256_mulhrs_epi16(high, _mm256_set1_epi16(1 << 5));
+        _mm256_storeu_si256(ptr, _mm256_sub_epi16(a, _mm256_mullo_epi16(t, q)));
+    }
+}
+
+// SAFETY: requires AVX2. Each iteration accesses a complete 16-lane group.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn reduce_full(coeffs: &mut [i16; N]) {
+    let q = _mm256_set1_epi16(Q);
+    for chunk in coeffs.chunks_exact_mut(16) {
+        let ptr = chunk.as_mut_ptr().cast();
+        let x = barrett_reduce_16x(_mm256_loadu_si256(ptr));
+        // The floor quotient leaves values in [0, q], including q for
+        // negative multiples. Unsigned minimum maps that endpoint to zero.
+        _mm256_storeu_si256(ptr, _mm256_min_epu16(x, _mm256_sub_epi16(x, q)));
+    }
+}
+
+// SAFETY: requires AVX2.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn to_mont(coeffs: &mut [i16; N]) {
+    let r2 = crate::reduce::MONT_R2 as i16;
+    let z = _mm256_set1_epi16(r2);
+    let scaled = _mm256_set1_epi16(r2.wrapping_mul(QINV));
+    for chunk in coeffs.chunks_exact_mut(16) {
+        let ptr = chunk.as_mut_ptr().cast();
+        _mm256_storeu_si256(ptr, mul_twiddle(_mm256_loadu_si256(ptr), z, scaled));
+    }
 }
 
 // SAFETY: requires AVX2. Each 16-coefficient input produces exactly 24 bytes.
@@ -553,6 +631,70 @@ pub(super) unsafe fn decompress_10(bytes: &[u8; 320], coeffs: &mut [i16; N]) {
         let aligned = _mm256_mullo_epi16(_mm256_shuffle_epi8(data, order), shifts);
         // Position the ten bits at 5..15 for a rounded multiply by q / 2^15.
         let y = _mm256_and_si256(_mm256_srli_epi16::<1>(aligned), _mm256_set1_epi16(0x7fe0));
+        let values = _mm256_mulhrs_epi16(y, _mm256_set1_epi16(Q));
+        _mm256_storeu_si256(coeffs.as_mut_ptr().add(i * 16).cast(), values);
+    }
+}
+
+// SAFETY: requires AVX2. Each group has 16 coefficients in (-q, q) and 22 output bytes.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn compress_11(coeffs: &[i16; N], bytes: &mut [u8; 352]) {
+    for i in 0..N / 16 {
+        let a = _mm256_loadu_si256(coeffs.as_ptr().add(i * 16).cast());
+        let x = _mm256_add_epi16(
+            a,
+            _mm256_and_si256(_mm256_srai_epi16::<15>(a), _mm256_set1_epi16(Q)),
+        );
+        // 2^32 / q = 1290167 + 1353/q. Adding floor(x/2) keeps the
+        // error below 312 for 0 <= x < q, less than half a 1/q step
+        // at scale 2^21 (about 315). The rounded result fits in 11 bits.
+        let scale = |v| {
+            let product = _mm256_mullo_epi32(v, _mm256_set1_epi32(1_290_167));
+            let bias = _mm256_add_epi32(_mm256_srli_epi32::<1>(v), _mm256_set1_epi32(1 << 20));
+            _mm256_srli_epi32::<21>(_mm256_add_epi32(product, bias))
+        };
+        let lo = scale(_mm256_unpacklo_epi16(x, _mm256_setzero_si256()));
+        let hi = scale(_mm256_unpackhi_epi16(x, _mm256_setzero_si256()));
+        let pairs = _mm256_madd_epi16(
+            _mm256_packs_epi32(lo, hi),
+            _mm256_set1_epi32((2048 << 16) | 1),
+        );
+        let quads = _mm256_or_si256(
+            _mm256_and_si256(pairs, _mm256_set1_epi64x(0x3fffff)),
+            _mm256_slli_epi64::<22>(_mm256_srli_epi64::<32>(pairs)),
+        );
+        // Concatenate two 44-bit groups per 128-bit lane, then two 11-byte lanes.
+        let upper = _mm256_slli_epi64::<4>(_mm256_srli_si256::<8>(quads));
+        let packed = _mm256_or_si256(
+            _mm256_slli_si256::<5>(upper),
+            _mm256_blend_epi32::<0xcc>(quads, _mm256_setzero_si256()),
+        );
+        let lo = _mm256_castsi256_si128(packed);
+        let hi = _mm256_extracti128_si256::<1>(packed);
+        let dst = bytes.as_mut_ptr().add(i * 22);
+        _mm_storeu_si128(dst.cast(), _mm_or_si128(lo, _mm_slli_si128::<11>(hi)));
+        _mm_storel_epi64(dst.add(14).cast(), _mm_srli_si128::<3>(hi));
+    }
+}
+
+// SAFETY: requires AVX2. Both overlapping loads stay inside each 22-byte group.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn decompress_11(bytes: &[u8; 352], coeffs: &mut [i16; N]) {
+    // The four 22-bit pairs start at bit offsets 0, 6, 4 and 2 in their first bytes.
+    let order = _mm256_setr_epi8(
+        0, 1, 2, -1, 2, 3, 4, 5, 5, 6, 7, 8, 8, 9, 10, -1, 5, 6, 7, -1, 7, 8, 9, 10, 10, 11, 12,
+        13, 13, 14, 15, -1,
+    );
+    let shifts = _mm256_setr_epi32(0, 6, 4, 2, 0, 6, 4, 2);
+    for i in 0..N / 16 {
+        let src = bytes.as_ptr().add(i * 22);
+        let data = _mm256_set_m128i(
+            _mm_loadu_si128(src.add(6).cast()),
+            _mm_loadu_si128(src.cast()),
+        );
+        let pairs = _mm256_srlv_epi32(_mm256_shuffle_epi8(data, order), shifts);
+        let unpacked = _mm256_blend_epi16::<0xaa>(pairs, _mm256_slli_epi32::<5>(pairs));
+        let y = _mm256_and_si256(_mm256_slli_epi16::<4>(unpacked), _mm256_set1_epi16(0x7ff0));
         let values = _mm256_mulhrs_epi16(y, _mm256_set1_epi16(Q));
         _mm256_storeu_si256(coeffs.as_mut_ptr().add(i * 16).cast(), values);
     }
