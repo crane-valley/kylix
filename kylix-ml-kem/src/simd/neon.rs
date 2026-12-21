@@ -365,6 +365,20 @@ unsafe fn unpack_12(bytes: *const u8) -> (uint16x8_t, uint16x8_t) {
     (even, odd)
 }
 
+// SAFETY: requires NEON. Each access spans a full group of eight coefficients.
+#[target_feature(enable = "neon")]
+pub(super) unsafe fn reduce(coeffs: &mut [i16; N]) {
+    let v = vdupq_n_s16(BARRETT_V);
+    let q = vdupq_n_s16(Q);
+    for chunk in coeffs.chunks_exact_mut(8) {
+        let ptr = chunk.as_mut_ptr();
+        let a = vld1q_s16(ptr);
+        // SQDMULH shifts by 15. Round the remaining 11 bits as in barrett_reduce.
+        let t = vrshrq_n_s16::<11>(vqdmulhq_s16(a, v));
+        vst1q_s16(ptr, vmlsq_s16(a, t, q));
+    }
+}
+
 // SAFETY: requires NEON. Each iteration accesses a complete eight-lane group.
 #[target_feature(enable = "neon")]
 pub(super) unsafe fn reduce_full(coeffs: &mut [i16; N]) {

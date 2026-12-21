@@ -513,6 +513,22 @@ pub(super) unsafe fn max_12(bytes: &[u8]) -> u16 {
     !(_mm_extract_epi16::<0>(min) as u16)
 }
 
+// SAFETY: requires AVX2. Each access spans a full group of 16 coefficients.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn reduce(coeffs: &mut [i16; N]) {
+    let v = _mm256_set1_epi16(BARRETT_V);
+    let q = _mm256_set1_epi16(Q);
+    for chunk in coeffs.chunks_exact_mut(16) {
+        let ptr = chunk.as_mut_ptr().cast();
+        let a = _mm256_loadu_si256(ptr);
+        // After taking the signed high half, rounding the remaining ten
+        // bits is exactly (a * V + 2^25) >> 26. MULHRS rounds at bit 15.
+        let high = _mm256_mulhi_epi16(a, v);
+        let t = _mm256_mulhrs_epi16(high, _mm256_set1_epi16(1 << 5));
+        _mm256_storeu_si256(ptr, _mm256_sub_epi16(a, _mm256_mullo_epi16(t, q)));
+    }
+}
+
 // SAFETY: requires AVX2. Each iteration accesses a complete 16-lane group.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn reduce_full(coeffs: &mut [i16; N]) {

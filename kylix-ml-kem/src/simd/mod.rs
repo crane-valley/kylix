@@ -141,6 +141,12 @@ pub(crate) fn decompress_11(bytes: &[u8; 352], poly: &mut Poly) -> bool {
 }
 
 kylix_core::define_simd_dispatch! {
+    pub fn reduce(poly: &mut Poly) -> bool;
+    avx2: avx2::reduce(&mut poly.coeffs),
+    neon: neon::reduce(&mut poly.coeffs)
+}
+
+kylix_core::define_simd_dispatch! {
     pub fn reduce_full(poly: &mut Poly) -> bool;
     avx2: avx2::reduce_full(&mut poly.coeffs),
     neon: neon::reduce_full(&mut poly.coeffs)
