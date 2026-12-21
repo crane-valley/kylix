@@ -81,7 +81,7 @@ macro_rules! rho_pi {
 }
 
 #[cfg(target_arch = "x86_64")]
-mod wide;
+pub(super) mod wide;
 
 #[cfg(target_arch = "x86_64")]
 pub(super) mod single;

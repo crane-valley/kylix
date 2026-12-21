@@ -136,6 +136,11 @@ pub(crate) fn ml_kem_encaps_into<
     }
 
     // 1. h = H(ek)
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    let inputs = crate::simd::prepare_encaps::<K>(ek);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    let h = inputs.as_ref().map_or_else(|| hash_h(ek), |(h, _)| *h);
+    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
     let h = hash_h(ek);
 
     // 2. (K, r) = G(m || h)
@@ -148,6 +153,11 @@ pub(crate) fn ml_kem_encaps_into<
 
     // 3. c = K-PKE.Encrypt(ek, m, r)
     let mut c = vec![0u8; 32 * (K * DU + DV)];
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some((_, matrix)) = &inputs {
+        crate::k_pke::encrypt_prepared::<K, ETA1, ETA2, DU, DV>(ek, m, &r, &mut c, matrix);
+        return Ok(c);
+    }
     k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(ek, m, &r, &mut c);
 
     Ok(c)

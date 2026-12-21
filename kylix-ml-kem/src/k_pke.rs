@@ -215,8 +215,6 @@ pub fn k_pke_encrypt<
 ) {
     let () = EtaCheck::<ETA1>::SUPPORTED;
     let () = EtaCheck::<ETA2>::SUPPORTED;
-    let () = CompressCheck::<DU>::SUPPORTED;
-    let () = CompressCheck::<DV>::SUPPORTED;
 
     // 1. Parse ek_pke as (t, rho)
     let t_bytes = &ek_pke[..K * 384];
@@ -237,20 +235,60 @@ pub fn k_pke_encrypt<
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     let a_t = sample_inputs::<K, ETA1, ETA2>(rho, true, r, &mut r_vec, &mut e1, Some(&mut e2));
 
+    encrypt_sampled::<K, DU, DV>(&t, &a_t, &mut r_vec, &e1, &e2, m, ciphertext);
+}
+
+/// A^T must be the NTT-domain matrix sampled from the same ek's rho.
+#[cfg(all(feature = "simd", target_arch = "x86_64"))]
+pub(crate) fn encrypt_prepared<
+    const K: usize,
+    const ETA1: usize,
+    const ETA2: usize,
+    const DU: usize,
+    const DV: usize,
+>(
+    ek: &[u8],
+    m: &[u8; 32],
+    r: &[u8; 32],
+    ciphertext: &mut [u8],
+    a_t: &[[Poly; K]; K],
+) {
+    let () = EtaCheck::<ETA1>::SUPPORTED;
+    let () = EtaCheck::<ETA2>::SUPPORTED;
+    let t = PolyVec::<K>::from_bytes(&ek[..K * 384]);
+    let mut r_vec = Zeroizing::new(PolyVec::<K>::new());
+    let mut e1 = Zeroizing::new(PolyVec::<K>::new());
+    let mut e2 = Zeroizing::new(Poly::new());
+    sample_noise::<ETA1, ETA2>(r, &mut r_vec.polys, &mut e1.polys, Some(&mut e2));
+    encrypt_sampled::<K, DU, DV>(&t, a_t, &mut r_vec, &e1, &e2, m, ciphertext);
+}
+
+#[inline]
+fn encrypt_sampled<const K: usize, const DU: usize, const DV: usize>(
+    t: &PolyVec<K>,
+    a_t: &[[Poly; K]; K],
+    r_vec: &mut PolyVec<K>,
+    e1: &PolyVec<K>,
+    e2: &Poly,
+    m: &[u8; 32],
+    ciphertext: &mut [u8],
+) {
+    let () = CompressCheck::<DU>::SUPPORTED;
+    let () = CompressCheck::<DV>::SUPPORTED;
     // 6. Convert r_vec to NTT domain
     r_vec.ntt();
 
     // 7. Compute u = NTT^-1(A^T * r_vec) + e1
     // The inverse NTT contributes R, cancelling the R^-1 from basemul.
     // Reduce each accumulated product before the first butterfly to bound sums.
-    let mut u = Zeroizing::new(matrix_vec_mul(&a_t, &r_vec));
+    let mut u = Zeroizing::new(matrix_vec_mul(a_t, r_vec));
     u.reduce();
     u.inv_ntt();
-    u.add_assign(&e1);
+    u.add_assign(e1);
     u.reduce();
 
     // 8. Compute v = NTT^-1(t^T * r_vec) + e2 + mu
-    let mut v = Zeroizing::new(t.inner_product(&r_vec));
+    let mut v = Zeroizing::new(t.inner_product(r_vec));
     poly_reduce(&mut v);
     inv_ntt(&mut v);
 
