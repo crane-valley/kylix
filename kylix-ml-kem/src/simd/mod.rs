@@ -71,14 +71,10 @@ pub(crate) fn max_12(bytes: &[u8]) -> Option<u16> {
 // Generate has_avx2() / has_neon() detection functions
 kylix_core::define_has_avx2!();
 
-#[cfg(target_arch = "x86_64")]
-pub(crate) fn encode_12(poly: &Poly, bytes: &mut [u8; 384]) -> bool {
-    if !has_avx2() {
-        return false;
-    }
-    // SAFETY: AVX2 was detected above.
-    unsafe { avx2::encode_12(&poly.coeffs, bytes) };
-    true
+kylix_core::define_simd_dispatch! {
+    pub fn encode_12(poly: &Poly, bytes: &mut [u8; 384]) -> bool;
+    avx2: avx2::encode_12(&poly.coeffs, bytes),
+    neon: neon::encode_12(&poly.coeffs, bytes)
 }
 
 /// Decode coefficients in (-q, q) when AVX2 is available.
@@ -142,6 +138,18 @@ pub(crate) fn decompress_11(bytes: &[u8; 352], poly: &mut Poly) -> bool {
     // SAFETY: AVX2 was detected above.
     unsafe { avx2::decompress_11(bytes, &mut poly.coeffs) };
     true
+}
+
+kylix_core::define_simd_dispatch! {
+    pub fn reduce_full(poly: &mut Poly) -> bool;
+    avx2: avx2::reduce_full(&mut poly.coeffs),
+    neon: neon::reduce_full(&mut poly.coeffs)
+}
+
+kylix_core::define_simd_dispatch! {
+    pub fn to_mont(poly: &mut Poly) -> bool;
+    avx2: avx2::to_mont(&mut poly.coeffs),
+    neon: neon::to_mont(&mut poly.coeffs)
 }
 
 // NTT dispatch

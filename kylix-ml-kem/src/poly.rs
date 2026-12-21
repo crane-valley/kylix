@@ -217,6 +217,10 @@ pub fn poly_reduce(poly: &mut Poly) {
 
 /// Reduce all coefficients to canonical form [0, q-1].
 pub fn poly_reduce_full(poly: &mut Poly) {
+    #[cfg(feature = "simd")]
+    if crate::simd::reduce_full(poly) {
+        return;
+    }
     for i in 0..N {
         poly.coeffs[i] = barrett_reduce_full(poly.coeffs[i]);
     }
@@ -227,6 +231,10 @@ pub fn poly_reduce_full(poly: &mut Poly) {
 /// Should be called on polynomials sampled in NTT domain before multiplying
 /// with other Montgomery-form polynomials.
 pub fn poly_to_mont(poly: &mut Poly) {
+    #[cfg(feature = "simd")]
+    if crate::simd::to_mont(poly) {
+        return;
+    }
     use crate::reduce::to_mont;
     for i in 0..N {
         poly.coeffs[i] = to_mont(poly.coeffs[i]);
@@ -723,6 +731,22 @@ mod tests {
                 decompressed.coeffs[i],
                 error
             );
+        }
+    }
+
+    #[test]
+    fn keygen_conversions_match_scalar_for_every_i16() {
+        for start in (i16::MIN as i32..=i16::MAX as i32).step_by(N) {
+            let mut reduced =
+                Poly::from_coeffs(core::array::from_fn(|i| (start + i as i32) as i16));
+            let mut mont = reduced.clone();
+            poly_reduce_full(&mut reduced);
+            poly_to_mont(&mut mont);
+            for i in 0..N {
+                let x = (start + i as i32) as i16;
+                assert_eq!(reduced.coeffs[i], barrett_reduce_full(x));
+                assert_eq!(mont.coeffs[i], crate::reduce::to_mont(x));
+            }
         }
     }
 

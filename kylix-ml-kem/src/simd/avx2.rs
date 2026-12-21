@@ -513,6 +513,31 @@ pub(super) unsafe fn max_12(bytes: &[u8]) -> u16 {
     !(_mm_extract_epi16::<0>(min) as u16)
 }
 
+// SAFETY: requires AVX2. Each iteration accesses a complete 16-lane group.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn reduce_full(coeffs: &mut [i16; N]) {
+    let q = _mm256_set1_epi16(Q);
+    for chunk in coeffs.chunks_exact_mut(16) {
+        let ptr = chunk.as_mut_ptr().cast();
+        let x = barrett_reduce_16x(_mm256_loadu_si256(ptr));
+        // The floor quotient leaves values in [0, q], including q for
+        // negative multiples. Unsigned minimum maps that endpoint to zero.
+        _mm256_storeu_si256(ptr, _mm256_min_epu16(x, _mm256_sub_epi16(x, q)));
+    }
+}
+
+// SAFETY: requires AVX2.
+#[target_feature(enable = "avx2")]
+pub(super) unsafe fn to_mont(coeffs: &mut [i16; N]) {
+    let r2 = crate::reduce::MONT_R2 as i16;
+    let z = _mm256_set1_epi16(r2);
+    let scaled = _mm256_set1_epi16(r2.wrapping_mul(QINV));
+    for chunk in coeffs.chunks_exact_mut(16) {
+        let ptr = chunk.as_mut_ptr().cast();
+        _mm256_storeu_si256(ptr, mul_twiddle(_mm256_loadu_si256(ptr), z, scaled));
+    }
+}
+
 // SAFETY: requires AVX2. Each 16-coefficient input produces exactly 24 bytes.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn encode_12(coeffs: &[i16; N], bytes: &mut [u8; 384]) {

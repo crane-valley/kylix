@@ -365,6 +365,48 @@ unsafe fn unpack_12(bytes: *const u8) -> (uint16x8_t, uint16x8_t) {
     (even, odd)
 }
 
+// SAFETY: requires NEON. Each iteration accesses a complete eight-lane group.
+#[target_feature(enable = "neon")]
+pub(super) unsafe fn reduce_full(coeffs: &mut [i16; N]) {
+    let q = vdupq_n_u16(Q as u16);
+    for chunk in coeffs.chunks_exact_mut(8) {
+        let ptr = chunk.as_mut_ptr();
+        let x = vreinterpretq_u16_s16(barrett_reduce_8x(vld1q_s16(ptr)));
+        // The floor quotient can leave q for a negative multiple of q.
+        vst1q_s16(ptr, vreinterpretq_s16_u16(vminq_u16(x, vsubq_u16(x, q))));
+    }
+}
+
+// SAFETY: requires NEON.
+#[target_feature(enable = "neon")]
+pub(super) unsafe fn to_mont(coeffs: &mut [i16; N]) {
+    let r2 = vdupq_n_s16(crate::reduce::MONT_R2 as i16);
+    let q = vdupq_n_s16(Q);
+    let qinv = vdupq_n_s16(QINV);
+    for chunk in coeffs.chunks_exact_mut(8) {
+        let ptr = chunk.as_mut_ptr();
+        vst1q_s16(ptr, montgomery_mul_8x(vld1q_s16(ptr), r2, q, qinv));
+    }
+}
+
+// SAFETY: requires NEON. Each 16-coefficient input produces exactly 24 bytes.
+#[target_feature(enable = "neon")]
+pub(super) unsafe fn encode_12(coeffs: &[i16; N], bytes: &mut [u8; 384]) {
+    for i in 0..N / 16 {
+        let pair = vld2q_u16(coeffs.as_ptr().add(i * 16).cast());
+        let low = vmovn_u16(pair.0);
+        let middle = vmovn_u16(vorrq_u16(
+            vshrq_n_u16::<8>(pair.0),
+            vshlq_n_u16::<4>(pair.1),
+        ));
+        let high = vshrn_n_u16::<4>(pair.1);
+        vst3_u8(
+            bytes.as_mut_ptr().add(i * 24),
+            uint8x8x3_t(low, middle, high),
+        );
+    }
+}
+
 // Each 12-bit field contains two eta-3 coefficients. Counting the low
 // three bits of each half leaves the high byte of every u16 clear.
 #[target_feature(enable = "neon")]

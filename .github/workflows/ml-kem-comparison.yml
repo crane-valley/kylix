@@ -72,7 +72,8 @@ jobs:
       - name: Build speed_kem
         run: |
           cmake -S liboqs -B liboqs/build -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=OFF
+            -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=OFF \
+            -DOQS_MINIMAL_BUILD="KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024"
           cmake --build liboqs/build --target speed_kem --parallel 3
       - name: Compare all ML-KEM parameter sets five times
         run: |
@@ -85,30 +86,54 @@ jobs:
           rustc -V
           git -C reference rev-parse HEAD
           git rev-parse HEAD
+          python3 cli/.github/scripts/compare_external.py "$RUNNER_TEMP/candidate" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check for regressions against the PR base
+        run: |
+          set -eo pipefail
           python3 -u - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
           import os
+          from statistics import median
           import subprocess
           import sys
 
           sys.path.insert(0, "cli/.github/scripts")
           import compare_external as bench
 
-          model = bench.cpu_model()
-          print(f"Runner CPU: {model}", file=sys.stderr)
-          results = {"reference": [], "candidate": []}
-          for i in range(bench.TRIALS):
-              for version in results:
-                  results[version].append({})
-              for algorithm in bench.ALGORITHMS:
-                  for version in (reversed(results) if i % 2 else results):
-                      print(f"{algorithm} trial {i + 1}, {version}", file=sys.stderr)
-                      binary = os.path.join(os.environ["RUNNER_TEMP"], version)
-                      args = [binary, "bench", "--compare", "--with", "liboqs", "-a",
-                              algorithm.lower(), "-i", str(bench.ITERATIONS), "--report", "json"]
-                      output = subprocess.check_output(args, text=True)
-                      results[version][i][algorithm] = bench.parse(output, algorithm)
-          for version, trials in results.items():
-              print(f"## {version.title()}\n")
-              bench.report(trials, model)
-              print()
+          def measure(version, algorithm):
+              binary = os.path.join(os.environ["RUNNER_TEMP"], version)
+              args = [binary, "bench", "-a", algorithm.lower(), "-i",
+                      str(bench.ITERATIONS), "--report", "json"]
+              rows = json.loads(subprocess.check_output(args, text=True))["results"]
+              times = {}
+              for row in rows:
+                  op = row["operation"]
+                  mean = row["mean"]
+                  if (row["algorithm"] != algorithm or row["iterations"] != bench.ITERATIONS
+                          or op in times or mean["secs"] != 0 or mean["nanos"] <= 0):
+                      raise ValueError(f"Invalid {version} measurement for {algorithm} {op}")
+                  times[op] = mean["nanos"] / 1000
+              if times.keys() != set(bench.OPERATIONS):
+                  raise ValueError(f"Incomplete {algorithm} measurements")
+              return times
+
+          # Keep each pair close together without the intervening speed_kem run.
+          pairs = 15
+          print("### Paired Kylix comparison\n")
+          print(f"{pairs} alternating pairs of {bench.ITERATIONS:,} iterations. "
+                "Times are medians in µs. Negative paired changes are faster.\n")
+          print("| Algorithm | Operation | Base | Candidate | Median paired change |")
+          print("|---|---|---:|---:|---:|")
+          for algorithm in bench.ALGORITHMS:
+              samples = {"reference": [], "candidate": []}
+              for i in range(pairs):
+                  for version in (reversed(samples) if i % 2 else samples):
+                      times = measure(version, algorithm)
+                      samples[version].append(times)
+                      print(algorithm, i + 1, version, times, file=sys.stderr)
+              for op in bench.OPERATIONS:
+                  base = [t[op] for t in samples["reference"]]
+                  head = [t[op] for t in samples["candidate"]]
+                  change = median(100 * (b / a - 1) for a, b in zip(base, head))
+                  print(f"| {algorithm} | {op} | {median(base):.3f} | {median(head):.3f} | {change:+.2f}% |")
           PY
