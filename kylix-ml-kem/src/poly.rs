@@ -421,6 +421,12 @@ fn poly_decompress_10(bytes: &[u8]) -> Poly {
 
 // Compression with d=11 (352 bytes for 256 coefficients)
 fn poly_compress_11(poly: &Poly, out: &mut [u8]) {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some(dst) = out.first_chunk_mut::<352>() {
+        if crate::simd::compress_11(poly, dst) {
+            return;
+        }
+    }
     for i in 0..32 {
         let mut t = [0u16; 8];
         for j in 0..8 {
@@ -443,6 +449,12 @@ fn poly_compress_11(poly: &Poly, out: &mut [u8]) {
 
 fn poly_decompress_11(bytes: &[u8]) -> Poly {
     let mut poly = Poly::default();
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some(src) = bytes.first_chunk::<352>() {
+        if crate::simd::decompress_11(src, &mut poly) {
+            return poly;
+        }
+    }
     for i in 0..32 {
         let b = &bytes[11 * i..11 * i + 11];
         poly.coeffs[8 * i] = decompress((b[0] as u16) | ((b[1] as u16 & 0x07) << 8), 11);
@@ -711,6 +723,29 @@ mod tests {
                 decompressed.coeffs[i],
                 error
             );
+        }
+    }
+
+    #[test]
+    fn eleven_bit_encoding_matches_reference() {
+        let mut poly = Poly::new();
+        for start in (1 - Q as i16..Q as i16).step_by(N) {
+            let mut expected = [0u8; 352];
+            for (i, x) in poly.coeffs.iter_mut().enumerate() {
+                *x = (start + i as i16).min(Q as i16 - 1);
+                let code = compress_ref(*x, 11);
+                for bit in 0..11 {
+                    let offset = i * 11 + bit;
+                    expected[offset / 8] |= (((code >> bit) & 1) as u8) << (offset % 8);
+                }
+            }
+            let mut encoded = [0u8; 352];
+            poly_compress(&poly, 11, &mut encoded);
+            assert_eq!(encoded, expected);
+            let decoded = poly_decompress(&expected, 11);
+            for (x, y) in poly.coeffs.iter().zip(decoded.coeffs) {
+                assert_eq!(y, decompress_ref(compress_ref(*x, 11), 11));
+            }
         }
     }
 

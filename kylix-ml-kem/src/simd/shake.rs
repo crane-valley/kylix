@@ -357,7 +357,11 @@ pub(super) unsafe fn matrix<const K: usize>(
                 for (dst, &word) in block.chunks_exact_mut(8).zip(&state) {
                     dst.copy_from_slice(&unpack(word)[i].to_le_bytes());
                 }
-                reject(&block, &mut out[(base + i) / K][(base + i) % K], n);
+                let poly = &mut out[(base + i) / K][(base + i) % K];
+                #[cfg(target_arch = "x86_64")]
+                wide::reject_four(&block, poly, n);
+                #[cfg(target_arch = "aarch64")]
+                reject(&block, poly, n);
             }
         }
         base += WIDTH;
@@ -451,6 +455,116 @@ pub(super) unsafe fn decapsulation_hashes(
         );
         h.copy_from_slice(&a.to_le_bytes());
         j.copy_from_slice(&b.to_le_bytes());
+    }
+}
+
+/// SHAKE256 for the four key-generation or five encryption nonces of ML-KEM-512.
+/// # Safety
+/// Requires AVX2 on x86-64 or NEON on AArch64.
+#[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
+pub(super) unsafe fn noise_512(
+    seed: &[u8; 32],
+    first: &mut [Poly],
+    second: &mut [Poly],
+    last: Option<&mut Poly>,
+) {
+    debug_assert_eq!((first.len(), second.len()), (2, 2));
+    let encrypt = last.is_some();
+    let mut outputs = first.iter_mut().chain(second);
+    let mut bytes = Zeroizing::new([0u8; 192 * WIDTH]);
+    for base in (0..4).step_by(WIDTH) {
+        let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
+        absorb_seed(&mut state, seed);
+        state[4] = pack(core::array::from_fn(|i| 0x1f00 | (base + i) as u64));
+        state[16] = pack([1 << 63; WIDTH]);
+        permute(&mut state);
+        for (lane, buf) in bytes.chunks_exact_mut(192).enumerate() {
+            for (dst, &word) in buf[..136].chunks_exact_mut(8).zip(state.iter()) {
+                dst.copy_from_slice(&unpack(word)[lane].to_le_bytes());
+            }
+        }
+
+        // Eta 3 needs 56 more bytes after the first 136-byte rate block.
+        // During encryption only nonces 0 and 1 need a second squeeze.
+        if !encrypt || base == 0 {
+            #[cfg(target_arch = "x86_64")]
+            if encrypt {
+                // Reuse the finished third lane for nonce 4 while preserving
+                // the first two sponges. No extra permutation is needed.
+                for (i, word) in state.iter_mut().enumerate() {
+                    let x = match i {
+                        0..=3 => read_word(&seed[8 * i..8 * i + 8]),
+                        4 => 0x1f04,
+                        16 => 1 << 63,
+                        _ => 0,
+                    };
+                    *word = _mm256_blend_epi32::<0xf0>(*word, _mm256_set1_epi64x(x as i64));
+                }
+            }
+            permute(&mut state);
+            let count = if encrypt { 2 } else { WIDTH };
+            for (lane, buf) in bytes.chunks_exact_mut(192).take(count).enumerate() {
+                for (dst, &word) in buf[136..].chunks_exact_mut(8).zip(state.iter()) {
+                    dst.copy_from_slice(&unpack(word)[lane].to_le_bytes());
+                }
+            }
+        }
+        for (lane, (buf, dst)) in bytes.chunks_exact(192).zip(&mut outputs).enumerate() {
+            if encrypt && base + lane >= 2 {
+                decode_eta2(&buf[..128], dst);
+            } else {
+                #[cfg(target_arch = "x86_64")]
+                super::avx2::cbd3(buf, &mut dst.coeffs);
+                #[cfg(target_arch = "aarch64")]
+                poly_cbd(3, buf, dst);
+            }
+        }
+        #[cfg(target_arch = "x86_64")]
+        if encrypt {
+            for (chunk, &word) in bytes[..128].chunks_exact_mut(8).zip(state.iter()) {
+                chunk.copy_from_slice(&unpack(word)[2].to_le_bytes());
+            }
+        }
+    }
+    if let Some(dst) = last {
+        #[cfg(target_arch = "aarch64")]
+        crate::hash::prf(seed, 4, &mut bytes[..128]);
+        decode_eta2(&bytes[..128], dst);
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn decode_eta2(bytes: &[u8], dst: &mut Poly) {
+    for (chunk, coeffs) in bytes.chunks_exact(32).zip(dst.coeffs.chunks_exact_mut(64)) {
+        mixed::cbd2(_mm256_loadu_si256(chunk.as_ptr().cast()), coeffs);
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+fn decode_eta2(bytes: &[u8], dst: &mut Poly) {
+    poly_cbd(2, bytes, dst);
+}
+
+// The ninth eta-2 nonce in ML-KEM-1024 encryption needs only one block.
+// SAFETY: requires AVX2, checked before entering the wide backend.
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+#[target_feature(enable = "avx2")]
+unsafe fn noise_tail(seed: &[u8; 32], dst: &mut Poly) {
+    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
+    absorb_seed(&mut state, seed);
+    state[4] = _mm256_set1_epi64x(0x1f08);
+    state[16] = _mm256_set1_epi64x(i64::MIN);
+    permute(&mut state);
+    for (words, coeffs) in state[..16]
+        .chunks_exact(4)
+        .zip(dst.coeffs.chunks_exact_mut(64))
+    {
+        let lo = _mm256_unpacklo_epi64(words[0], words[1]);
+        let hi = _mm256_unpacklo_epi64(words[2], words[3]);
+        mixed::cbd2(_mm256_permute2x128_si256::<0x20>(lo, hi), coeffs);
     }
 }
 

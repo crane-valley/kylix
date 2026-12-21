@@ -75,18 +75,21 @@ pub(super) unsafe fn sample(rho: &[u8; 32], i: u8, j: u8, poly: &mut Poly) {
 unsafe fn key_hash_vl(input: &[u8]) -> [u8; 32] {
     use core::arch::x86_64::*;
     let mut state = [_mm256_setzero_si256(); 25];
-    let mut words = input.chunks_exact(8).map(read_word).chain([0x06]);
-    let blocks = input.len() / 136;
-    for block in 0..=blocks {
-        for word in &mut state[..17] {
-            let x = words.next().unwrap_or_default();
-            *word = _mm256_xor_si256(*word, _mm256_set1_epi64x(x as i64));
-        }
-        if block == blocks {
-            state[16] = _mm256_xor_si256(state[16], _mm256_set1_epi64x(i64::MIN));
+    let mut blocks = input.chunks_exact(136);
+    for block in blocks.by_ref() {
+        for (word, src) in state.iter_mut().zip(block.chunks_exact(8)) {
+            *word = _mm256_xor_si256(*word, _mm256_set1_epi64x(read_word(src) as i64));
         }
         super::permute_rounds(&mut state);
     }
+    let tail = blocks.remainder();
+    for (word, src) in state.iter_mut().zip(tail.chunks_exact(8)) {
+        *word = _mm256_xor_si256(*word, _mm256_set1_epi64x(read_word(src) as i64));
+    }
+    let pad = &mut state[tail.len() / 8];
+    *pad = _mm256_xor_si256(*pad, _mm256_set1_epi64x(0x06));
+    state[16] = _mm256_xor_si256(state[16], _mm256_set1_epi64x(i64::MIN));
+    super::permute_rounds(&mut state);
     let mut h = [0; 32];
     for (dst, &word) in h.chunks_exact_mut(8).zip(&state) {
         dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());

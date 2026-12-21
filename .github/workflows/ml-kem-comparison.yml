@@ -17,7 +17,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: crane-valley/kylix-cli
-          ref: 183b772bfc3e538e3a0489b4e1311b8eaa6a3204
+          ref: e2193fe10ca3a3433ff09458a0ab1a752d67dc54
           path: cli
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,7 +74,7 @@ jobs:
           cmake -S liboqs -B liboqs/build -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=OFF
           cmake --build liboqs/build --target speed_kem --parallel 3
-      - name: Compare ML-KEM-768 five times
+      - name: Compare all ML-KEM parameter sets five times
         run: |
           set -eo pipefail
           export LIBOQS_DIR="$GITHUB_WORKSPACE/liboqs/build"
@@ -85,14 +85,30 @@ jobs:
           rustc -V
           git -C reference rev-parse HEAD
           git rev-parse HEAD
-          for trial in 1 2 3 4 5; do
-            versions="reference candidate"
-            if (( trial % 2 == 0 )); then versions="candidate reference"; fi
-            for version in $versions; do
-              echo "### Trial $trial, $version" | tee -a "$GITHUB_STEP_SUMMARY"
-              "$RUNNER_TEMP/$version" bench --compare --with liboqs -a ml-kem-768 \
-                -i 30000 --report markdown | tee result.md
-              grep -q '^| liboqs |' result.md
-              cat result.md >> "$GITHUB_STEP_SUMMARY"
-            done
-          done
+          python3 -u - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import os
+          import subprocess
+          import sys
+
+          sys.path.insert(0, "cli/.github/scripts")
+          import compare_external as bench
+
+          model = bench.cpu_model()
+          print(f"Runner CPU: {model}", file=sys.stderr)
+          results = {"reference": [], "candidate": []}
+          for i in range(bench.TRIALS):
+              for version in results:
+                  results[version].append({})
+              for algorithm in bench.ALGORITHMS:
+                  for version in (reversed(results) if i % 2 else results):
+                      print(f"{algorithm} trial {i + 1}, {version}", file=sys.stderr)
+                      binary = os.path.join(os.environ["RUNNER_TEMP"], version)
+                      args = [binary, "bench", "--compare", "--with", "liboqs", "-a",
+                              algorithm.lower(), "-i", str(bench.ITERATIONS), "--report", "json"]
+                      output = subprocess.check_output(args, text=True)
+                      results[version][i][algorithm] = bench.parse(output, algorithm)
+          for version, trials in results.items():
+              print(f"## {version.title()}\n")
+              bench.report(trials, model)
+              print()
+          PY

@@ -113,7 +113,7 @@ unsafe fn tail_and_noise(
 // Each nibble contributes popcount(bits 0..2) - popcount(bits 2..4).
 // PSHUFB selects within a register, without secret-indexed memory loads.
 #[target_feature(enable = "avx2")]
-unsafe fn cbd2(bytes: __m256i, dst: &mut [i16]) {
+pub(super) unsafe fn cbd2(bytes: __m256i, dst: &mut [i16]) {
     let table = _mm256_broadcastsi128_si256(_mm_setr_epi8(
         0, 1, 1, 2, -1, 0, 0, 1, -1, 0, 0, 1, -2, -1, -1, 0,
     ));
