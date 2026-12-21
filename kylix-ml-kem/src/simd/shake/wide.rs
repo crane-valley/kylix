@@ -3,6 +3,9 @@
 
 use super::Poly;
 
+mod encaps;
+pub(crate) use encaps::prepare_encaps;
+
 #[rustversion::before(1.89)]
 pub(super) unsafe fn matrix_batches<const K: usize>(
     _: &[u8; 32],
@@ -88,10 +91,10 @@ mod backend {
     use core::arch::x86_64::*;
     use zeroize::Zeroizing;
 
-    type State = [__m512i; 25];
+    pub(super) type State = [__m512i; 25];
 
     #[target_feature(enable = "avx512f")]
-    unsafe fn permute(a: &mut State) {
+    pub(super) unsafe fn permute(a: &mut State) {
         for rc in RC {
             let mut c = [a[0]; 5];
             for i in 0..5 {
@@ -126,7 +129,12 @@ mod backend {
     }
 
     #[target_feature(enable = "avx512f")]
-    unsafe fn absorb(state: &mut State, seed: &[u8; 32], suffixes: [u64; 8], last_word: usize) {
+    pub(super) unsafe fn absorb(
+        state: &mut State,
+        seed: &[u8; 32],
+        suffixes: [u64; 8],
+        last_word: usize,
+    ) {
         for (i, b) in seed.chunks_exact(8).enumerate() {
             state[i] = _mm512_set1_epi64(read_word(b) as i64);
         }
@@ -160,7 +168,7 @@ mod backend {
     }
 
     #[target_feature(enable = "avx512f")]
-    unsafe fn extract(state: &State, blocks: &mut [[u8; XOF_BLOCK_BYTES]; 8]) {
+    pub(super) unsafe fn extract(state: &State, blocks: &mut [[u8; XOF_BLOCK_BYTES]; 8]) {
         for pos in (0..XOF_BLOCK_BYTES).step_by(64) {
             transpose(&state[pos / 8..][..8], |lane, value| {
                 let dst = blocks[lane].as_mut_ptr().add(pos);
