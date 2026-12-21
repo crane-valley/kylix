@@ -65,27 +65,21 @@ pub(super) unsafe fn try_noise(
 
 // The four public matrix streams of ML-KEM-512 also benefit from packed
 // rejection, even though their permutations use only 256-bit vectors.
+type Reject = unsafe fn(&[u8; super::XOF_BLOCK_BYTES], &mut Poly, &mut usize);
+
 #[rustversion::since(1.89)]
-pub(super) unsafe fn reject_four(
-    block: &[u8; super::XOF_BLOCK_BYTES],
-    poly: &mut Poly,
-    n: &mut usize,
-) {
-    // SAFETY: the caller checked AVX2. Check all additional features here.
+pub(super) fn packed_rejection() -> Option<Reject> {
+    // The caller checks AVX2. Select the other features once per matrix.
     if super::has_vl() && backend::packed_available() {
-        backend::reject_packed(block, poly, n);
+        Some(backend::reject_packed)
     } else {
-        super::reject(block, poly, n);
+        None
     }
 }
 
 #[rustversion::before(1.89)]
-pub(super) unsafe fn reject_four(
-    block: &[u8; super::XOF_BLOCK_BYTES],
-    poly: &mut Poly,
-    n: &mut usize,
-) {
-    super::reject(block, poly, n);
+pub(super) fn packed_rejection() -> Option<Reject> {
+    None
 }
 
 #[rustversion::since(1.89)]

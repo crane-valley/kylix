@@ -365,6 +365,28 @@ unsafe fn unpack_12(bytes: *const u8) -> (uint16x8_t, uint16x8_t) {
     (even, odd)
 }
 
+// Each 12-bit field contains two eta-3 coefficients. Counting the low
+// three bits of each half leaves the high byte of every u16 clear.
+#[target_feature(enable = "neon")]
+pub(super) unsafe fn cbd3(bytes: &[u8], coeffs: &mut [i16; N]) {
+    debug_assert_eq!(bytes.len(), 192);
+    let count =
+        |x| vreinterpretq_s16_u8(vcntq_u8(vreinterpretq_u8_u16(vandq_u16(x, vdupq_n_u16(7)))));
+    let diff = |x| vsubq_s16(count(x), count(vshrq_n_u16::<3>(x)));
+    for (src, dst) in bytes.chunks_exact(24).zip(coeffs.chunks_exact_mut(32)) {
+        let (a, b) = unpack_12(src.as_ptr());
+        vst4q_s16(
+            dst.as_mut_ptr(),
+            int16x8x4_t(
+                diff(a),
+                diff(vshrq_n_u16::<6>(a)),
+                diff(b),
+                diff(vshrq_n_u16::<6>(b)),
+            ),
+        );
+    }
+}
+
 pub(super) fn decode_12(bytes: &[u8; 384], coeffs: &mut [i16; N]) {
     // SAFETY: NEON is enabled for this module. Each group reads 24 bytes
     // and writes 16 coefficients, exactly covering both arrays.

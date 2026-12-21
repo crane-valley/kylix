@@ -74,6 +74,7 @@ pub(super) unsafe fn sample(rho: &[u8; 32], i: u8, j: u8, poly: &mut Poly) {
 #[target_feature(enable = "avx2,avx512f,avx512vl")]
 unsafe fn key_hash_vl(input: &[u8]) -> [u8; 32] {
     use core::arch::x86_64::*;
+    debug_assert_eq!(input.len() % 8, 0);
     let mut state = [_mm256_setzero_si256(); 25];
     let mut blocks = input.chunks_exact(136);
     for block in blocks.by_ref() {

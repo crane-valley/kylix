@@ -595,7 +595,7 @@ pub(super) unsafe fn decompress_10(bytes: &[u8; 320], coeffs: &mut [i16; N]) {
     }
 }
 
-// SAFETY: requires AVX2. Each group has 16 reduced coefficients and 22 output bytes.
+// SAFETY: requires AVX2. Each group has 16 coefficients in (-q, q) and 22 output bytes.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn compress_11(coeffs: &[i16; N], bytes: &mut [u8; 352]) {
     for i in 0..N / 16 {
@@ -606,7 +606,7 @@ pub(super) unsafe fn compress_11(coeffs: &[i16; N], bytes: &mut [u8; 352]) {
         );
         // 2^32 / q = 1290167 + 1353/q. Adding floor(x/2) keeps the
         // error below 312 for 0 <= x < q, less than half a 1/q step
-        // at scale 2^21 (about 315). Wrapping reduces the result mod 2048.
+        // at scale 2^21 (about 315). The rounded result fits in 11 bits.
         let scale = |v| {
             let product = _mm256_mullo_epi32(v, _mm256_set1_epi32(1_290_167));
             let bias = _mm256_add_epi32(_mm256_srli_epi32::<1>(v), _mm256_set1_epi32(1 << 20));
