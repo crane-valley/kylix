@@ -78,12 +78,10 @@ fn sample_inputs<const K: usize, const ETA1: usize, const ETA2: usize>(
     mut last: Option<&mut Poly>,
 ) -> [[Poly; K]; K] {
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-    if K == 3 && ETA1 == 2 && ETA2 == 2 && crate::simd::mixed::available() {
-        let mut matrix = core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
-        if crate::simd::mixed::sample_768(
+    if K == 3 && ETA1 == 2 && ETA2 == 2 {
+        if let Some(matrix) = crate::simd::mixed::sample_768(
             rho,
             transpose,
-            &mut matrix,
             seed,
             &mut first.polys,
             &mut second.polys,

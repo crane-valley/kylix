@@ -5,33 +5,34 @@ use core::arch::x86_64::*;
 use zeroize::Zeroizing;
 
 #[inline]
-pub(crate) fn available() -> bool {
+fn available() -> bool {
     crate::simd::has_avx2() && has_vl()
 }
 
 /// Sample the eight full matrix lanes, then share the ninth stream with
 /// the six or seven eta=2 noise streams of ML-KEM-768.
+#[inline]
 pub(crate) fn sample_768<const K: usize>(
     rho: &[u8; 32],
     transpose: bool,
-    matrix: &mut [[Poly; K]; K],
     seed: &[u8; 32],
     first: &mut [Poly; K],
     second: &mut [Poly; K],
     last: Option<&mut Poly>,
-) -> bool {
+) -> Option<[[Poly; K]; K]> {
     if K != 3 || !available() {
-        return false;
+        return None;
     }
+    let mut matrix = core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
     // SAFETY: AVX2 checked here. The wide backend checks AVX-512F/VL
     // before writing anything and returns zero on older CPUs or compilers.
     unsafe {
-        if wide::matrix_batches(rho, transpose, matrix) != 8 {
-            return false;
+        if wide::matrix_batches(rho, transpose, &mut matrix) != 8 {
+            return None;
         }
         tail_and_noise(rho, &mut matrix[2][2], seed, first, second, last);
     }
-    true
+    Some(matrix)
 }
 
 // SAFETY: requires AVX2. Lane 0 is always the public SHAKE128 stream for
@@ -54,6 +55,9 @@ unsafe fn tail_and_noise(
 
     let mut filled = 0;
     for base in [0, 3, 6] {
+        // Keep the loads inside the loop. Otherwise rustc can hoist the
+        // broadcast seed into stack slots outside the zeroizing state.
+        let seed = core::hint::black_box(seed);
         for (word, src) in state.iter_mut().zip(seed.chunks_exact(8)) {
             *word = _mm256_blend_epi32::<0xfc>(*word, _mm256_set1_epi64x(read_word(src) as i64));
         }
@@ -138,9 +142,13 @@ pub(crate) fn try_g(a: &[u8], b: &[u8], out: &mut [u8; 64]) -> bool {
     true
 }
 
-// Both G(d || k) and G(m || H(ek)) fit in one SHA3-512 rate block.
+// Both inputs fit in one SHA3-512 rate block. As for H(ek), only use
+// this single-sponge layout when VL rotates and ternary logic are available.
+// The AVX2 entry point lets us test the same padding without AVX-512.
 #[target_feature(enable = "avx2")]
 unsafe fn g(a: &[u8], b: &[u8], out: &mut [u8; 64]) {
+    debug_assert_eq!(a.len(), 32);
+    debug_assert!(matches!(b.len(), 1 | 32));
     let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
     for (word, bytes) in state.iter_mut().zip(a.chunks_exact(8)) {
         *word = _mm256_set1_epi64x(read_word(bytes) as i64);
@@ -206,15 +214,49 @@ mod tests {
                         )
                     };
                     assert_eq!(tail.coeffs, expected_tail.coeffs);
-                    for (nonce, got) in first.iter().chain(&second).chain(&last).enumerate() {
-                        let mut buf = [0; 128];
-                        prf(&seed, nonce as u8, &mut buf);
-                        let mut expected = Poly::new();
-                        poly_cbd(2, &buf, &mut expected);
+                    check_noise(&seed, &first, &second, last.as_ref());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn combined_sampler_preserves_matrix_order_and_nonces() {
+        let rho = [114; 32];
+        let seed = [0x37; 32];
+        for transpose in [false, true] {
+            let mut first: [Poly; 3] = core::array::from_fn(|_| Poly::new());
+            let mut second = first.clone();
+            let mut last = transpose.then(Poly::new);
+            let matrix = sample_768(
+                &rho,
+                transpose,
+                &seed,
+                &mut first,
+                &mut second,
+                last.as_mut(),
+            );
+            assert_eq!(matrix.is_some(), available());
+            if let Some(matrix) = matrix {
+                for (i, row) in matrix.iter().enumerate() {
+                    for (j, got) in row.iter().enumerate() {
+                        let (r, c) = if transpose { (j, i) } else { (i, j) };
+                        let expected = sample_ntt_from_seed(&rho, r as u8, c as u8);
                         assert_eq!(got.coeffs, expected.coeffs);
                     }
                 }
+                check_noise(&seed, &first, &second, last.as_ref());
             }
+        }
+    }
+
+    fn check_noise(seed: &[u8; 32], first: &[Poly], second: &[Poly], last: Option<&Poly>) {
+        for (nonce, got) in first.iter().chain(second).chain(last).enumerate() {
+            let mut buf = [0; 128];
+            prf(seed, nonce as u8, &mut buf);
+            let mut expected = Poly::new();
+            poly_cbd(2, &buf, &mut expected);
+            assert_eq!(got.coeffs, expected.coeffs);
         }
     }
 
@@ -225,6 +267,11 @@ mod tests {
             return;
         }
         let a = core::array::from_fn::<_, 32, _>(|i| (13 * i) as u8);
+        let mut guarded = [0x5a; 64];
+        for (left, right) in [(31, 1), (32, 0), (32, 2), (32, 31)] {
+            assert!(!try_g(&a[..left], &a[..right], &mut guarded));
+            assert_eq!(guarded, [0x5a; 64]);
+        }
         for b in [&[2u8][..], &[3], &[4], &[0xab; 32]] {
             let mut out = [0; 64];
             // SAFETY: AVX2 checked above and input sizes match ML-KEM.
@@ -235,6 +282,10 @@ mod tests {
                 .finalize()
                 .into();
             assert_eq!(out, expected);
+            assert_eq!(try_g(&a, b, &mut guarded), available());
+            if available() {
+                assert_eq!(guarded, expected);
+            }
         }
     }
 }
