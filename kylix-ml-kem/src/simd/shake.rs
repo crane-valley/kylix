@@ -383,6 +383,15 @@ pub(super) unsafe fn matrix<const K: usize>(
     }
 }
 
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod mixed;
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::before(1.89)]
+fn has_vl() -> bool {
+    false
+}
+
 /// Compute H(ek) and J(z || c) in independent lanes of one sponge batch.
 ///
 /// # Safety

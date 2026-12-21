@@ -143,6 +143,9 @@ pub(crate) fn key_hash(input: &[u8]) -> Option<[u8; 32]> {
     shake::single::key_hash(input)
 }
 
+#[cfg(target_arch = "x86_64")]
+pub(crate) use shake::mixed;
+
 pub(crate) fn sample_matrix<const K: usize>(
     rho: &[u8; 32],
     transpose: bool,

@@ -68,6 +68,35 @@ fn sample_noise<const ETA1: usize, const ETA2: usize>(
     }
 }
 
+#[inline]
+fn sample_inputs<const K: usize, const ETA1: usize, const ETA2: usize>(
+    rho: &[u8; 32],
+    transpose: bool,
+    seed: &[u8; 32],
+    first: &mut PolyVec<K>,
+    second: &mut PolyVec<K>,
+    mut last: Option<&mut Poly>,
+) -> [[Poly; K]; K] {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if K == 3 && ETA1 == 2 && ETA2 == 2 && crate::simd::mixed::available() {
+        let mut matrix = core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
+        if crate::simd::mixed::sample_768(
+            rho,
+            transpose,
+            &mut matrix,
+            seed,
+            &mut first.polys,
+            &mut second.polys,
+            last.as_deref_mut(),
+        ) {
+            return matrix;
+        }
+    }
+    let matrix = sample_matrix(rho, transpose);
+    sample_noise::<ETA1, ETA2>(seed, &mut first.polys, &mut second.polys, last.take());
+    matrix
+}
+
 /// K-PKE Key Generation (FIPS 203 Algorithm 13).
 ///
 /// Generates an encryption key pair for the K-PKE scheme.
@@ -109,12 +138,9 @@ pub fn k_pke_keygen<const K: usize, const ETA1: usize>(
     rho.copy_from_slice(&g_output[..32]);
     sigma.copy_from_slice(&g_output[32..]);
 
-    // 2. Sample matrix A from rho (in NTT domain)
-    let a: [[Poly; K]; K] = sample_matrix(&rho, false);
-
     let mut s = Zeroizing::new(PolyVec::<K>::new());
     let mut e = Zeroizing::new(PolyVec::<K>::new());
-    sample_noise::<ETA1, ETA1>(&sigma, &mut s.polys, &mut e.polys, None);
+    let a = sample_inputs::<K, ETA1, ETA1>(&rho, false, &sigma, &mut s, &mut e, None);
 
     // 5. Convert s and e to NTT domain
     s.ntt();
@@ -187,13 +213,10 @@ pub fn k_pke_encrypt<
 
     let t: PolyVec<K> = PolyVec::from_bytes(t_bytes);
 
-    // 2. Sample A^T from rho (transpose=true)
-    let a_t: [[Poly; K]; K] = sample_matrix(rho, true);
-
     let mut r_vec = Zeroizing::new(PolyVec::<K>::new());
     let mut e1 = Zeroizing::new(PolyVec::<K>::new());
     let mut e2 = Zeroizing::new(Poly::new());
-    sample_noise::<ETA1, ETA2>(r, &mut r_vec.polys, &mut e1.polys, Some(&mut e2));
+    let a_t = sample_inputs::<K, ETA1, ETA2>(rho, true, r, &mut r_vec, &mut e1, Some(&mut e2));
 
     // 6. Convert r_vec to NTT domain
     r_vec.ntt();

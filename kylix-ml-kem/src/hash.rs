@@ -46,6 +46,10 @@ pub fn hash_h(input: &[u8]) -> [u8; 32] {
 /// - G(m || H(ek)) -> (K, r) for ML-KEM.Encaps
 #[inline]
 pub fn hash_g(a: &[u8], b: &[u8], out: &mut [u8; 64]) {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::mixed::try_g(a, b, out) {
+        return;
+    }
     let mut hasher = kylix_core::hash::Sha3_512::new();
     hasher.update(a);
     hasher.update(b);
