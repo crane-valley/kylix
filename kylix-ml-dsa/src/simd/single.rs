@@ -52,7 +52,13 @@ unsafe fn permute(a: &mut [u64; 25]) {
 
 /// Absorb whole u64 words and squeeze 64 bytes from the first block.
 pub(crate) fn hash64(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
-    if first.len() % 8 != 0 || second.len() % 8 != 0 || out.len() != 64 || !available() {
+    if first.len() % 8 != 0 || second.len() % 8 != 0 || out.len() != 64 {
+        return false;
+    }
+    if super::xof::hash64_vl(first, second, out) {
+        return true;
+    }
+    if !available() {
         return false;
     }
     let mut state = Zeroizing::new([0u64; 25]);

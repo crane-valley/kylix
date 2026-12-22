@@ -205,7 +205,9 @@ fn centered_norm(polys: &[Poly], bound: i32) -> bool {
     let mut failures = 0;
     for poly in polys {
         for &c in &poly.coeffs {
-            failures |= (bound - 1) - c.abs();
+            let sign = c >> 31;
+            let magnitude = (c ^ sign).wrapping_sub(sign);
+            failures |= (bound - 1).wrapping_sub(magnitude);
         }
     }
     bool::from((failures >> 31).ct_eq(&0))
@@ -586,6 +588,13 @@ pub(crate) fn ml_dsa_verify_expanded_with_prefix<
 /// Expand matrix A from seed rho.
 pub fn expand_a<const K: usize, const L: usize>(rho: &[u8; 32]) -> Matrix<K, L> {
     let mut a = Matrix::<K, L>::zero();
+    expand_a_into(rho, &mut a);
+    a
+}
+
+// Fill the caller's matrix directly. Returning a separate matrix from
+// each dispatch arm can copy up to 56 KiB after expansion.
+fn expand_a_into<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut Matrix<K, L>) {
     #[cfg(all(
         feature = "simd",
         target_endian = "little",
@@ -594,8 +603,8 @@ pub fn expand_a<const K: usize, const L: usize>(rho: &[u8; 32]) -> Matrix<K, L> 
             all(target_arch = "aarch64", target_feature = "neon")
         )
     ))]
-    if crate::simd::xof::matrix(rho, &mut a) {
-        return a;
+    if crate::simd::xof::matrix(rho, a) {
+        return;
     }
 
     for i in 0..K {
@@ -604,8 +613,6 @@ pub fn expand_a<const K: usize, const L: usize>(rho: &[u8; 32]) -> Matrix<K, L> 
             a.rows[i].polys[j] = sample_ntt(&mut xof);
         }
     }
-
-    a
 }
 
 /// Expand secret vectors s1, s2 from seed rho'.
@@ -692,7 +699,8 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     key_k.copy_from_slice(&expanded[96..128]);
 
     // 2. Sample matrix A
-    let a = expand_a::<K, L>(&rho);
+    let mut a = Matrix::<K, L>::zero();
+    expand_a_into(&rho, &mut a);
 
     // 3. Sample secret vectors s1, s2
     let mut s1 = Zeroizing::new(PolyVecL::<L>::zero());
@@ -914,7 +922,8 @@ fn sign_internal<
     // Expand A
     let mut rho_arr = [0u8; 32];
     rho_arr.copy_from_slice(rho);
-    let a = expand_a::<K, L>(&rho_arr);
+    let mut a = Matrix::<K, L>::zero();
+    expand_a_into(&rho_arr, &mut a);
 
     let mu = mu_from_tr(tr);
 
@@ -1186,7 +1195,8 @@ fn verify_internal<
     let tr = hash_pk(pk);
 
     // Expand A
-    let a = expand_a::<K, L>(&rho);
+    let mut a = Matrix::<K, L>::zero();
+    expand_a_into(&rho, &mut a);
 
     // Scale t1 by 2^d first, then NTT
     let mut t1_2d_hat = t1;
