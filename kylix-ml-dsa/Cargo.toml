@@ -21,7 +21,7 @@ exclude = [
 [features]
 default = ["std", "ml-dsa-65", "simd"]
 std = ["kylix-core/std"]
-simd = []  # Enable SIMD optimizations (AVX2/NEON/WASM-SIMD128) - runtime detection for safety
+simd = ["dep:rustversion"]  # Enable SIMD optimizations (AVX2/NEON/WASM-SIMD128) - runtime detection for safety
 ml-dsa-44 = []
 ml-dsa-65 = []
 ml-dsa-87 = []
@@ -32,6 +32,8 @@ zeroize.workspace = true
 rand_core.workspace = true
 subtle.workspace = true
 shake.workspace = true
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+rustversion = { version = "1", optional = true }
 
 [package.metadata.docs.rs]
 all-features = true

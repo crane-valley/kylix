@@ -210,6 +210,7 @@ version = "0.5.0"
 dependencies = [
  "kylix-core",
  "rand_core",
+ "rustversion",
  "shake",
  "subtle",
  "zeroize",

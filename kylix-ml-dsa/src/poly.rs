@@ -11,10 +11,17 @@ use zeroize::Zeroize;
 pub const N: usize = 256;
 
 /// A polynomial in R_q with 256 coefficients.
-#[derive(Clone, Zeroize)]
+#[derive(Clone)]
 pub struct Poly {
     /// Coefficients in Z_q
     pub coeffs: [i32; N],
+}
+
+impl Zeroize for Poly {
+    fn zeroize(&mut self) {
+        // The slice implementation wipes the entire polynomial with one fence.
+        self.coeffs.as_mut_slice().zeroize();
+    }
 }
 
 impl Default for Poly {
@@ -173,46 +180,23 @@ impl Poly {
     ///
     /// Non-positive bounds always return `Choice(0)` (fail).
     pub(crate) fn check_norm_ct(&self, bound: i32) -> subtle::Choice {
-        use subtle::{ConditionallySelectable, ConstantTimeGreater};
-
-        // Non-positive bounds: no coefficient can satisfy |c| < bound <= 0
+        use subtle::ConstantTimeEq;
         if bound <= 0 {
             return subtle::Choice::from(0u8);
         }
 
-        let mut fail = subtle::Choice::from(0u8);
-        let bound_u32 = bound as u32;
-
+        // Scan every coefficient. For nonnegative reduced representatives above
+        // Q/2 take Q-c, otherwise use the unsigned magnitude (including MIN).
+        // OR the borrow bits before crossing subtle's optimization barrier.
+        let limit = (bound - 1) as u64;
+        let mut failures = 0u64;
         for &c in &self.coeffs {
-            // Coefficients can be in two representations:
-            //   1. Centered:  c in [-(Q-1)/2, (Q-1)/2], stored as signed i32
-            //   2. Reduced:   c in [0, Q-1], where c > (Q-1)/2 represents negative (Q - c)
-            //
-            // We compute |c| in constant time for both cases:
-
-            // Step 1: Detect truly negative i32 values (centered representation).
-            // Cast to u32: negative i32 maps to values > i32::MAX (two's complement).
-            let c_negative = (c as u32).ct_gt(&(i32::MAX as u32));
-            // Negate via i64 to avoid i32 overflow on i32::MIN.
-            let neg_c = (-(c as i64)) as u32;
-
-            // Step 2: For non-negative c, detect reduced-form negatives (c > (Q-1)/2).
-            let c_u32 = c as u32;
-            let half_q = ((Q - 1) / 2) as u32;
-            let c_gt_half = c_u32.ct_gt(&half_q);
-            let q_minus_c = (Q as u32).wrapping_sub(c_u32);
-
-            // Step 3: Select the absolute value via two constant-time selects.
-            // First, handle reduced-form: if c > (Q-1)/2, use Q - c; else use c.
-            let abs_if_nonneg = u32::conditional_select(&c_u32, &q_minus_c, c_gt_half);
-            // Then, handle centered negatives: if c < 0 (as i32), use -c directly.
-            let abs_t = u32::conditional_select(&abs_if_nonneg, &neg_c, c_negative);
-
-            let exceeds = abs_t.ct_gt(&(bound_u32 - 1));
-            fail |= exceeds;
+            let reduced = (((Q / 2).wrapping_sub(c) & !c) >> 31) as u32;
+            let magnitude =
+                (c.unsigned_abs() & !reduced) | ((Q as u32).wrapping_sub(c as u32) & reduced);
+            failures |= limit.wrapping_sub(u64::from(magnitude));
         }
-
-        !fail
+        (failures >> 63).ct_eq(&0)
     }
 
     /// Compute the infinity norm max |coeffs[i]|.
@@ -265,6 +249,37 @@ mod tests {
         let d = a.sub(&b);
         assert_eq!(d.coeffs[0], 50);
         assert_eq!(d.coeffs[1], 100);
+    }
+
+    #[test]
+    fn norm_scan_handles_both_representations_and_extremes() {
+        let mut p = Poly::zero();
+        for c in [
+            i32::MIN,
+            -Q,
+            -1,
+            0,
+            1,
+            Q / 2,
+            Q / 2 + 1,
+            Q - 1,
+            Q,
+            Q + 1,
+            i32::MAX,
+        ] {
+            let expected = if c > Q / 2 {
+                (Q as u32).wrapping_sub(c as u32)
+            } else {
+                c.unsigned_abs()
+            };
+            for index in [0, 1, 127, 255] {
+                p.coeffs[index] = c;
+                for bound in [1, 2, Q / 2, Q / 2 + 1, Q, Q + 1, i32::MAX] {
+                    assert_eq!(p.check_norm(bound), expected < bound as u32);
+                }
+                p.coeffs[index] = 0;
+            }
+        }
     }
 
     #[test]
