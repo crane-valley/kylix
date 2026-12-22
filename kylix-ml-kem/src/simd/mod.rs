@@ -193,7 +193,7 @@ pub(crate) fn key_hash(input: &[u8]) -> Option<[u8; 32]> {
 pub(crate) use shake::mixed;
 
 #[cfg(target_arch = "x86_64")]
-pub(crate) use shake::wide::prepare_encaps;
+pub(crate) use shake::bulk::{prepare_decaps, prepare_encaps};
 
 pub(crate) fn sample_matrix<const K: usize>(
     rho: &[u8; 32],

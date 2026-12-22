@@ -258,6 +258,13 @@ pub(crate) fn ml_kem_decaps_into<
 
     // Step 4 is independent of decryption and can share the key check's permutation.
     let mut k_bar = Zeroizing::new([0u8; 32]);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    let inputs = crate::simd::prepare_decaps::<K>(ek, z, c, &mut k_bar);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    let computed_h = inputs
+        .as_ref()
+        .map_or_else(|| decapsulation_hashes(ek, z, c, &mut k_bar), |(h, _)| *h);
+    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
     let computed_h = decapsulation_hashes(ek, z, c, &mut k_bar);
     if !bool::from(h.ct_eq(&computed_h)) {
         return Err(Error::EncodingError);
@@ -285,6 +292,19 @@ pub(crate) fn ml_kem_decaps_into<
 
     // 3. c' = K-PKE.Encrypt(ek, m', r')
     let mut c_prime = Zeroizing::new(vec![0u8; expected_c_size]);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if let Some((_, matrix)) = &inputs {
+        crate::k_pke::encrypt_prepared::<K, ETA1, ETA2, DU, DV>(
+            ek,
+            &m_prime,
+            &r_prime,
+            &mut c_prime,
+            matrix,
+        );
+    } else {
+        k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(ek, &m_prime, &r_prime, &mut c_prime);
+    }
+    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
     k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(ek, &m_prime, &r_prime, &mut c_prime);
 
     // 5. Constant-time comparison and selection
