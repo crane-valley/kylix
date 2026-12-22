@@ -145,7 +145,7 @@ macro_rules! backend {
                 for (lane, words) in buf.iter().take((K*L-start).min(W)).enumerate() {
                     let (i,j) = ((start+lane)/L,(start+lane)%L);
                     let p = &mut a.rows[i].polys[j];
-                    if super::decode(bytes(words), &mut p.coeffs) != crate::poly::N {
+                    if decode(bytes(words), &mut p.coeffs) != crate::poly::N {
                         // Five blocks give 280 candidates. Restart just this public
                         // stream if more than 24 were rejected.
                         *p = sample_ntt(&mut Shake128Xof::new(rho,i as u8,j as u8));
@@ -178,7 +178,7 @@ macro_rules! backend {
                 let suffix = core::array::from_fn(|lane| 0x1f_0000 | ((start+lane) as u16 as u64));
                 squeeze(seed,suffix,&mut buf);
                 for ((i,p),words) in polys.by_ref().take(W).zip(buf.iter()) {
-                    if !super::unpack_eta::<ETA>(bytes(words),p) {
+                    if !unpack_eta::<ETA>(bytes(words),p) {
                         sample_eta::<ETA>(seed,i as u16,p);
                     }
                 }
@@ -263,6 +263,72 @@ mod wide {
         }
     }
 
+    #[target_feature(enable = "avx2,avx512f")]
+    unsafe fn decode(buf: &[u8], dst: &mut [i32]) -> usize {
+        #[cfg(feature = "std")]
+        let vbmi = std::is_x86_feature_detected!("avx512vbmi");
+        #[cfg(not(feature = "std"))]
+        let vbmi = cfg!(target_feature = "avx512vbmi");
+        if vbmi {
+            decode_triples(buf, dst)
+        } else {
+            super::decode(buf, dst)
+        }
+    }
+
+    // Expand 16 three-byte candidates with one byte permutation. The high
+    // byte of each dword is discarded by the same mask as the sign bit.
+    #[target_feature(enable = "avx512f,avx512vbmi")]
+    unsafe fn decode_triples(buf: &[u8], dst: &mut [i32]) -> usize {
+        let indices: [u8; 64] = core::array::from_fn(|i| (i / 4 * 3 + i % 4) as u8);
+        let index = _mm512_loadu_si512(indices.as_ptr().cast());
+        let mut n = 0;
+        let mut pos = 0;
+        while pos + 64 <= buf.len() && n + 16 <= dst.len() {
+            let bytes = _mm512_loadu_si512(buf.as_ptr().add(pos).cast());
+            let v = _mm512_and_si512(
+                _mm512_permutexvar_epi8(index, bytes),
+                _mm512_set1_epi32(0x7f_ffff),
+            );
+            let keep = _mm512_cmplt_epi32_mask(v, _mm512_set1_epi32(crate::reduce::Q));
+            _mm512_storeu_epi32(
+                dst.as_mut_ptr().add(n),
+                _mm512_maskz_compress_epi32(keep, v),
+            );
+            n += keep.count_ones() as usize;
+            pos += 48;
+        }
+        super::tail(&buf[pos..], dst, n)
+    }
+
+    // The input contains exactly two SHAKE256 blocks. Compact in registers
+    // without a lookup indexed by the rejected nibbles. The spare vector
+    // allows a full store even after all 256 coefficients were accepted.
+    #[target_feature(enable = "avx2,avx512f")]
+    unsafe fn unpack_eta<const ETA: usize>(buf: &[u8], p: &mut Poly) -> bool {
+        let mut packed = Zeroizing::new([0i32; 256 + 16]);
+        let mut n = 0usize;
+        let bound = _mm512_set1_epi32(if ETA == 2 { 15 } else { 9 });
+        let eta2 = _mm512_setr_epi32(2, 1, 0, -1, -2, 2, 1, 0, -1, -2, 2, 1, 0, -1, -2, 0);
+        for chunk in buf.chunks_exact(8) {
+            let x = _mm_loadl_epi64(chunk.as_ptr().cast());
+            let pairs = _mm_unpacklo_epi8(x, _mm_srli_epi16::<4>(x));
+            let t = _mm512_cvtepu8_epi32(_mm_and_si128(pairs, _mm_set1_epi8(15)));
+            let valid = _mm512_cmplt_epi32_mask(t, bound);
+            let values = if ETA == 2 {
+                _mm512_permutexvar_epi32(t, eta2)
+            } else {
+                _mm512_sub_epi32(_mm512_set1_epi32(4), t)
+            };
+            let v = _mm512_maskz_compress_epi32(valid, values);
+            // SAFETY: n <= 256, and packed has room for 272 elements.
+            _mm512_storeu_epi32(packed.as_mut_ptr().add(n), v);
+            n = (n + valid.count_ones() as usize).min(256);
+        }
+        p.coeffs.copy_from_slice(&packed[..256]);
+        n == 256
+    }
+
     backend!(8, "avx2,avx512f");
 }
 
@@ -293,7 +359,7 @@ mod neon {
 
 #[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
-fn has_wide() -> bool {
+pub(super) fn has_wide() -> bool {
     #[cfg(feature = "std")]
     {
         std::is_x86_feature_detected!("avx512f")

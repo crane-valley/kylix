@@ -5,7 +5,7 @@
 //!
 //! # Supported Platforms
 //!
-//! - **x86_64**: AVX2 (256-bit, 8x i32)
+//! - **x86_64**: AVX2 (8x i32), optional AVX-512F (16x i32)
 //! - **aarch64**: NEON (128-bit, 4x i32)
 //! - **wasm32**: SIMD128 (128-bit, 4x i32)
 //!
@@ -34,7 +34,15 @@ pub(crate) mod xof;
     target_arch = "x86_64",
     all(target_arch = "aarch64", target_feature = "neon")
 ))]
+pub(crate) mod dot;
+#[cfg(any(
+    target_arch = "x86_64",
+    all(target_arch = "aarch64", target_feature = "neon")
+))]
 mod transform;
+
+#[cfg(target_arch = "x86_64")]
+mod avx512;
 
 // Platform-specific implementations
 #[cfg(target_arch = "x86_64")]
@@ -81,13 +89,13 @@ kylix_core::define_simd_dispatch! {
 // NTT dispatch (Pattern A: avx2 + neon)
 kylix_core::define_simd_dispatch! {
     pub fn ntt(a: &mut [i32; N]) -> bool;
-    avx2: avx2::ntt_avx2(a),
+    avx2: avx512::transform::<false>(a),
     neon: neon::ntt_neon(a)
 }
 
 kylix_core::define_simd_dispatch! {
     pub fn inv_ntt(a: &mut [i32; N]) -> bool;
-    avx2: avx2::inv_ntt_avx2(a),
+    avx2: avx512::transform::<true>(a),
     neon: neon::inv_ntt_neon(a)
 }
 
@@ -101,3 +109,13 @@ kylix_core::define_simd_dispatch! {
     pub fn caddq(a: &mut [i32; N]) -> bool;
     avx2: avx2::caddq_avx2(a)
 }
+
+#[cfg(any(
+    target_arch = "x86_64",
+    all(
+        target_arch = "aarch64",
+        target_feature = "neon",
+        target_endian = "little"
+    )
+))]
+pub(crate) mod unpack;

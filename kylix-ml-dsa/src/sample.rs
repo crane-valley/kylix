@@ -188,21 +188,22 @@ pub fn sample_in_ball(seed: &[u8], tau: usize, poly: &mut Poly) {
     hasher.update(seed);
     let mut xof = hasher.finalize_xof();
 
-    // First 8 bytes give the signs
-    let mut signs = Zeroizing::new([0u8; 8]);
-    xof.read(&mut signs[..]);
-    let mut sign_bits = u64::from_le_bytes(*signs);
-
-    let mut buf = Zeroizing::new([0u8; 1]);
+    // Keep the signs and candidate indices in one SHAKE256 rate block.
+    let mut buf = Zeroizing::new([0u8; 136]);
+    xof.read(&mut buf[..]);
+    let mut sign_bits = u64::from_le_bytes(core::array::from_fn(|i| buf[i]));
+    let mut pos = 8;
     for i in (N - tau)..N {
-        // Sample j uniformly from [0, i]
         loop {
-            xof.read(&mut buf[..]);
-            let j = buf[0] as usize;
+            if pos == buf.len() {
+                xof.read(&mut buf[..]);
+                pos = 0;
+            }
+            let j = buf[pos] as usize;
+            pos += 1;
             if j <= i {
-                // Swap and set coefficient
                 poly.coeffs[i] = poly.coeffs[j];
-                poly.coeffs[j] = if sign_bits & 1 != 0 { -1 } else { 1 };
+                poly.coeffs[j] = 1 - 2 * (sign_bits as i32 & 1);
                 sign_bits >>= 1;
                 break;
             }

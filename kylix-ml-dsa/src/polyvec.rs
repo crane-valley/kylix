@@ -214,6 +214,25 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
         t
     }
 
+    /// Internal product for ExpandA matrices and transformed ML-DSA vectors.
+    /// With at most seven columns, |A| < Q and |s_hat| < 9Q, each dot
+    /// product fits in 63 Q^2 < 2^31 Q. One final Montgomery reduction
+    /// yields a representative in (-Q,Q), ready for the inverse transform.
+    pub(crate) fn mul_for_inverse(&self, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
+        #[cfg(all(
+            feature = "simd",
+            any(
+                target_arch = "x86_64",
+                all(target_arch = "aarch64", target_feature = "neon")
+            )
+        ))]
+        if L <= 7 && crate::simd::dot::product(self, s, t) {
+            return;
+        }
+        self.mul_vec_into(s, t);
+        t.reduce();
+    }
+
     pub(crate) fn mul_vec_into(&self, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
         for i in 0..K {
             t.polys[i].coeffs.fill(0);
@@ -231,6 +250,33 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inverse_inputs_match_separate_reductions() {
+        use crate::reduce::Q;
+        fn check<const L: usize>() {
+            let mut a = Matrix::<2, L>::zero();
+            let mut v = PolyVecL::<L>::zero();
+            for j in 0..L {
+                for i in 0..crate::poly::N {
+                    a.rows[0].polys[j].coeffs[i] = Q - 1;
+                    a.rows[1].polys[j].coeffs[i] = ((j * 11923 + i * 71297) as i32) % Q;
+                    v.polys[j].coeffs[i] = if i % 2 == 0 { 9 * Q - 1 } else { 1 - 9 * Q };
+                }
+            }
+            let mut result = PolyVecK::zero();
+            a.mul_for_inverse(&v, &mut result);
+            let mut expected = a.mul_vec(&v);
+            expected.reduce();
+            for (p, reference) in result.polys.iter().zip(&expected.polys) {
+                assert!(p.coeffs.iter().all(|x| x.abs() < Q));
+                assert_eq!(p.coeffs.map(|x| x.rem_euclid(Q)), reference.coeffs);
+            }
+        }
+        check::<4>();
+        check::<5>();
+        check::<7>();
+    }
 
     #[test]
     fn test_polyvec_add_sub() {

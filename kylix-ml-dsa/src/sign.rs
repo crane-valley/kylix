@@ -9,7 +9,9 @@ use crate::hash::{h2, hash_message_parts, hash_pk, Shake128Xof};
 use crate::packing::*;
 use crate::poly::{Poly, N};
 use crate::polyvec::{Matrix, PolyVecK, PolyVecL};
-use crate::reduce::{freeze, Q};
+#[cfg(test)]
+use crate::reduce::freeze;
+use crate::reduce::{caddq, Q};
 use crate::rounding::{highbits, lowbits, make_hint, power2round, use_hint, D};
 use crate::sample::{sample_eta, sample_in_ball, sample_mask, sample_ntt, EtaCheck};
 
@@ -191,6 +193,30 @@ fn mask_nonce<const L: usize>(kappa: u32, poly_index: usize) -> Option<u16> {
     u16::try_from(nonce).ok()
 }
 
+// The inverse transform finishes with a Montgomery multiplication by
+// 41978, so its output has magnitude <= Q/2 + 20989. Adding a mask
+// (at most 2^19) leaves ample headroom for a signed subtraction.
+// Only the aggregate rejection decision crosses the Choice barrier.
+fn centered_norm(polys: &[Poly], bound: i32) -> bool {
+    use subtle::ConstantTimeEq;
+    if bound <= 0 {
+        return false;
+    }
+    let mut failures = 0;
+    for poly in polys {
+        for &c in &poly.coeffs {
+            failures |= (bound - 1) - c.abs();
+        }
+    }
+    bool::from((failures >> 31).ct_eq(&0))
+}
+
+// One canonical coefficient plus or minus a centered inverse transform.
+#[inline]
+fn canonical_sum(x: i32) -> i32 {
+    caddq(caddq(x) - Q)
+}
+
 /// Compute MakeHint vector for the signature.
 ///
 /// Writes hint encoding into `h` (length `OMEGA + K`). Returns `Some(())`
@@ -198,31 +224,44 @@ fn mask_nonce<const L: usize>(kappa: u32, poly_index: usize) -> Option<u16> {
 fn compute_hints<const K: usize, const OMEGA: usize>(
     w: &PolyVecK<K>,
     w1: &PolyVecK<K>,
-    cs2: &PolyVecK<K>,
     ct0: &PolyVecK<K>,
     gamma2: i32,
     h: &mut [u8],
 ) -> Option<()> {
     debug_assert_eq!(h.len(), OMEGA + K);
+    // Count every hint before emitting positions. Rejected attempts never
+    // branch on individual positions, and the accepted bitmap is public.
+    let mut bits = Zeroizing::new([[0u32; N / 32]; K]);
+    let mut count = 0;
+    for (i, row) in bits.iter_mut().enumerate() {
+        for (group, word) in row.iter_mut().enumerate() {
+            let mut mask = 0u32;
+            for lane in 0..32 {
+                let j = group * 32 + lane;
+                let r = canonical_sum(w.polys[i].coeffs[j] + ct0.polys[i].coeffs[j]);
+                let hint = make_hint(w1.polys[i].coeffs[j], r, gamma2);
+                mask |= (hint as u32) << lane;
+            }
+            *word = mask;
+            count += mask.count_ones() as usize;
+        }
+    }
+    use subtle::ConstantTimeGreater;
+    if bool::from((count as u64).ct_gt(&(OMEGA as u64))) {
+        return None;
+    }
     h.fill(0);
-    let mut hint_count = 0;
-
-    for i in 0..K {
-        for j in 0..N {
-            // w' = w - cs2 + ct0 (what verify will compute)
-            let w_prime = w.polys[i].coeffs[j] - cs2.polys[i].coeffs[j] + ct0.polys[i].coeffs[j];
-
-            // HighBits(w) was already computed for the challenge hash.
-            let hint = make_hint(w1.polys[i].coeffs[j], freeze(w_prime), gamma2);
-            if hint != 0 {
-                if hint_count >= OMEGA {
-                    return None;
-                }
-                h[hint_count] = j as u8;
-                hint_count += 1;
+    let mut pos = 0;
+    for (i, row) in bits.iter().enumerate() {
+        for (group, &word) in row.iter().enumerate() {
+            let mut mask = word;
+            while mask != 0 {
+                h[pos] = (group * 32 + mask.trailing_zeros() as usize) as u8;
+                pos += 1;
+                mask &= mask - 1;
             }
         }
-        h[OMEGA + i] = hint_count as u8;
+        h[OMEGA + i] = pos as u8;
     }
 
     Some(())
@@ -448,7 +487,7 @@ fn parse_and_validate_signature<
     let h_start = C_TILDE_BYTES + L * z_bytes;
     let h = &sig[h_start..];
 
-    if !z.check_norm(GAMMA1 - BETA) {
+    if !centered_norm(&z.polys, GAMMA1 - BETA) {
         return None;
     }
 
@@ -487,10 +526,8 @@ fn verify_core<
     z_hat.ntt();
 
     // w' = A*z - c * (t1 * 2^d) (in NTT domain)
-    let mut az = a_hat.mul_vec(&z_hat);
-    az.reduce();
-
-    let mut w_prime = az;
+    let mut w_prime = PolyVecK::zero();
+    a_hat.mul_for_inverse(&z_hat, &mut w_prime);
     for i in 0..K {
         let product = c_hat.pointwise_mul(&t1_2d_hat.polys[i]);
         w_prime.polys[i].sub_assign(&product);
@@ -672,8 +709,7 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     s1_ntt.ntt();
 
     let mut t = Zeroizing::new(PolyVecK::<K>::zero());
-    a.mul_vec_into(&s1_ntt, &mut t);
-    t.reduce();
+    a.mul_for_inverse(&s1_ntt, &mut t);
     t.inv_ntt();
     t.add_assign(&s2);
     // Power2Round requires t in [0, q). Normalizing before adding s2 (|s2| <= eta)
@@ -915,9 +951,10 @@ fn sign_internal<
     let mut w = Zeroizing::new(PolyVecK::<K>::zero());
     let mut w1 = Zeroizing::new(PolyVecK::<K>::zero());
     let mut z = Zeroizing::new(PolyVecL::<L>::zero());
-    let mut cs2 = Zeroizing::new(PolyVecK::<K>::zero());
     let mut r0 = Zeroizing::new(PolyVecK::<K>::zero());
     let mut ct0 = Zeroizing::new(PolyVecK::<K>::zero());
+    let stride = if GAMMA2 == 261_888 { 128 } else { 192 };
+    let mut w1_encoded = Zeroizing::new(vec![0u8; K * stride]);
     loop {
         if kappa >= MAX_ATTEMPTS {
             return None;
@@ -956,8 +993,7 @@ fn sign_internal<
         }
         y_hat.ntt();
 
-        a.mul_vec_into(&y_hat, &mut w);
-        w.reduce();
+        a.mul_for_inverse(&y_hat, &mut w);
         w.inv_ntt();
         w.caddq();
 
@@ -969,7 +1005,9 @@ fn sign_internal<
         }
 
         // c_tilde = H(mu || w1Encode(w1))
-        let w1_encoded = Zeroizing::new(encode_w1::<K>(&w1, GAMMA2));
+        for (poly, out) in w1.polys.iter().zip(w1_encoded.chunks_exact_mut(stride)) {
+            pack_w1(poly, GAMMA2, out);
+        }
 
         let mut c_tilde_full = Zeroizing::new([0u8; 64]); // Full hash output
         h2(&mu, &w1_encoded, &mut *c_tilde_full);
@@ -982,60 +1020,45 @@ fn sign_internal<
         // z = y + c * s1
         c_hat.ntt();
 
+        // Each forward transform starts with |x| < Q and adds at
+        // most Q per stage. 9Q * 9Q < 2^31 Q, so each Montgomery
+        // product is already in (-Q, Q), the inverse NTT input range.
         for i in 0..L {
             let dst = &mut z.polys[i];
-            *dst = c_hat.pointwise_mul(&s1.polys[i]);
-            dst.reduce();
+            c_hat.pointwise_into(&s1.polys[i], dst);
             dst.inv_ntt();
             dst.add_assign(&y.polys[i]);
         }
-
-        z.reduce();
-
-        // Check ||z||_inf < gamma1 - beta
-        if !z.check_norm(GAMMA1 - BETA) {
+        if !centered_norm(&z.polys, GAMMA1 - BETA) {
             kappa += 1;
             continue;
         }
 
-        // r0 = LowBits(w - c*s2)
+        // Keep w - c*s2 in w for MakeHint. Reuse r0 for each product.
         for i in 0..K {
-            cs2.polys[i] = c_hat.pointwise_mul(&s2.polys[i]);
-        }
-        cs2.reduce();
-        cs2.inv_ntt();
-        cs2.caddq();
-
-        for i in 0..K {
-            for j in 0..N {
-                // Both inputs are canonical after caddq, so one addition suffices.
-                let wcs2 = w.polys[i].coeffs[j] - cs2.polys[i].coeffs[j];
-                r0.polys[i].coeffs[j] = lowbits(crate::reduce::caddq(wcs2), GAMMA2);
+            let dst = &mut r0.polys[i];
+            c_hat.pointwise_into(&s2.polys[i], dst);
+            dst.inv_ntt();
+            for (v, x) in w.polys[i].coeffs.iter_mut().zip(&mut dst.coeffs) {
+                *v = canonical_sum(*v - *x);
+                *x = lowbits(*v, GAMMA2);
             }
         }
-
-        // Check ||r0||_inf < gamma2 - beta
-        if !r0.check_norm(GAMMA2 - BETA) {
+        if !centered_norm(&r0.polys, GAMMA2 - BETA) {
             kappa += 1;
             continue;
         }
 
-        // Compute c*t0
         for i in 0..K {
-            ct0.polys[i] = c_hat.pointwise_mul(&t0.polys[i]);
+            c_hat.pointwise_into(&t0.polys[i], &mut ct0.polys[i]);
+            ct0.polys[i].inv_ntt();
         }
-        ct0.reduce();
-        ct0.inv_ntt();
-        ct0.caddq();
-
-        // Check ||ct0||_inf < gamma2 (FIPS 204 Algorithm 2, step 25)
-        if !ct0.check_norm(GAMMA2) {
+        if !centered_norm(&ct0.polys, GAMMA2) {
             kappa += 1;
             continue;
         }
 
-        // Compute hints
-        if compute_hints::<K, OMEGA>(&w, &w1, &cs2, &ct0, GAMMA2, &mut h).is_none() {
+        if compute_hints::<K, OMEGA>(&w, &w1, &ct0, GAMMA2, &mut h).is_none() {
             kappa += 1;
             continue;
         }
@@ -1192,6 +1215,52 @@ mod tests {
             feature = "ml-dsa-87"
         ))]
         pub use crate::params::ml_dsa_87::*;
+    }
+
+    #[test]
+    fn centered_decisions_match_canonical_checks() {
+        for bound in [0, 1, 95_232 - 78, 261_888 - 196, (1 << 19) - 120] {
+            for c in [
+                -bound - 1,
+                -bound,
+                1 - bound,
+                0,
+                bound - 1,
+                bound,
+                bound + 1,
+            ] {
+                let mut v = PolyVecL::<2>::zero();
+                v.polys[1].coeffs[N - 1] = c;
+                let decision = centered_norm(&v.polys, bound);
+                v.reduce();
+                assert_eq!(decision, v.check_norm(bound));
+            }
+        }
+        for c in [-Q + 1, -1, 0, 1, Q - 1, Q, 2 * Q - 2] {
+            assert_eq!(canonical_sum(c), c.rem_euclid(Q));
+        }
+    }
+
+    #[test]
+    fn packed_hints_cross_words_and_reject_excess() {
+        for gamma in [95_232, 261_888] {
+            let w1 = PolyVecK::<2>::zero();
+            let mut w = PolyVecK::<2>::zero();
+            let mut delta = PolyVecK::<2>::zero();
+            for i in [0, 31, 32, 255] {
+                w.polys[0].coeffs[i] = gamma;
+                delta.polys[0].coeffs[i] = 1;
+            }
+            delta.polys[1].coeffs[63] = -gamma;
+            let mut h = [255; 7];
+            assert!(compute_hints::<2, 5>(&w, &w1, &delta, gamma, &mut h).is_some());
+            assert_eq!(h, [0, 31, 32, 255, 0, 4, 4]);
+            delta.polys[1].coeffs[63] -= 1;
+            assert!(compute_hints::<2, 5>(&w, &w1, &delta, gamma, &mut h).is_some());
+            assert_eq!(h, [0, 31, 32, 255, 63, 4, 5]);
+            delta.polys[1].coeffs[64] = gamma + 1;
+            assert!(compute_hints::<2, 5>(&w, &w1, &delta, gamma, &mut h).is_none());
+        }
     }
 
     #[test]
