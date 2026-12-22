@@ -9,7 +9,17 @@ use crate::packing::{unpack_z_17, unpack_z_19};
 use crate::poly::Poly;
 use crate::polyvec::Matrix;
 use crate::sample::{sample_eta, sample_ntt};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
+
+// Wipe the contiguous output in one pass. Array Zeroize would emit a
+// separate volatile store and fence for every u64 on every signing attempt.
+struct Blocks<const W: usize, const COUNT: usize>([[[u64; 17]; COUNT]; W]);
+
+impl<const W: usize, const COUNT: usize> Drop for Blocks<W, COUNT> {
+    fn drop(&mut self) {
+        self.0.as_flattened_mut().as_flattened_mut().zeroize();
+    }
+}
 
 pub(super) const RC: [u64; 24] = [
     0x0000000000000001,
@@ -92,6 +102,14 @@ macro_rules! backend {
             b[0] = xor(b[0], splat(rc));
         }
 
+        #[inline(always)]
+        unsafe fn permute(a: &mut State, b: &mut State) {
+            for rc in RC.chunks_exact(2) {
+                round(a, b, rc[0]);
+                round(b, a, rc[1]);
+            }
+        }
+
         // RATE is expressed in u64 words. Both input formats fit in one block.
         // The output is lane-major so the scalar unpackers see ordinary byte strings.
         #[target_feature(enable = $features)]
@@ -106,10 +124,7 @@ macro_rules! backend {
             a[seed.len()/8] = core::mem::transmute::<[u64; W], Word>(suffix);
             a[RATE-1] = splat(1 << 63);
             for block in 0..BLOCKS {
-                for rc in RC.chunks_exact(2) {
-                    round(&a,&mut b,rc[0]);
-                    round(&b,&mut a,rc[1]);
-                }
+                permute(&mut a, &mut b);
                 // Transpose full vector groups before extracting the rate tail.
                 #[cfg(target_arch="x86_64")]
                 let first = {
@@ -145,7 +160,7 @@ macro_rules! backend {
                 for (lane, words) in buf.iter().take((K*L-start).min(W)).enumerate() {
                     let (i,j) = ((start+lane)/L,(start+lane)%L);
                     let p = &mut a.rows[i].polys[j];
-                    if super::decode(bytes(words), &mut p.coeffs) != crate::poly::N {
+                    if decode(bytes(words), &mut p.coeffs) != crate::poly::N {
                         // Five blocks give 280 candidates. Restart just this public
                         // stream if more than 24 were rejected.
                         *p = sample_ntt(&mut Shake128Xof::new(rho,i as u8,j as u8));
@@ -156,13 +171,13 @@ macro_rules! backend {
 
         #[target_feature(enable = $features)]
         pub(super) unsafe fn masks(seed:&[u8;64], base:u16, bits:u32, polys:&mut [Poly]) {
-            let mut buf = Zeroizing::new([[[0;17];5];W]);
+            let mut buf = Blocks([[[0;17];5];W]);
             for (chunk,group) in polys.chunks_mut(W).enumerate() {
                 let suffix = core::array::from_fn(|lane| {
                     0x1f_0000 | u64::from(base.wrapping_add((chunk*W+lane) as u16))
                 });
-                squeeze(seed,suffix,&mut buf);
-                for (p,words) in group.iter_mut().zip(buf.iter()) {
+                squeeze(seed,suffix,&mut buf.0);
+                for (p,words) in group.iter_mut().zip(buf.0.iter()) {
                     if bits==17 { unpack_z_17(&bytes(words)[..576],p); }
                     else { unpack_z_19(&bytes(words)[..640],p); }
                 }
@@ -171,14 +186,14 @@ macro_rules! backend {
 
         #[target_feature(enable = $features)]
         pub(super) unsafe fn noise<const ETA:usize>(seed:&[u8;64], s1:&mut [Poly], s2:&mut [Poly]) {
-            let mut buf = Zeroizing::new([[[0;17];2];W]);
+            let mut buf = Blocks([[[0;17];2];W]);
             let count = s1.len()+s2.len();
             let mut polys = s1.iter_mut().chain(s2.iter_mut()).enumerate();
             for start in (0..count).step_by(W) {
                 let suffix = core::array::from_fn(|lane| 0x1f_0000 | ((start+lane) as u16 as u64));
-                squeeze(seed,suffix,&mut buf);
-                for ((i,p),words) in polys.by_ref().take(W).zip(buf.iter()) {
-                    if !super::unpack_eta::<ETA>(bytes(words),p) {
+                squeeze(seed,suffix,&mut buf.0);
+                for ((i,p),words) in polys.by_ref().take(W).zip(buf.0.iter()) {
+                    if !unpack_eta::<ETA>(bytes(words),p) {
                         sample_eta::<ETA>(seed,i as u16,p);
                     }
                 }
@@ -219,6 +234,34 @@ mod avx2 {
         emit(1, _mm256_permute2x128_si256::<0x20>(b, d));
         emit(2, _mm256_permute2x128_si256::<0x31>(a, c));
         emit(3, _mm256_permute2x128_si256::<0x31>(b, d));
+    }
+
+    // AVX-512VL provides 32 vector registers and native 64-bit rotates.
+    // Broadcast one aligned SHAKE stream so the round can keep all words
+    // in registers even for a single public key or challenge hash.
+    #[rustversion::since(1.89)]
+    #[target_feature(enable = "avx2,avx512f,avx512vl")]
+    pub(super) unsafe fn first_block(first: &[u8], second: &[u8], out: &mut [u8]) {
+        let mut a = Zeroizing::new([splat(0); 25]);
+        let mut b = Zeroizing::new([splat(0); 25]);
+        let mut pos = 0;
+        for input in [first, second] {
+            for src in input.chunks_exact(8) {
+                let v = u64::from_le_bytes(core::array::from_fn(|i| src[i]));
+                a[pos] = xor(a[pos], splat(v));
+                pos += 1;
+                if pos == 17 {
+                    permute(&mut a, &mut b);
+                    pos = 0;
+                }
+            }
+        }
+        a[pos] = xor(a[pos], splat(0x1f));
+        a[16] = xor(a[16], splat(1 << 63));
+        permute(&mut a, &mut b);
+        for (dst, &v) in out.chunks_exact_mut(8).zip(a.iter()) {
+            dst.copy_from_slice(&_mm256_extract_epi64::<0>(v).to_le_bytes());
+        }
     }
 
     backend!(4, "avx2");
@@ -263,6 +306,85 @@ mod wide {
         }
     }
 
+    #[target_feature(enable = "avx2,avx512f")]
+    unsafe fn decode(buf: &[u8], dst: &mut [i32]) -> usize {
+        #[cfg(feature = "std")]
+        let vbmi = std::is_x86_feature_detected!("avx512vbmi");
+        #[cfg(not(feature = "std"))]
+        let vbmi = cfg!(target_feature = "avx512vbmi");
+        if vbmi {
+            decode_triples(buf, dst)
+        } else {
+            super::decode(buf, dst)
+        }
+    }
+
+    // Expand 16 three-byte candidates with one byte permutation. The high
+    // byte of each dword is discarded by the same mask as the sign bit.
+    #[target_feature(enable = "avx512f,avx512vbmi")]
+    unsafe fn decode_triples(buf: &[u8], dst: &mut [i32]) -> usize {
+        let indices: [u8; 64] = core::array::from_fn(|i| (i / 4 * 3 + i % 4) as u8);
+        let index = _mm512_loadu_si512(indices.as_ptr().cast());
+        let mut n = 0;
+        let mut pos = 0;
+        while pos + 64 <= buf.len() && n + 16 <= dst.len() {
+            let bytes = _mm512_loadu_si512(buf.as_ptr().add(pos).cast());
+            let v = _mm512_and_si512(
+                _mm512_permutexvar_epi8(index, bytes),
+                _mm512_set1_epi32(0x7f_ffff),
+            );
+            let keep = _mm512_cmplt_epi32_mask(v, _mm512_set1_epi32(crate::reduce::Q));
+            // A full group is overwhelmingly likely for public ExpandA.
+            if keep == u16::MAX {
+                _mm512_storeu_epi32(dst.as_mut_ptr().add(n), v);
+                n += 16;
+            } else {
+                _mm512_storeu_epi32(
+                    dst.as_mut_ptr().add(n),
+                    _mm512_maskz_compress_epi32(keep, v),
+                );
+                n += keep.count_ones() as usize;
+            }
+            pos += 48;
+        }
+        super::tail(&buf[pos..], dst, n)
+    }
+
+    // The input contains exactly two SHAKE256 blocks. Compact in registers
+    // without a lookup indexed by the rejected nibbles. The spare vector
+    // allows a full store even after all 256 coefficients were accepted.
+    #[target_feature(enable = "avx2,avx512f")]
+    unsafe fn unpack_eta<const ETA: usize>(buf: &[u8], p: &mut Poly) -> bool {
+        struct Padded([i32; 256 + 16]);
+        impl Drop for Padded {
+            fn drop(&mut self) {
+                self.0.as_mut_slice().zeroize();
+            }
+        }
+        let mut packed = Padded([0; 256 + 16]);
+        let mut n = 0usize;
+        let bound = _mm512_set1_epi32(if ETA == 2 { 15 } else { 9 });
+        let eta2 = _mm512_setr_epi32(2, 1, 0, -1, -2, 2, 1, 0, -1, -2, 2, 1, 0, -1, -2, 0);
+        for chunk in buf.chunks_exact(8) {
+            let x = _mm_loadl_epi64(chunk.as_ptr().cast());
+            let pairs = _mm_unpacklo_epi8(x, _mm_srli_epi16::<4>(x));
+            let t = _mm512_cvtepu8_epi32(_mm_and_si128(pairs, _mm_set1_epi8(15)));
+            let valid = _mm512_cmplt_epi32_mask(t, bound);
+            let values = if ETA == 2 {
+                _mm512_permutexvar_epi32(t, eta2)
+            } else {
+                _mm512_sub_epi32(_mm512_set1_epi32(4), t)
+            };
+            let v = _mm512_maskz_compress_epi32(valid, values);
+            // SAFETY: n <= 256, and packed has room for 272 elements.
+            _mm512_storeu_epi32(packed.0.as_mut_ptr().add(n), v);
+            n = (n + valid.count_ones() as usize).min(256);
+        }
+        p.coeffs.copy_from_slice(&packed.0[..256]);
+        use subtle::ConstantTimeEq;
+        bool::from((n as u32).ct_eq(&256))
+    }
+
     backend!(8, "avx2,avx512f");
 }
 
@@ -293,7 +415,30 @@ mod neon {
 
 #[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
-fn has_wide() -> bool {
+pub(super) fn first_block_vl(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
+    #[cfg(feature = "std")]
+    let vl = std::is_x86_feature_detected!("avx512vl");
+    #[cfg(not(feature = "std"))]
+    let vl = cfg!(target_feature = "avx512vl");
+    if !vl || !has_wide() || !super::has_avx2() {
+        return false;
+    }
+    // SAFETY: all three target features checked above.
+    unsafe {
+        avx2::first_block(first, second, out);
+    }
+    true
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::before(1.89)]
+pub(super) fn first_block_vl(_: &[u8], _: &[u8], _: &mut [u8]) -> bool {
+    false
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+pub(super) fn has_wide() -> bool {
     #[cfg(feature = "std")]
     {
         std::is_x86_feature_detected!("avx512f")
@@ -338,6 +483,33 @@ macro_rules! dispatch {
 pub(crate) fn matrix<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut Matrix<K, L>) -> bool {
     dispatch!(matrix(rho, a))
 }
+// Two consecutive attempts fill eight lanes for L=4, or three
+// four-lane batches for L=5. All other widths already fill their
+// batches or require just as many permutations when paired.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn pair_masks(len: usize) -> bool {
+    if !super::has_avx2() {
+        return false;
+    }
+    pair_for_width(len)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+fn pair_for_width(len: usize) -> bool {
+    if has_wide() {
+        len == 4
+    } else {
+        len == 5
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::before(1.89)]
+fn pair_for_width(len: usize) -> bool {
+    len == 5
+}
+
 pub(crate) fn masks(seed: &[u8; 64], base: u16, bits: u32, polys: &mut [Poly]) -> bool {
     dispatch!(masks(seed, base, bits, polys))
 }

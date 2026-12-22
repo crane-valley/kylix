@@ -89,14 +89,8 @@ pub fn lowbits(r: i32, gamma2: i32) -> i32 {
 /// This function is constant-time to prevent timing side-channels.
 #[inline]
 pub fn make_hint(h1: i32, r: i32, gamma2: i32) -> i32 {
-    use subtle::{ConditionallySelectable, ConstantTimeEq};
-
-    let h0 = highbits(r, gamma2);
-
-    // Constant-time comparison: return 1 if h0 != h1, else 0
-    let equal = (h0 as u32).ct_eq(&(h1 as u32));
-    let result = u32::conditional_select(&1u32, &0u32, equal);
-    result as i32
+    let diff = (highbits(r, gamma2) ^ h1) as u32;
+    ((diff | diff.wrapping_neg()) >> 31) as i32
 }
 
 /// UseHint: recover high bits using hint.

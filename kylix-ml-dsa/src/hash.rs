@@ -93,7 +93,7 @@ impl Shake128Xof {
 /// H function with two inputs concatenated.
 pub fn h2(a: &[u8], b: &[u8], output: &mut [u8]) {
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-    if crate::simd::single::hash64(a, b, output) {
+    if crate::simd::single::first_block(a, b, output) {
         return;
     }
     h3(a, b, &[], output);
@@ -120,7 +120,7 @@ fn h_public(parts: &[&[u8]], output: &mut [u8]) {
 pub fn hash_pk(pk: &[u8]) -> [u8; 64] {
     let mut tr = [0u8; 64];
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-    if crate::simd::single::hash64(pk, &[], &mut tr) {
+    if crate::simd::single::first_block(pk, &[], &mut tr) {
         return tr;
     }
     h_public(&[pk], &mut tr);

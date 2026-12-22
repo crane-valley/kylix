@@ -50,9 +50,15 @@ unsafe fn permute(a: &mut [u64; 25]) {
     }
 }
 
-/// Absorb whole u64 words and squeeze 64 bytes from the first block.
-pub(crate) fn hash64(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
-    if first.len() % 8 != 0 || second.len() % 8 != 0 || out.len() != 64 || !available() {
+/// Absorb whole u64 words and squeeze up to one SHAKE256 block.
+pub(crate) fn first_block(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
+    if first.len() % 8 != 0 || second.len() % 8 != 0 || out.len() > 136 || out.len() % 8 != 0 {
+        return false;
+    }
+    if super::xof::first_block_vl(first, second, out) {
+        return true;
+    }
+    if !available() {
         return false;
     }
     let mut state = Zeroizing::new([0u64; 25]);
@@ -85,12 +91,14 @@ fn hash_matches_shake_across_rate_boundaries() {
     for len in [0, 8, 128, 136, 144, 272, 832, 1088, 1312, 1952, 2592] {
         let mut reference = shake::Shake256::default();
         reference.update(&input[..len]);
-        let mut expected = [0; 64];
+        let mut expected = [0; 136];
         reference.finalize_xof().read(&mut expected);
-        let mut result = [0; 64];
-        for split in [0, 64.min(len), len] {
-            if hash64(&input[..split], &input[split..len], &mut result) {
-                assert_eq!(result, expected);
+        let mut result = [0; 136];
+        for size in [64, 128, 136] {
+            for split in [0, 64.min(len), len] {
+                if first_block(&input[..split], &input[split..len], &mut result[..size]) {
+                    assert_eq!(&result[..size], &expected[..size]);
+                }
             }
         }
     }

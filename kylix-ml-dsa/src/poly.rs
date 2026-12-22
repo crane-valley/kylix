@@ -122,19 +122,18 @@ impl Poly {
     pub fn pointwise_mul(&self, other: &Self) -> Self {
         let mut r = Self::zero();
 
-        // Try SIMD optimized path (safe wrapper handles unsafe internally)
-        #[cfg(feature = "simd")]
-        {
-            if crate::simd::pointwise_mul(&mut r.coeffs, &self.coeffs, &other.coeffs) {
-                return r;
-            }
-        }
+        self.pointwise_into(other, &mut r);
+        r
+    }
 
-        // Scalar fallback
+    pub(crate) fn pointwise_into(&self, other: &Self, r: &mut Self) {
+        #[cfg(feature = "simd")]
+        if crate::simd::pointwise_mul(&mut r.coeffs, &self.coeffs, &other.coeffs) {
+            return;
+        }
         for i in 0..N {
             r.coeffs[i] = montgomery_mul(self.coeffs[i], other.coeffs[i]);
         }
-        r
     }
 
     /// Pointwise multiply and accumulate: self += a * b (in NTT domain).

@@ -223,6 +223,20 @@ pub fn pack_z_17(poly: &Poly, out: &mut [u8]) {
 /// Unpack z polynomial (gamma1 = 2^17).
 pub fn unpack_z_17(input: &[u8], poly: &mut Poly) {
     debug_assert_eq!(input.len(), 576);
+    #[cfg(all(
+        feature = "simd",
+        any(
+            target_arch = "x86_64",
+            all(
+                target_arch = "aarch64",
+                target_feature = "neon",
+                target_endian = "little"
+            )
+        )
+    ))]
+    if crate::simd::unpack::z::<18>(input, poly) {
+        return;
+    }
 
     for i in 0..N / 4 {
         poly.coeffs[4 * i] = (input[9 * i] as i32)
@@ -278,6 +292,20 @@ pub fn pack_z_19(poly: &Poly, out: &mut [u8]) {
 /// Unpack z polynomial (gamma1 = 2^19).
 pub fn unpack_z_19(input: &[u8], poly: &mut Poly) {
     debug_assert_eq!(input.len(), 640);
+    #[cfg(all(
+        feature = "simd",
+        any(
+            target_arch = "x86_64",
+            all(
+                target_arch = "aarch64",
+                target_feature = "neon",
+                target_endian = "little"
+            )
+        )
+    ))]
+    if crate::simd::unpack::z::<20>(input, poly) {
+        return;
+    }
 
     for i in 0..N / 4 {
         poly.coeffs[4 * i] = (input[10 * i] as i32)

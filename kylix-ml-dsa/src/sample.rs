@@ -6,7 +6,7 @@ use crate::hash::Shake128Xof;
 use crate::poly::{Poly, N};
 use crate::reduce::Q;
 use kylix_core::hash::Shake256;
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 /// Rejection bound for sampling (23-bit)
 const REJECTION_BOUND: i32 = Q;
@@ -183,37 +183,72 @@ pub fn sample_mask(seed: &[u8; 64], nonce: u16, gamma1_bits: u32, poly: &mut Pol
 /// The remaining coefficients are 0.
 /// The seed length varies by security level (32, 48, or 64 bytes).
 pub fn sample_in_ball(seed: &[u8], tau: usize, poly: &mut Poly) {
-    poly.coeffs.fill(0);
+    let mut buf = Zeroizing::new([0u8; 136]);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::single::first_block(seed, &[], &mut buf[..])
+        && fill_ball(tau, poly, &mut buf, |_| false)
+    {
+        return;
+    }
+    // If the first 128 indices did not suffice, replay the stream from
+    // the start with an unbounded reader. No candidates are discarded.
     let mut hasher = Shake256::new();
     hasher.update(seed);
     let mut xof = hasher.finalize_xof();
+    xof.read(&mut buf[..]);
+    fill_ball(tau, poly, &mut buf, |next| {
+        xof.read(next);
+        true
+    });
+}
 
-    // First 8 bytes give the signs
-    let mut signs = Zeroizing::new([0u8; 8]);
-    xof.read(&mut signs[..]);
-    let mut sign_bits = u64::from_le_bytes(*signs);
-
-    let mut buf = Zeroizing::new([0u8; 1]);
+fn fill_ball(
+    tau: usize,
+    poly: &mut Poly,
+    buf: &mut [u8; 136],
+    mut refill: impl FnMut(&mut [u8]) -> bool,
+) -> bool {
+    poly.coeffs.fill(0);
+    let mut sign_bits = Zeroizing::new(u64::from_le_bytes(core::array::from_fn(|i| buf[i])));
+    let mut pos = 8;
     for i in (N - tau)..N {
-        // Sample j uniformly from [0, i]
         loop {
-            xof.read(&mut buf[..]);
-            let j = buf[0] as usize;
+            if pos == buf.len() {
+                if !refill(buf) {
+                    return false;
+                }
+                pos = 0;
+            }
+            let j = buf[pos] as usize;
+            pos += 1;
             if j <= i {
-                // Swap and set coefficient
                 poly.coeffs[i] = poly.coeffs[j];
-                poly.coeffs[j] = if sign_bits & 1 != 0 { -1 } else { 1 };
-                sign_bits >>= 1;
+                poly.coeffs[j] = 1 - 2 * (*sign_bits as i32 & 1);
+                *sign_bits >>= 1;
                 break;
             }
         }
     }
-    sign_bits.zeroize();
+    true
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn challenge_refill_preserves_signs_and_positions() {
+        let mut p = Poly::zero();
+        let mut block = [255; 136];
+        assert!(!fill_ball(2, &mut p, &mut block, |_| false));
+        assert!(fill_ball(2, &mut p, &mut block, |more| {
+            more.fill(0);
+            true
+        }));
+        assert_eq!(p.coeffs[0], -1);
+        assert_eq!(p.coeffs[255], -1);
+        assert_eq!(p.coeffs.iter().filter(|&&x| x != 0).count(), 2);
+    }
 
     #[test]
     fn test_sample_eta2() {
