@@ -202,6 +202,16 @@ fn centered_norm(polys: &[Poly], bound: i32) -> bool {
     if bound <= 0 {
         return false;
     }
+    #[cfg(all(
+        feature = "simd",
+        any(
+            target_arch = "x86_64",
+            all(target_arch = "aarch64", target_feature = "neon")
+        )
+    ))]
+    if let Some(pass) = crate::simd::norm::check(polys, bound) {
+        return bool::from(pass);
+    }
     let mut failures = 0;
     for poly in polys {
         for &c in &poly.coeffs {
@@ -217,6 +227,23 @@ fn centered_norm(polys: &[Poly], bound: i32) -> bool {
 #[inline]
 fn canonical_sum(x: i32) -> i32 {
     caddq(caddq(x) - Q)
+}
+
+fn expand_masks(seed: &[u8; 64], base: u16, bits: u32, out: &mut [Poly]) {
+    #[cfg(all(
+        feature = "simd",
+        target_endian = "little",
+        any(
+            target_arch = "x86_64",
+            all(target_arch = "aarch64", target_feature = "neon")
+        )
+    ))]
+    if crate::simd::xof::masks(seed, base, bits, out) {
+        return;
+    }
+    for (i, poly) in out.iter_mut().enumerate() {
+        sample_mask(seed, base + i as u16, bits, poly);
+    }
 }
 
 /// Compute MakeHint vector for the signature.
@@ -269,7 +296,7 @@ fn compute_hints<const K: usize, const OMEGA: usize>(
     Some(())
 }
 
-/// Center z coefficients and encode signature: `c_tilde || z || h`.
+/// Encode the accepted, centered z coefficients: `c_tilde || z || h`.
 fn encode_signature<
     const K: usize,
     const L: usize,
@@ -289,31 +316,18 @@ fn encode_signature<
         _ => unreachable!("encode_signature: unsupported gamma1_bits {gamma1_bits}"),
     };
     let sig_size = C_TILDE_BYTES + L * z_bytes + OMEGA + K;
-    let mut sig = Vec::with_capacity(sig_size);
-
-    sig.extend_from_slice(c_tilde);
-
-    // Center and pack z one polynomial at a time to avoid cloning the entire
-    // PolyVecL (up to 7KB for ML-DSA-87). Only a single Poly (1KB) is needed.
-    let mut z_buf = Zeroizing::new([0u8; 640]); // max(576, 640)
-    let mut centered = Zeroizing::new(Poly::zero());
-    for i in 0..L {
-        for j in 0..N {
-            let mut c = z.polys[i].coeffs[j];
-            if c > (Q - 1) / 2 {
-                c -= Q;
-            }
-            centered.coeffs[j] = c;
-        }
+    let mut sig = vec![0u8; sig_size];
+    let (challenge, rest) = sig.split_at_mut(C_TILDE_BYTES);
+    challenge.copy_from_slice(c_tilde);
+    let (packed, hints) = rest.split_at_mut(L * z_bytes);
+    for (poly, dst) in z.polys.iter().zip(packed.chunks_exact_mut(z_bytes)) {
         match gamma1_bits {
-            17 => pack_z_17(&centered, &mut z_buf[..z_bytes]),
-            19 => pack_z_19(&centered, &mut z_buf[..z_bytes]),
+            17 => pack_z_17(poly, dst),
+            19 => pack_z_19(poly, dst),
             _ => unreachable!("encode_signature: unsupported gamma1_bits {gamma1_bits}"),
         }
-        sig.extend_from_slice(&z_buf[..z_bytes]);
     }
-
-    sig.extend_from_slice(&h[..OMEGA + K]);
+    hints.copy_from_slice(h);
     sig
 }
 
@@ -719,28 +733,23 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     let mut t = Zeroizing::new(PolyVecK::<K>::zero());
     a.mul_for_inverse(&s1_ntt, &mut t);
     t.inv_ntt();
-    t.add_assign(&s2);
-    // Power2Round requires t in [0, q). Normalizing before adding s2 (|s2| <= eta)
-    // can leave t in [q, q + eta), so t is frozen only after the addition.
-    t.freeze();
-
-    // 5. Power2Round: (t1, t0) = Power2Round(t)
-    let mut t1 = PolyVecK::<K>::zero();
-    let mut t0 = Zeroizing::new(PolyVecK::<K>::zero());
-
-    for i in 0..K {
-        for j in 0..N {
-            let (t1_j, t0_j) = power2round(t.polys[i].coeffs[j]);
-            t1.polys[i].coeffs[j] = t1_j;
-            t0.polys[i].coeffs[j] = t0_j;
-        }
-    }
-
-    // 6. Pack public key: pk = rho || t1
+    // 5-6. Add s2 before normalizing. The final inverse multiplication
+    // bounds |t| by Q/2 + 20989 and |s2| <= 4, so one caddq suffices.
+    // Keep the low bits in the wiped product buffer.
     let (pk_rho, pk_t1) = pk.split_at_mut(32);
     pk_rho.copy_from_slice(&rho);
-    for (poly, out) in t1.polys.iter().zip(pk_t1.chunks_exact_mut(320)) {
-        pack_t1(poly, out);
+    let mut high = Poly::zero();
+    for ((low, noise), out) in t
+        .polys
+        .iter_mut()
+        .zip(&s2.polys)
+        .zip(pk_t1.chunks_exact_mut(320))
+    {
+        for j in 0..N {
+            let x = caddq(low.coeffs[j] + noise.coeffs[j]);
+            (high.coeffs[j], low.coeffs[j]) = power2round(x);
+        }
+        pack_t1(&high, out);
     }
 
     // 7. Compute tr = H(pk)
@@ -773,7 +782,7 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
         }
     }
 
-    for (poly, out) in t0.polys.iter().zip(sk_t0.chunks_exact_mut(416)) {
+    for (poly, out) in t.polys.iter().zip(sk_t0.chunks_exact_mut(416)) {
         pack_t0(poly, out);
     }
 }
@@ -956,7 +965,13 @@ fn sign_internal<
     let mut h = vec![0u8; OMEGA + K];
     // Fully overwrite the scratch vectors on each retry, then wipe them once on exit.
     let mut y_hat = Zeroizing::new(PolyVecL::<L>::zero());
-    let mut y = Zeroizing::new(PolyVecL::<L>::zero());
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    let paired = crate::simd::xof::pair_masks(L);
+    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
+    let paired = false;
+    // The buffer belongs to this signing call only. Wipe even the unused
+    // second mask when the first attempt succeeds.
+    let mut masks = Zeroizing::new(vec![Poly::zero(); if paired { 2 * L } else { L }]);
     let mut w = Zeroizing::new(PolyVecK::<K>::zero());
     let mut w1 = Zeroizing::new(PolyVecK::<K>::zero());
     let mut z = Zeroizing::new(PolyVecL::<L>::zero());
@@ -969,35 +984,17 @@ fn sign_internal<
             return None;
         }
 
-        // Check the entire nonce range before sampling a batch.
-        mask_nonce::<L>(kappa, L.checked_sub(1)?)?;
-        let base = mask_nonce::<L>(kappa, 0)?;
-        #[cfg(all(
-            feature = "simd",
-            target_endian = "little",
-            any(
-                target_arch = "x86_64",
-                all(target_arch = "aarch64", target_feature = "neon")
-            )
-        ))]
-        let batched = crate::simd::xof::masks(&rho_prime, base, gamma1_bits, &mut y.polys);
-        #[cfg(not(all(
-            feature = "simd",
-            target_endian = "little",
-            any(
-                target_arch = "x86_64",
-                all(target_arch = "aarch64", target_feature = "neon")
-            )
-        )))]
-        let batched = false;
-        if !batched {
-            for i in 0..L {
-                sample_mask(&rho_prime, base + i as u16, gamma1_bits, &mut y.polys[i]);
-            }
+        let offset = if paired && kappa & 1 != 0 { L } else { 0 };
+        if offset == 0 {
+            // Validate every nonce before generating either attempt.
+            mask_nonce::<L>(kappa, masks.len().checked_sub(1)?)?;
+            let base = mask_nonce::<L>(kappa, 0)?;
+            expand_masks(&rho_prime, base, gamma1_bits, &mut masks);
         }
+        let y = &masks[offset..offset + L];
 
         // w = A * NTT(y)
-        for (dst, src) in y_hat.polys.iter_mut().zip(&y.polys) {
+        for (dst, src) in y_hat.polys.iter_mut().zip(y) {
             dst.coeffs.copy_from_slice(&src.coeffs);
         }
         y_hat.ntt();
@@ -1036,7 +1033,7 @@ fn sign_internal<
             let dst = &mut z.polys[i];
             c_hat.pointwise_into(&s1.polys[i], dst);
             dst.inv_ntt();
-            dst.add_assign(&y.polys[i]);
+            dst.add_assign(&y[i]);
         }
         if !centered_norm(&z.polys, GAMMA1 - BETA) {
             kappa += 1;
@@ -1228,6 +1225,21 @@ mod tests {
     }
 
     #[test]
+    fn consecutive_masks_match_independent_attempts() {
+        for (len, bits) in [(4, 17), (5, 19)] {
+            let seed = [83; 64];
+            let base = u16::MAX - (2 * len - 1) as u16;
+            let mut masks = vec![Poly::zero(); 2 * len];
+            expand_masks(&seed, base, bits, &mut masks);
+            for (i, p) in masks.iter().enumerate() {
+                let mut expected = Poly::zero();
+                sample_mask(&seed, base + i as u16, bits, &mut expected);
+                assert_eq!(p.coeffs, expected.coeffs);
+            }
+        }
+    }
+
+    #[test]
     fn centered_decisions_match_canonical_checks() {
         for bound in [0, 1, 95_232 - 78, 261_888 - 196, (1 << 19) - 120] {
             for c in [
@@ -1248,6 +1260,17 @@ mod tests {
         }
         for c in [-Q + 1, -1, 0, 1, Q - 1, Q, 2 * Q - 2] {
             assert_eq!(canonical_sum(c), c.rem_euclid(Q));
+        }
+    }
+
+    #[test]
+    fn norm_checks_every_lane_and_sign() {
+        let mut p = Poly::zero();
+        for i in 0..N {
+            p.coeffs[i] = if i & 1 == 0 { 95_232 } else { -95_232 };
+            assert!(!centered_norm(core::slice::from_ref(&p), 95_232));
+            assert!(centered_norm(core::slice::from_ref(&p), 95_233));
+            p.coeffs[i] = 0;
         }
     }
 

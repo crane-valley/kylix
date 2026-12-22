@@ -241,7 +241,7 @@ mod avx2 {
     // in registers even for a single public key or challenge hash.
     #[rustversion::since(1.89)]
     #[target_feature(enable = "avx2,avx512f,avx512vl")]
-    pub(super) unsafe fn hash64(first: &[u8], second: &[u8], out: &mut [u8]) {
+    pub(super) unsafe fn first_block(first: &[u8], second: &[u8], out: &mut [u8]) {
         let mut a = Zeroizing::new([splat(0); 25]);
         let mut b = Zeroizing::new([splat(0); 25]);
         let mut pos = 0;
@@ -415,7 +415,7 @@ mod neon {
 
 #[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
-pub(super) fn hash64_vl(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
+pub(super) fn first_block_vl(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
     #[cfg(feature = "std")]
     let vl = std::is_x86_feature_detected!("avx512vl");
     #[cfg(not(feature = "std"))]
@@ -425,14 +425,14 @@ pub(super) fn hash64_vl(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
     }
     // SAFETY: all three target features checked above.
     unsafe {
-        avx2::hash64(first, second, out);
+        avx2::first_block(first, second, out);
     }
     true
 }
 
 #[cfg(target_arch = "x86_64")]
 #[rustversion::before(1.89)]
-pub(super) fn hash64_vl(_: &[u8], _: &[u8], _: &mut [u8]) -> bool {
+pub(super) fn first_block_vl(_: &[u8], _: &[u8], _: &mut [u8]) -> bool {
     false
 }
 
@@ -483,6 +483,33 @@ macro_rules! dispatch {
 pub(crate) fn matrix<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut Matrix<K, L>) -> bool {
     dispatch!(matrix(rho, a))
 }
+// Two consecutive attempts fill eight lanes for L=4, or three
+// four-lane batches for L=5. All other widths already fill their
+// batches or require just as many permutations when paired.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn pair_masks(len: usize) -> bool {
+    if !super::has_avx2() {
+        return false;
+    }
+    pair_for_width(len)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+fn pair_for_width(len: usize) -> bool {
+    if has_wide() {
+        len == 4
+    } else {
+        len == 5
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::before(1.89)]
+fn pair_for_width(len: usize) -> bool {
+    len == 5
+}
+
 pub(crate) fn masks(seed: &[u8; 64], base: u16, bits: u32, polys: &mut [Poly]) -> bool {
     dispatch!(masks(seed, base, bits, polys))
 }
