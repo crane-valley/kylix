@@ -43,6 +43,8 @@ mod transform;
 
 #[cfg(target_arch = "x86_64")]
 mod avx512;
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod rounding;
 
 #[cfg(any(
     target_arch = "x86_64",

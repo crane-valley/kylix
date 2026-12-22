@@ -263,6 +263,14 @@ fn compute_hints<const K: usize, const OMEGA: usize>(
     let mut bits = Zeroizing::new([[0u32; N / 32]; K]);
     let mut count = 0;
     for (i, row) in bits.iter_mut().enumerate() {
+        #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+        if crate::simd::rounding::hints(&w.polys[i], &w1.polys[i], &ct0.polys[i], gamma2, row) {
+            count += row
+                .iter()
+                .map(|word| word.count_ones() as usize)
+                .sum::<usize>();
+            continue;
+        }
         for (group, word) in row.iter_mut().enumerate() {
             let mut mask = 0u32;
             for lane in 0..32 {
@@ -1003,15 +1011,20 @@ fn sign_internal<
         w.inv_ntt();
         w.caddq();
 
-        // w1 = HighBits(w)
-        for i in 0..K {
-            for j in 0..N {
-                w1.polys[i].coeffs[j] = highbits(w.polys[i].coeffs[j], GAMMA2);
+        // Retain HighBits(w) for MakeHint and encode the same values for H.
+        for ((src, poly), out) in w
+            .polys
+            .iter()
+            .zip(&mut w1.polys)
+            .zip(w1_encoded.chunks_exact_mut(stride))
+        {
+            #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+            if crate::simd::rounding::encode::<GAMMA2>(src, poly, out) {
+                continue;
             }
-        }
-
-        // c_tilde = H(mu || w1Encode(w1))
-        for (poly, out) in w1.polys.iter().zip(w1_encoded.chunks_exact_mut(stride)) {
+            for (dst, &x) in poly.coeffs.iter_mut().zip(&src.coeffs) {
+                *dst = highbits(x, GAMMA2);
+            }
             pack_w1(poly, GAMMA2, out);
         }
 
@@ -1045,6 +1058,10 @@ fn sign_internal<
             let dst = &mut r0.polys[i];
             c_hat.pointwise_into(&s2.polys[i], dst);
             dst.inv_ntt();
+            #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+            if crate::simd::rounding::subtract_low::<GAMMA2>(&mut w.polys[i], dst) {
+                continue;
+            }
             for (v, x) in w.polys[i].coeffs.iter_mut().zip(&mut dst.coeffs) {
                 *v = canonical_sum(*v - *x);
                 *x = lowbits(*v, GAMMA2);
