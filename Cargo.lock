@@ -306,6 +306,7 @@ dependencies = [
  "proptest",
  "rand",
  "rand_core",
+ "rustversion",
  "serde",
  "serde_json",
  "sha2",

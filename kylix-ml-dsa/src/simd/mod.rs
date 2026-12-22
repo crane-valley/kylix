@@ -20,9 +20,27 @@
 
 use crate::poly::N;
 
+#[cfg(all(
+    feature = "simd",
+    target_endian = "little",
+    any(
+        target_arch = "x86_64",
+        all(target_arch = "aarch64", target_feature = "neon")
+    )
+))]
+pub(crate) mod xof;
+
+#[cfg(any(
+    target_arch = "x86_64",
+    all(target_arch = "aarch64", target_feature = "neon")
+))]
+mod transform;
+
 // Platform-specific implementations
 #[cfg(target_arch = "x86_64")]
 mod avx2;
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod single;
 
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 mod neon;

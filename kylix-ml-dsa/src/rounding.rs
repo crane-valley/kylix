@@ -83,18 +83,15 @@ pub fn lowbits(r: i32, gamma2: i32) -> i32 {
 
 /// MakeHint: compute hint bit per FIPS 204 Algorithm 14.
 ///
-/// Returns 1 if HighBits(r) ≠ HighBits(r + z), else 0.
+/// Compare HighBits(r) with the supplied h1 = HighBits(r + z).
 /// This indicates whether adding z to r would change the high bits.
 ///
 /// This function is constant-time to prevent timing side-channels.
 #[inline]
-pub fn make_hint(z: i32, r: i32, gamma2: i32) -> i32 {
-    use crate::reduce::freeze;
+pub fn make_hint(h1: i32, r: i32, gamma2: i32) -> i32 {
     use subtle::{ConditionallySelectable, ConstantTimeEq};
 
     let h0 = highbits(r, gamma2);
-    // Need to reduce r + z to [0, q-1] before computing highbits
-    let h1 = highbits(freeze(r + z), gamma2);
 
     // Constant-time comparison: return 1 if h0 != h1, else 0
     let equal = (h0 as u32).ct_eq(&(h1 as u32));

@@ -210,7 +210,13 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
     pub fn mul_vec(&self, s: &PolyVecL<L>) -> PolyVecK<K> {
         let mut t = PolyVecK::zero();
 
+        self.mul_vec_into(s, &mut t);
+        t
+    }
+
+    pub(crate) fn mul_vec_into(&self, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
         for i in 0..K {
+            t.polys[i].coeffs.fill(0);
             for j in 0..L {
                 pointwise_acc(
                     &mut t.polys[i].coeffs,
@@ -219,8 +225,6 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
                 );
             }
         }
-
-        t
     }
 }
 
