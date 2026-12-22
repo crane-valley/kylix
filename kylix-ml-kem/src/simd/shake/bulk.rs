@@ -1,5 +1,5 @@
 //! Four independent AVX2 sponges. Only public matrix lanes reach rejection sampling.
-use super::{absorb_seed, mixed, permute, reject, Poly, State, Word, N, XOF_BLOCK_BYTES};
+use super::{absorb_seed, mixed, reject, rows::permute, Poly, State, Word, N, XOF_BLOCK_BYTES};
 use core::arch::x86_64::*;
 
 #[inline(always)]
@@ -132,77 +132,79 @@ unsafe fn prepare<const K: usize, const P: usize>(
     };
     let mut a = core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
     let polys = a.as_flattened_mut();
-    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
-    for group in 0..4 {
-        let base = group * P;
-        // Preserve the low hash lanes while starting P new public A^T streams.
-        let mut suffix = [0; 4];
-        for (i, value) in suffix[4 - P..].iter_mut().enumerate() {
-            let index = base + i;
-            *value = 0x1f0000 | (index / 4) as u64 | (((index % 4) as u64) << 8);
-        }
-        for (i, word) in state.iter_mut().enumerate() {
-            let value = match i {
-                0..=3 => _mm256_set1_epi64x(read_word(&rho[8 * i..8 * i + 8]) as i64),
-                4 => super::pack(suffix),
-                20 => _mm256_set1_epi64x(i64::MIN),
-                _ => _mm256_setzero_si256(),
-            };
-            *word = if P == 2 {
-                _mm256_blend_epi32::<0xf0>(*word, value)
-            } else {
-                _mm256_blend_epi32::<0xfc>(*word, value)
-            };
-        }
-        let mut counts = [0; P];
-        for block in 3 * group..3 * group + 3 {
-            for (i, word) in state[..RATE / 8].iter_mut().enumerate() {
-                let offset = block * RATE + 8 * i;
-                let h_word = match offset {
-                    0..EK_BYTES => read_word(&ek[offset..offset + 8]),
-                    EK_BYTES => 0x06,
-                    _ => 0,
-                };
-                let j_word = if let Some((z, c, _)) = &rejection {
-                    match offset {
-                        0..32 => read_word(&z[offset..offset + 8]),
-                        32..J_BYTES => read_word(&c[offset - 32..][..8]),
-                        J_BYTES => 0x1f,
-                        _ => 0,
-                    }
-                } else {
-                    0
-                };
-                *word = xor(*word, pair_words(h_word, j_word));
-            }
-            if block == 11 {
-                let pad = 1 << 63;
-                state[16] = xor(state[16], pair_words(pad, if P == 2 { pad } else { 0 }));
-            }
-            permute(&mut state);
-            sample(&state, &mut polys[base..base + P], &mut counts);
-        }
-        // A public stream may need more than three blocks. Restart just
-        // that polynomial without duplicating or advancing the secret sponge.
-        for (i, n) in counts.into_iter().enumerate() {
-            if n < N {
+    let mut h = [0; 32];
+    {
+        let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
+        for group in 0..4 {
+            let base = group * P;
+            // Preserve the low hash lanes while starting P new public A^T streams.
+            let mut suffix = [0; 4];
+            for (i, value) in suffix[4 - P..].iter_mut().enumerate() {
                 let index = base + i;
-                let (row, col) = ((index / 4) as u8, (index % 4) as u8);
-                if single::available() {
-                    single::sample(rho, col, row, &mut polys[index]);
+                *value = 0x1f0000 | (index / 4) as u64 | (((index % 4) as u64) << 8);
+            }
+            for (i, word) in state.iter_mut().enumerate() {
+                let value = match i {
+                    0..=3 => _mm256_set1_epi64x(read_word(&rho[8 * i..8 * i + 8]) as i64),
+                    4 => super::pack(suffix),
+                    20 => _mm256_set1_epi64x(i64::MIN),
+                    _ => _mm256_setzero_si256(),
+                };
+                *word = if P == 2 {
+                    _mm256_blend_epi32::<0xf0>(*word, value)
                 } else {
-                    polys[index] = crate::sample::sample_ntt_from_seed(rho, col, row);
+                    _mm256_blend_epi32::<0xfc>(*word, value)
+                };
+            }
+            let mut counts = [0; P];
+            for block in 3 * group..3 * group + 3 {
+                for (i, word) in state[..RATE / 8].iter_mut().enumerate() {
+                    let offset = block * RATE + 8 * i;
+                    let h_word = match offset {
+                        0..EK_BYTES => read_word(&ek[offset..offset + 8]),
+                        EK_BYTES => 0x06,
+                        _ => 0,
+                    };
+                    let j_word = if let Some((z, c, _)) = &rejection {
+                        match offset {
+                            0..32 => read_word(&z[offset..offset + 8]),
+                            32..J_BYTES => read_word(&c[offset - 32..][..8]),
+                            J_BYTES => 0x1f,
+                            _ => 0,
+                        }
+                    } else {
+                        0
+                    };
+                    *word = xor(*word, pair_words(h_word, j_word));
+                }
+                if block == 11 {
+                    let pad = 1 << 63;
+                    state[16] = xor(state[16], pair_words(pad, if P == 2 { pad } else { 0 }));
+                }
+                permute(&mut state);
+                sample(&state, &mut polys[base..base + P], &mut counts);
+            }
+            // A public stream may need more than three blocks. Restart just
+            // that polynomial without duplicating or advancing the secret sponge.
+            for (i, n) in counts.into_iter().enumerate() {
+                if n < N {
+                    let index = base + i;
+                    let (row, col) = ((index / 4) as u8, (index % 4) as u8);
+                    if single::available() {
+                        single::sample(rho, col, row, &mut polys[index]);
+                    } else {
+                        polys[index] = crate::sample::sample_ntt_from_seed(rho, col, row);
+                    }
                 }
             }
         }
-    }
-    let mut h = [0; 32];
-    for (dst, &word) in h.chunks_exact_mut(8).zip(state.iter()) {
-        dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());
-    }
-    if let Some((_, _, j)) = rejection {
-        for (dst, &word) in j.chunks_exact_mut(8).zip(state.iter()) {
-            dst.copy_from_slice(&_mm256_extract_epi64::<1>(word).to_le_bytes());
+        for (dst, &word) in h.chunks_exact_mut(8).zip(state.iter()) {
+            dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());
+        }
+        if let Some((_, _, j)) = rejection {
+            for (dst, &word) in j.chunks_exact_mut(8).zip(state.iter()) {
+                dst.copy_from_slice(&_mm256_extract_epi64::<1>(word).to_le_bytes());
+            }
         }
     }
     matrix::<4>(rho, true, 4 * P, &mut polys[4 * P..]);
@@ -215,6 +217,63 @@ mod tests {
     use crate::hash::{hash_j, Xof};
     use crate::sample::{sample_block, sample_ntt_from_seed};
     use sha3::{Digest, Sha3_256};
+
+    #[test]
+    fn full_matrix_batches_match_non_transposed_streams() {
+        if !crate::simd::has_avx2() {
+            return;
+        }
+        fn check<const K: usize>() {
+            let rho = [0x37; 32];
+            let mut a: [[Poly; K]; K] =
+                core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
+            // SAFETY: the caller checked AVX2. Only complete batches are consumed.
+            unsafe { matrix::<K>(&rho, false, 0, a.as_flattened_mut()) };
+            for (i, poly) in a.as_flattened().iter().enumerate() {
+                if i < K * K / 4 * 4 {
+                    let reference = sample_ntt_from_seed(&rho, (i / K) as u8, (i % K) as u8);
+                    assert_eq!(poly.coeffs, reference.coeffs);
+                } else {
+                    assert_eq!(poly.coeffs, [0; N]);
+                }
+            }
+        }
+        check::<2>();
+        check::<3>();
+        check::<4>();
+    }
+
+    #[test]
+    fn full_and_partial_noise_batches_match_scalar_cbd() {
+        if !crate::simd::has_avx2() {
+            return;
+        }
+        let bytes: [[u8; 128]; 4] =
+            core::array::from_fn(|lane| core::array::from_fn(|i| (i * 17 + lane * 31) as u8));
+        let mut words = [[0; 4]; 25];
+        for (i, word) in words[..16].iter_mut().enumerate() {
+            *word =
+                core::array::from_fn(|lane| super::super::read_word(&bytes[lane][8 * i..][..8]));
+        }
+        for count in 1..=4 {
+            let mut polys: [Poly; 4] = core::array::from_fn(|_| Poly::new());
+            let mut dst = polys[..count].iter_mut();
+            // SAFETY: AVX2 checked above. Each active lane owns a distinct polynomial.
+            unsafe {
+                noise(
+                    &words.map(|w| super::super::pack(w)),
+                    core::array::from_fn(|_| dst.next()),
+                )
+            };
+            for (lane, poly) in polys.iter().enumerate() {
+                let mut reference = Poly::new();
+                if lane < count {
+                    crate::poly::poly_cbd(2, &bytes[lane], &mut reference);
+                }
+                assert_eq!(poly.coeffs, reference.coeffs);
+            }
+        }
+    }
 
     #[test]
     fn fused_hashes_and_transposed_matrix_match_scalar() {
