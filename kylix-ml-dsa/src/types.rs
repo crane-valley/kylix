@@ -17,9 +17,24 @@ macro_rules! define_dsa_types {
         L: $L:expr
     ) => {
         /// Signing key (secret key).
-        #[derive(Clone, Zeroize, ZeroizeOnDrop)]
+        #[derive(Clone)]
         pub struct SigningKey {
             bytes: [u8; $sk_size],
+        }
+
+        impl ZeroizeOnDrop for SigningKey {}
+
+        impl Drop for SigningKey {
+            fn drop(&mut self) {
+                self.zeroize();
+            }
+        }
+
+        impl Zeroize for SigningKey {
+            fn zeroize(&mut self) {
+                // As in ML-KEM, wipe the full key slice with one optimization barrier.
+                self.bytes.as_mut_slice().zeroize();
+            }
         }
 
         ::kylix_core::impl_fixed_bytes!(
@@ -147,10 +162,10 @@ macro_rules! define_ml_dsa_variant {
             let mut xi = Zeroizing::new([0u8; 32]);
             rng.fill_bytes(&mut *xi);
 
-            let mut sk = Zeroizing::new([0u8; SK_BYTES]);
+            let mut sk = SigningKey {bytes: [0u8; SK_BYTES]};
             let mut pk = [0u8; PK_BYTES];
-            ml_dsa_keygen_into::<K, L, ETA>(&xi, &mut *sk, &mut pk);
-            (SigningKey { bytes: *sk }, VerificationKey { bytes: pk })
+            ml_dsa_keygen_into::<K, L, ETA>(&xi, &mut sk.bytes, &mut pk);
+            (SigningKey { bytes: sk.bytes }, VerificationKey { bytes: pk })
         }
 
         impl Signer for $variant_name {
@@ -244,6 +259,13 @@ macro_rules! define_ml_dsa_variant {
             use crate::sign::ml_dsa_verify;
             #[cfg(not(feature = "std"))]
             use alloc::{format, vec::Vec};
+
+            #[test]
+            fn wipe_clears_entire_signing_key() {
+                let mut sk = SigningKey { bytes: [0xa5; SK_BYTES] };
+                sk.zeroize();
+                assert!(sk.as_bytes().iter().all(|&b| b == 0));
+            }
 
             #[test]
             fn test_key_sizes() {

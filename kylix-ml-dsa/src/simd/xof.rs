@@ -11,7 +11,7 @@ use crate::polyvec::Matrix;
 use crate::sample::{sample_eta, sample_ntt};
 use zeroize::Zeroizing;
 
-const RC: [u64; 24] = [
+pub(super) const RC: [u64; 24] = [
     0x0000000000000001,
     0x0000000000008082,
     0x800000000000808a,
@@ -110,7 +110,21 @@ macro_rules! backend {
                     round(&a,&mut b,rc[0]);
                     round(&b,&mut a,rc[1]);
                 }
-                for j in 0..RATE {
+                // Transpose full vector groups before extracting the rate tail.
+                #[cfg(target_arch="x86_64")]
+                let first = {
+                    let end=RATE/W*W;
+                    for pos in (0..end).step_by(W) {
+                        transpose(&a[pos..pos+W], |lane,word| {
+                            // SAFETY: the entire group fits within this lane's rate.
+                            out[lane][block][pos..].as_mut_ptr().cast::<Word>().write_unaligned(word);
+                        });
+                    }
+                    end
+                };
+                #[cfg(target_arch="aarch64")]
+                let first = 0;
+                for j in first..RATE {
                     let w = core::mem::transmute::<Word, [u64; W]>(a[j]);
                     for lane in 0..W {
                         out[lane][block][j] = w[lane];
@@ -195,6 +209,18 @@ mod avx2 {
     unsafe fn chi(a: Word, b: Word, c: Word) -> Word {
         xor(a, _mm256_andnot_si256(b, c))
     }
+    #[inline(always)]
+    unsafe fn transpose(words: &[Word], mut emit: impl FnMut(usize, Word)) {
+        let a = _mm256_unpacklo_epi64(words[0], words[1]);
+        let b = _mm256_unpackhi_epi64(words[0], words[1]);
+        let c = _mm256_unpacklo_epi64(words[2], words[3]);
+        let d = _mm256_unpackhi_epi64(words[2], words[3]);
+        emit(0, _mm256_permute2x128_si256::<0x20>(a, c));
+        emit(1, _mm256_permute2x128_si256::<0x20>(b, d));
+        emit(2, _mm256_permute2x128_si256::<0x31>(a, c));
+        emit(3, _mm256_permute2x128_si256::<0x31>(b, d));
+    }
+
     backend!(4, "avx2");
 }
 
@@ -212,6 +238,31 @@ mod wide {
     unsafe fn chi(a: Word, b: Word, c: Word) -> Word {
         _mm512_ternarylogic_epi64::<0xd2>(a, b, c)
     }
+    // Transpose eight words from each of eight sponges at a time. The
+    // first shuffle groups lanes modulo four, the second separates them.
+    // SAFETY: inline only inside AVX-512F functions, with eight state words.
+    #[inline(always)]
+    unsafe fn transpose(a: &[__m512i], mut store: impl FnMut(usize, __m512i)) {
+        for odd in 0..2 {
+            let pair = |i: usize| {
+                if odd == 0 {
+                    _mm512_unpacklo_epi64(a[i], a[i + 1])
+                } else {
+                    _mm512_unpackhi_epi64(a[i], a[i + 1])
+                }
+            };
+            let (p, q, r, t) = (pair(0), pair(2), pair(4), pair(6));
+            let x = _mm512_shuffle_i64x2::<0x88>(p, q);
+            let y = _mm512_shuffle_i64x2::<0x88>(r, t);
+            store(odd, _mm512_shuffle_i64x2::<0x88>(x, y));
+            store(odd + 4, _mm512_shuffle_i64x2::<0xdd>(x, y));
+            let x = _mm512_shuffle_i64x2::<0xdd>(p, q);
+            let y = _mm512_shuffle_i64x2::<0xdd>(r, t);
+            store(odd + 2, _mm512_shuffle_i64x2::<0x88>(x, y));
+            store(odd + 6, _mm512_shuffle_i64x2::<0xdd>(x, y));
+        }
+    }
+
     backend!(8, "avx2,avx512f");
 }
 

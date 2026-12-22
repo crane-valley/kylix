@@ -101,6 +101,7 @@ fn validate_hints<const K: usize, const OMEGA: usize>(h: &[u8]) -> Option<usize>
 ///
 /// # Preconditions
 ///
+/// `w_prime` must contain canonical coefficients, as produced by `caddq` after the inverse NTT.
 /// `h` must be a validated, canonically encoded hint slice of length `OMEGA + K`
 /// (as verified by [`validate_hints`]). Hint positions must be strictly increasing
 /// within each polynomial partition.
@@ -116,12 +117,12 @@ fn apply_hints<const K: usize, const OMEGA: usize>(
         let src = &w_prime.polys[i].coeffs;
         let dst = &mut w1_prime.polys[i].coeffs;
         for (out, &c) in dst.iter_mut().zip(src) {
-            *out = highbits(freeze(c), gamma2);
+            *out = highbits(c, gamma2);
         }
         // Only public, validated hint positions require the low bits.
         for &index in &h[hint_idx..end] {
             let j = index as usize;
-            dst[j] = use_hint(1, freeze(src[j]), gamma2);
+            dst[j] = use_hint(1, src[j], gamma2);
         }
         hint_idx = end;
     }
@@ -196,6 +197,7 @@ fn mask_nonce<const L: usize>(kappa: u32, poly_index: usize) -> Option<u16> {
 /// on success, or `None` if too many hints (caller should retry with a new mask).
 fn compute_hints<const K: usize, const OMEGA: usize>(
     w: &PolyVecK<K>,
+    w1: &PolyVecK<K>,
     cs2: &PolyVecK<K>,
     ct0: &PolyVecK<K>,
     gamma2: i32,
@@ -210,11 +212,8 @@ fn compute_hints<const K: usize, const OMEGA: usize>(
             // w' = w - cs2 + ct0 (what verify will compute)
             let w_prime = w.polys[i].coeffs[j] - cs2.polys[i].coeffs[j] + ct0.polys[i].coeffs[j];
 
-            // FIPS 204: MakeHint(z, r) returns 1 if HighBits(r) ≠ HighBits(r+z)
-            // We want hint=1 when HighBits(w') ≠ HighBits(w)
-            // With r = w', r + z = w, so z = w - w' = cs2 - ct0
-            let hint_z = cs2.polys[i].coeffs[j] - ct0.polys[i].coeffs[j];
-            let hint = make_hint(freeze(hint_z), freeze(w_prime), gamma2);
+            // HighBits(w) was already computed for the challenge hash.
+            let hint = make_hint(w1.polys[i].coeffs[j], freeze(w_prime), gamma2);
             if hint != 0 {
                 if hint_count >= OMEGA {
                     return None;
@@ -1036,7 +1035,7 @@ fn sign_internal<
         }
 
         // Compute hints
-        if compute_hints::<K, OMEGA>(&w, &cs2, &ct0, GAMMA2, &mut h).is_none() {
+        if compute_hints::<K, OMEGA>(&w, &w1, &cs2, &ct0, GAMMA2, &mut h).is_none() {
             kappa += 1;
             continue;
         }

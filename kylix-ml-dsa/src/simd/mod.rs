@@ -39,6 +39,8 @@ mod transform;
 // Platform-specific implementations
 #[cfg(target_arch = "x86_64")]
 mod avx2;
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod single;
 
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 mod neon;
