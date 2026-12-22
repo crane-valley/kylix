@@ -410,11 +410,22 @@ mod tests {
     use super::*;
     use crate::sample::sample_mask;
 
-    fn check<const K: usize, const L: usize, const ETA: usize>(bits: u32) {
+    fn check<const K: usize, const L: usize, const ETA: usize>(bits: u32, force_avx2: bool) {
+        // Exercise the four-lane implementation even when dispatch selects eight lanes.
+        #[cfg(target_arch = "x86_64")]
+        if !crate::simd::has_avx2() {
+            return;
+        }
+        #[cfg(target_arch = "aarch64")]
+        assert!(!force_avx2);
         let rho = core::array::from_fn(|i| (i * 7) as u8);
         let mut a = Matrix::<K, L>::zero();
-        if !matrix(&rho, &mut a) {
-            return;
+        assert!(matrix(&rho, &mut a));
+        #[cfg(target_arch = "x86_64")]
+        if force_avx2 {
+            a = Matrix::zero();
+            // SAFETY: AVX2 was detected above.
+            unsafe { avx2::matrix(&rho, &mut a) };
         }
         for i in 0..K {
             for j in 0..L {
@@ -424,16 +435,40 @@ mod tests {
         }
         let mut x: [Poly; L] = core::array::from_fn(|_| Poly::zero());
         let mut y: [Poly; K] = core::array::from_fn(|_| Poly::zero());
-        for tag in [0, 1, 78, 255] {
-            let seed = core::array::from_fn(|i| (i as u8).wrapping_add(tag));
-            assert!(noise::<ETA>(&seed, &mut x, &mut y));
+        // For ETA=4, nonce 7 accepts only 249 nibbles from the first
+        // two blocks. This exercises the fallback in the second vector.
+        let mut short_seed = [0u8; 64];
+        short_seed[..4].copy_from_slice(&25_145u32.to_le_bytes());
+        for seed in [
+            short_seed,
+            [0; 64],
+            core::array::from_fn(|i| i as u8),
+            [255; 64],
+        ] {
+            if force_avx2 {
+                #[cfg(target_arch = "x86_64")]
+                // SAFETY: AVX2 was detected above.
+                unsafe {
+                    avx2::noise::<ETA>(&seed, &mut x, &mut y);
+                }
+            } else {
+                assert!(noise::<ETA>(&seed, &mut x, &mut y));
+            }
             for (nonce, p) in x.iter().chain(&y).enumerate() {
                 let mut expected = Poly::zero();
                 sample_eta::<ETA>(&seed, nonce as u16, &mut expected);
                 assert_eq!(p.coeffs, expected.coeffs);
             }
             for base in [0, 254, u16::MAX - (L - 1) as u16] {
-                assert!(masks(&seed, base, bits, &mut x));
+                if force_avx2 {
+                    #[cfg(target_arch = "x86_64")]
+                    // SAFETY: AVX2 was detected above.
+                    unsafe {
+                        avx2::masks(&seed, base, bits, &mut x);
+                    }
+                } else {
+                    assert!(masks(&seed, base, bits, &mut x));
+                }
                 for (lane, p) in x.iter().enumerate() {
                     let mut expected = Poly::zero();
                     sample_mask(&seed, base + lane as u16, bits, &mut expected);
@@ -445,9 +480,17 @@ mod tests {
 
     #[test]
     fn batches_match_scalar_including_partial_vectors() {
-        check::<4, 4, 2>(17);
-        check::<6, 5, 4>(19);
-        check::<8, 7, 2>(19);
+        check::<4, 4, 2>(17, false);
+        check::<6, 5, 4>(19, false);
+        check::<8, 7, 2>(19, false);
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn four_lane_batches_match_scalar_even_on_wide_hosts() {
+        check::<4, 4, 2>(17, true);
+        check::<6, 5, 4>(19, true);
+        check::<8, 7, 2>(19, true);
     }
 
     #[test]
