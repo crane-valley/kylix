@@ -87,6 +87,11 @@ pub(super) mod wide;
 pub(super) mod single;
 
 #[cfg(target_arch = "x86_64")]
+pub(super) mod bulk;
+#[cfg(target_arch = "x86_64")]
+mod rows;
+
+#[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
 #[target_feature(enable = "avx2,avx512f,avx512vl")]
 unsafe fn permute_vl(a: &mut State) {
@@ -114,7 +119,7 @@ unsafe fn permute(a: &mut State) {
     if has_vl() {
         permute_vl(a);
     } else {
-        permute_rounds(a);
+        rows::permute(a);
     }
 }
 
@@ -122,7 +127,7 @@ unsafe fn permute(a: &mut State) {
 #[rustversion::before(1.89)]
 #[target_feature(enable = "avx2")]
 unsafe fn permute(a: &mut State) {
-    permute_rounds(a);
+    rows::permute(a);
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -134,6 +139,7 @@ unsafe fn permute(a: &mut State) {
 // Inlining into the AVX-512VL entry point gives the compiler 32 registers,
 // native rotates and ternary logic without changing the four-lane layout.
 // FIPS 202, Algorithms 1-5. The rho/pi cycle uses immediate rotations.
+#[cfg_attr(target_arch = "x86_64", rustversion::since(1.89))]
 #[inline(always)]
 unsafe fn permute_rounds(a: &mut State) {
     for rc in RC {
@@ -341,6 +347,11 @@ pub(super) unsafe fn matrix<const K: usize>(
     } else {
         None
     };
+    #[cfg(target_arch = "x86_64")]
+    if !has_vl() {
+        bulk::matrix::<K>(rho, transpose, 0, out.as_flattened_mut());
+        base = (K * K / WIDTH) * WIDTH;
+    }
     while base + WIDTH <= K * K {
         let mut state = [pack([0; WIDTH]); 25];
         absorb_seed(&mut state, rho);
@@ -667,6 +678,15 @@ pub(super) unsafe fn noise(
         }));
         state[16] = pack([1 << 63; WIDTH]);
         permute(&mut state);
+        #[cfg(target_arch = "x86_64")]
+        if !has_vl() {
+            bulk::noise(
+                &state,
+                [Some(poly), polys.next(), polys.next(), polys.next()],
+            );
+            base += WIDTH;
+            continue;
+        }
         for (i, dst) in core::iter::once(poly)
             .chain(polys.by_ref().take(WIDTH - 1))
             .enumerate()
