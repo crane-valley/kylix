@@ -20,6 +20,78 @@ pub(crate) fn product<const K: usize, const L: usize>(
 }
 
 #[cfg(target_arch = "x86_64")]
+#[rustversion::before(1.89)]
+pub(crate) fn verify<const K: usize, const L: usize>(
+    _: &Matrix<K, L>,
+    _: &PolyVecL<L>,
+    _: &crate::poly::Poly,
+    _: &PolyVecK<K>,
+    _: &mut PolyVecK<K>,
+) -> bool {
+    false
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+pub(crate) fn verify<const K: usize, const L: usize>(
+    a: &Matrix<K, L>,
+    z: &PolyVecL<L>,
+    c: &crate::poly::Poly,
+    t1: &PolyVecK<K>,
+    w: &mut PolyVecK<K>,
+) -> bool {
+    if !super::xof::has_wide() {
+        return false;
+    }
+    // SAFETY: AVX-512F detected. All operands have N coefficients per polynomial.
+    unsafe { verify_wide(a, z, c, t1, w) };
+    true
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+#[target_feature(enable = "avx512f")]
+unsafe fn verify_wide<const K: usize, const L: usize>(
+    a: &Matrix<K, L>,
+    z: &PolyVecL<L>,
+    c: &crate::poly::Poly,
+    t1: &PolyVecK<K>,
+    w: &mut PolyVecK<K>,
+) {
+    use core::arch::x86_64::*;
+    let q = _mm512_set1_epi32(Q);
+    let inv = _mm512_set1_epi32(QINV);
+    for ((row, key), out) in a.rows.iter().zip(&t1.polys).zip(&mut w.polys) {
+        for i in (0..N).step_by(16) {
+            let mut even = _mm512_setzero_si512();
+            let mut odd = even;
+            for (x, y) in row.polys.iter().zip(&z.polys) {
+                let x = _mm512_loadu_epi32(x.coeffs.as_ptr().add(i));
+                let y = _mm512_loadu_epi32(y.coeffs.as_ptr().add(i));
+                even = _mm512_add_epi64(even, _mm512_mul_epi32(x, y));
+                odd = _mm512_add_epi64(
+                    odd,
+                    _mm512_mul_epi32(_mm512_srli_epi64::<32>(x), _mm512_srli_epi64::<32>(y)),
+                );
+            }
+            let x = _mm512_loadu_epi32(c.coeffs.as_ptr().add(i));
+            let y = _mm512_loadu_epi32(key.coeffs.as_ptr().add(i));
+            even = _mm512_sub_epi64(even, _mm512_mul_epi32(x, y));
+            odd = _mm512_sub_epi64(
+                odd,
+                _mm512_mul_epi32(_mm512_srli_epi64::<32>(x), _mm512_srli_epi64::<32>(y)),
+            );
+            let low = _mm512_mask_blend_epi32(0xaaaa, even, _mm512_slli_epi64::<32>(odd));
+            let u = _mm512_mullo_epi32(low, inv);
+            even = _mm512_sub_epi64(even, _mm512_mul_epi32(u, q));
+            odd = _mm512_sub_epi64(odd, _mm512_mul_epi32(_mm512_srli_epi64::<32>(u), q));
+            let value = _mm512_mask_blend_epi32(0xaaaa, _mm512_srli_epi64::<32>(even), odd);
+            _mm512_storeu_epi32(out.coeffs.as_mut_ptr().add(i), value);
+        }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 unsafe fn inner<const K: usize, const L: usize>(
     a: &Matrix<K, L>,

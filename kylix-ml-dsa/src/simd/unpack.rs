@@ -1,6 +1,46 @@
-//! Decode eight consecutive 18-bit or 20-bit coefficients.
+//! Decode 10-bit public-key or 18/20-bit signature coefficients.
 //! Two overlapping 16-byte reads stay inside each 18- or 20-byte group.
 use crate::poly::{Poly, N};
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn scaled_t1(input: &[u8], poly: &mut Poly) -> bool {
+    assert_eq!(input.len(), N * 10 / 8);
+    if !super::has_avx2() {
+        return false;
+    }
+    // SAFETY: AVX2 detected. Each 20-byte block produces 16 coefficients.
+    unsafe { scaled_t1_avx2(input, poly) };
+    true
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn scaled_t1_avx2(input: &[u8], poly: &mut Poly) {
+    use core::arch::x86_64::*;
+    // The second load starts four bytes into the block. Its first
+    // coefficient starts at byte ten, hence shuffle index six.
+    let pairs = _mm256_setr_epi8(
+        0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 6, 7, 7, 8, 8, 9, 9, 10, 11, 12, 12, 13,
+        13, 14, 14, 15,
+    );
+    // Align fields starting at bits 0, 2, 4, 6 to bits 6..15 of each
+    // word. Widen unsigned before applying the remaining D - 6 bits.
+    let align = _mm256_setr_epi16(64, 16, 4, 1, 64, 16, 4, 1, 64, 16, 4, 1, 64, 16, 4, 1);
+    const SHIFT: i32 = crate::rounding::D as i32 - 6;
+    for (src, dst) in input.chunks_exact(20).zip(poly.coeffs.chunks_exact_mut(16)) {
+        let lo = _mm_loadu_si128(src.as_ptr().cast());
+        let hi = _mm_loadu_si128(src.as_ptr().add(4).cast());
+        let x = _mm256_shuffle_epi8(_mm256_set_m128i(hi, lo), pairs);
+        let words = _mm256_and_si256(_mm256_mullo_epi16(x, align), _mm256_set1_epi16(-64));
+        let a = _mm256_cvtepu16_epi32(_mm256_castsi256_si128(words));
+        let b = _mm256_cvtepu16_epi32(_mm256_extracti128_si256::<1>(words));
+        _mm256_storeu_si256(dst.as_mut_ptr().cast(), _mm256_slli_epi32::<SHIFT>(a));
+        _mm256_storeu_si256(
+            dst.as_mut_ptr().add(8).cast(),
+            _mm256_slli_epi32::<SHIFT>(b),
+        );
+    }
+}
 
 pub(crate) fn z<const BITS: usize>(input: &[u8], poly: &mut Poly) -> bool {
     const { assert!(BITS == 18 || BITS == 20) };

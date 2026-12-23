@@ -233,6 +233,29 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
         t.reduce();
     }
 
+    /// Compute A*z - c*t1 for verification, with all inputs in NTT form.
+    /// ExpandA gives |A| < Q and the transforms of z, c and the scaled
+    /// public key have magnitude below 9Q. The fused sum is bounded by
+    /// (7*9 + 9*9) Q^2 < 2^31 Q, so one Montgomery reduction suffices
+    /// to put each coefficient in (-Q, Q) before the inverse transform.
+    pub(crate) fn mul_for_verify(
+        &self,
+        z: &PolyVecL<L>,
+        c: &Poly,
+        t1: &PolyVecK<K>,
+        w: &mut PolyVecK<K>,
+    ) {
+        #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+        if L <= 7 && crate::simd::dot::verify(self, z, c, t1, w) {
+            return;
+        }
+        self.mul_for_inverse(z, w);
+        for (dst, key) in w.polys.iter_mut().zip(&t1.polys) {
+            dst.sub_assign(&c.pointwise_mul(key));
+        }
+        w.reduce();
+    }
+
     pub(crate) fn mul_vec_into(&self, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
         for i in 0..K {
             t.polys[i].coeffs.fill(0);
@@ -250,6 +273,46 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verification_product_matches_separate_reductions_at_bounds() {
+        use crate::reduce::{montgomery_mul, Q};
+
+        fn check<const L: usize>() {
+            let mut a = Matrix::<2, L>::zero();
+            let mut z = PolyVecL::<L>::zero();
+            let mut c = Poly::zero();
+            let mut t1 = PolyVecK::<2>::zero();
+            let limit = 9 * Q - 1;
+            for i in 0..crate::poly::N {
+                let x = if i % 2 == 0 { limit } else { -limit };
+                c.coeffs[i] = x;
+                t1.polys[0].coeffs[i] = -limit;
+                t1.polys[1].coeffs[i] = (i as i32 * 379_513) % (2 * limit) - limit;
+                for j in 0..L {
+                    z.polys[j].coeffs[i] = x;
+                    a.rows[0].polys[j].coeffs[i] = Q - 1;
+                    a.rows[1].polys[j].coeffs[i] = ((j * 11_923 + i * 71_297) as i32) % Q;
+                }
+            }
+            let mut w = PolyVecK::zero();
+            a.mul_for_verify(&z, &c, &t1, &mut w);
+            for k in 0..2 {
+                for (i, &actual) in w.polys[k].coeffs.iter().enumerate() {
+                    let mut expected = -montgomery_mul(c.coeffs[i], t1.polys[k].coeffs[i]);
+                    for j in 0..L {
+                        expected +=
+                            montgomery_mul(a.rows[k].polys[j].coeffs[i], z.polys[j].coeffs[i]);
+                    }
+                    assert!(actual.abs() < Q);
+                    assert_eq!(actual.rem_euclid(Q), expected.rem_euclid(Q));
+                }
+            }
+        }
+        check::<4>();
+        check::<5>();
+        check::<7>();
+    }
 
     #[test]
     fn inverse_inputs_match_separate_reductions() {
