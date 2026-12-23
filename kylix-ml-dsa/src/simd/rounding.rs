@@ -1,4 +1,4 @@
-//! Signing-round decomposition and hint masks in coefficient order.
+//! High-bit encoding and hint masks in coefficient order.
 use crate::poly::{Poly, N};
 use crate::reduce::Q;
 use core::arch::x86_64::*;
@@ -9,7 +9,23 @@ pub(crate) fn encode<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) -> b
     }
     assert_eq!(out.len(), if G == 261_888 { 128 } else { 192 });
     // SAFETY: AVX2 detected, with room for all eight blocks.
-    unsafe { encode_avx2::<G>(w, w1, out) };
+    unsafe { encode_avx2::<G>(w, Some(w1), out) };
+    true
+}
+
+pub(crate) fn encode_hinted<const G: i32>(w: &mut Poly, positions: &[u8], out: &mut [u8]) -> bool {
+    if !super::has_avx2() {
+        return false;
+    }
+    assert_eq!(out.len(), if G == 261_888 { 128 } else { 192 });
+    // Each validated public index occurs once. HighBits(k * 2G) = k
+    // for every possible UseHint result, including wraparound to zero.
+    for &index in positions {
+        let x = &mut w.coeffs[index as usize];
+        *x = crate::rounding::use_hint(1, *x, G) * (2 * G);
+    }
+    // SAFETY: AVX2 detected and the output length covers all eight blocks.
+    unsafe { encode_avx2::<G>(w, None, out) };
     true
 }
 
@@ -57,7 +73,7 @@ unsafe fn canonical(x: __m256i) -> __m256i {
 }
 
 #[target_feature(enable = "avx2")]
-unsafe fn encode_avx2<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) {
+unsafe fn encode_avx2<const G: i32>(w: &Poly, mut w1: Option<&mut Poly>, out: &mut [u8]) {
     let width = if G == 261_888 { 4 } else { 6 };
     let weights = _mm256_set1_epi32(1 | (1 << (16 + width)));
     for (block, bytes) in out.chunks_exact_mut(4 * width).enumerate() {
@@ -66,7 +82,9 @@ unsafe fn encode_avx2<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) {
         for (j, lane) in v.iter_mut().enumerate() {
             let i = base + 8 * j;
             *lane = high(_mm256_loadu_si256(w.coeffs.as_ptr().add(i).cast()), G);
-            _mm256_storeu_si256(w1.coeffs.as_mut_ptr().add(i).cast(), *lane);
+            if let Some(high_bits) = &mut w1 {
+                _mm256_storeu_si256(high_bits.coeffs.as_mut_ptr().add(i).cast(), *lane);
+            }
         }
         // Each pack operates within 128-bit halves. Restore the order
         // once, after combining adjacent coefficients into pairs.

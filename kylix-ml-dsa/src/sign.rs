@@ -21,7 +21,7 @@ use zeroize::Zeroizing;
 // Compile-time parameter guards
 // ---------------------------------------------------------------------------
 
-// `encode_w1`, `parse_z` and `encode_signature` dispatch on runtime `gamma2` /
+// `parse_z` and `encode_signature` dispatch on runtime `gamma2` /
 // `gamma1_bits` values that always originate from the const generics below, and
 // `signature_layout` picks 19 bits for anything that is not 2^17 -- a wrong
 // parameter set would silently produce a mis-sized signature. Forcing these
@@ -99,38 +99,40 @@ fn validate_hints<const K: usize, const OMEGA: usize>(h: &[u8]) -> Option<usize>
     Some(hint_count)
 }
 
-/// Apply hint vector to w' to recover w'1 = UseHint(h, w').
-///
-/// # Preconditions
-///
-/// `w_prime` must contain canonical coefficients, as produced by `caddq` after the inverse NTT.
-/// `h` must be a validated, canonically encoded hint slice of length `OMEGA + K`
-/// (as verified by [`validate_hints`]). Hint positions must be strictly increasing
-/// within each polynomial partition.
-fn apply_hints<const K: usize, const OMEGA: usize>(
-    w_prime: &PolyVecK<K>,
+/// Apply the validated, strictly increasing hints to canonical w' and
+/// encode each polynomial directly into the hash input.
+fn encode_hinted<const K: usize, const OMEGA: usize, const G: i32>(
+    w: &mut PolyVecK<K>,
     h: &[u8],
-    gamma2: i32,
-) -> PolyVecK<K> {
-    let mut w1_prime = PolyVecK::<K>::zero();
-    let mut hint_idx = 0;
-    for i in 0..K {
-        let end = h[OMEGA + i] as usize;
-        let src = &w_prime.polys[i].coeffs;
-        let dst = &mut w1_prime.polys[i].coeffs;
-        for (out, &c) in dst.iter_mut().zip(src) {
-            *out = highbits(c, gamma2);
+) -> Vec<u8> {
+    let stride = if G == 261_888 { 128 } else { 192 };
+    let mut encoded = vec![0u8; K * stride];
+    let mut start = 0;
+    for ((p, &end), out) in w
+        .polys
+        .iter_mut()
+        .zip(&h[OMEGA..])
+        .zip(encoded.chunks_exact_mut(stride))
+    {
+        let positions = &h[start..end as usize];
+        start = end as usize;
+        #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+        if crate::simd::rounding::encode_hinted::<G>(p, positions, out) {
+            continue;
         }
-        // Only public, validated hint positions require the low bits.
-        for &index in &h[hint_idx..end] {
-            let j = index as usize;
-            dst[j] = use_hint(1, src[j], gamma2);
+        let mut w1 = Poly::zero();
+        for (dst, &x) in w1.coeffs.iter_mut().zip(&p.coeffs) {
+            *dst = highbits(x, G);
         }
-        hint_idx = end;
+        for &i in positions {
+            w1.coeffs[i as usize] = use_hint(1, p.coeffs[i as usize], G);
+        }
+        pack_w1(&w1, G, out);
     }
-    w1_prime
+    encoded
 }
 
+#[cfg(test)]
 /// Encode w1 polynomial vector for hashing.
 ///
 /// The encoding length depends on the ML-DSA parameter set via `gamma2`:
@@ -383,6 +385,22 @@ pub struct ExpandedVerificationKey<const K: usize, const L: usize> {
     pub(crate) tr: [u8; 64],
 }
 
+/// Decode the public key after rho and transform t1 * 2^D.
+fn decode_t1_hat<const K: usize>(encoded: &[u8]) -> PolyVecK<K> {
+    debug_assert_eq!(encoded.len(), 320 * K);
+    let mut t1 = PolyVecK::<K>::zero();
+    for (bytes, p) in encoded.chunks_exact(320).zip(&mut t1.polys) {
+        #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+        if crate::simd::unpack::scaled_t1(bytes, p) {
+            continue;
+        }
+        unpack_t1(bytes, p);
+        p.shift_left(D);
+    }
+    t1.ntt();
+    t1
+}
+
 /// Expand a verification key for fast repeated verification.
 ///
 /// Pre-computes:
@@ -402,24 +420,10 @@ pub fn expand_verification_key<const K: usize, const L: usize>(
         .try_into()
         .expect("infallible: rho slice is 32 bytes after pk length check");
 
-    // Unpack t1
-    let mut t1 = PolyVecK::<K>::zero();
-    for i in 0..K {
-        let offset = 32 + i * 320;
-        unpack_t1(&pk[offset..offset + 320], &mut t1.polys[i]);
-    }
-
     // Pre-compute expand_a
     let a_hat = expand_a::<K, L>(&rho);
 
-    // Pre-compute t1 * 2^D in NTT domain
-    let mut t1_2d_hat = t1;
-    for p in &mut t1_2d_hat.polys {
-        for c in &mut p.coeffs {
-            *c <<= D;
-        }
-    }
-    t1_2d_hat.ntt();
+    let t1_2d_hat = decode_t1_hat::<K>(&pk[32..]);
 
     // Pre-compute tr = H(pk)
     let tr = hash_pk(pk);
@@ -535,7 +539,7 @@ fn verify_core<
     mu: &[u8; 64],
     a_hat: &Matrix<K, L>,
     t1_2d_hat: &PolyVecK<K>,
-    parsed: &ParsedSignature<'_, L>,
+    mut parsed: ParsedSignature<'_, L>,
 ) -> bool {
     let () = Gamma2Check::<GAMMA2>::SUPPORTED;
 
@@ -546,23 +550,16 @@ fn verify_core<
     // NTT of c, z
     c_hat.ntt();
 
-    let mut z_hat = parsed.z.clone();
-    z_hat.ntt();
+    parsed.z.ntt();
 
     // w' = A*z - c * (t1 * 2^d) (in NTT domain)
     let mut w_prime = PolyVecK::zero();
-    a_hat.mul_for_inverse(&z_hat, &mut w_prime);
-    for i in 0..K {
-        let product = c_hat.pointwise_mul(&t1_2d_hat.polys[i]);
-        w_prime.polys[i].sub_assign(&product);
-    }
-    w_prime.reduce();
+    a_hat.mul_for_verify(&parsed.z, &c_hat, t1_2d_hat, &mut w_prime);
     w_prime.inv_ntt();
     w_prime.caddq();
 
     // Apply hints to get w'1
-    let w1_prime = apply_hints::<K, OMEGA>(&w_prime, parsed.h, GAMMA2);
-    let w1_encoded = encode_w1::<K>(&w1_prime, GAMMA2);
+    let w1_encoded = encode_hinted::<K, OMEGA, GAMMA2>(&mut w_prime, parsed.h);
 
     // c_tilde' = H(mu || w1Encode(w'1))
     let mut c_tilde_prime = [0u8; 64];
@@ -599,7 +596,7 @@ pub(crate) fn ml_dsa_verify_expanded_with_prefix<
         &mu,
         &expanded.a_hat,
         &expanded.t1_2d_hat,
-        &parsed,
+        parsed,
     )
 }
 
@@ -1199,12 +1196,6 @@ fn verify_internal<
         .try_into()
         .expect("infallible: rho slice is 32 bytes after pk length check");
 
-    let mut t1 = PolyVecK::<K>::zero();
-    for i in 0..K {
-        let offset = 32 + i * 320;
-        unpack_t1(&pk[offset..offset + 320], &mut t1.polys[i]);
-    }
-
     // Compute tr = H(pk)
     let tr = hash_pk(pk);
 
@@ -1212,15 +1203,10 @@ fn verify_internal<
     let mut a = Matrix::<K, L>::zero();
     expand_a_into(&rho, &mut a);
 
-    // Scale t1 by 2^d first, then NTT
-    let mut t1_2d_hat = t1;
-    for p in &mut t1_2d_hat.polys {
-        p.shift_left(D);
-    }
-    t1_2d_hat.ntt();
+    let t1_2d_hat = decode_t1_hat::<K>(&pk[32..]);
 
     let mu = mu_from_tr(&tr);
-    verify_core::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(&mu, &a, &t1_2d_hat, &parsed)
+    verify_core::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(&mu, &a, &t1_2d_hat, parsed)
 }
 
 #[cfg(test)]
@@ -1239,6 +1225,58 @@ mod tests {
             feature = "ml-dsa-87"
         ))]
         pub use crate::params::ml_dsa_87::*;
+    }
+
+    #[test]
+    fn scaled_public_key_matches_scalar_for_all_ten_bit_values() {
+        let mut encoded = [0u8; 1 + 4 * 320];
+        let mut expected = PolyVecK::<4>::zero();
+        for (k, p) in expected.polys.iter_mut().enumerate() {
+            for (i, x) in p.coeffs.iter_mut().enumerate() {
+                *x = (k * N + i) as i32;
+            }
+            let start = 1 + k * 320;
+            pack_t1(p, &mut encoded[start..start + 320]);
+            p.shift_left(D);
+        }
+        expected.ntt();
+        let actual = decode_t1_hat::<4>(&encoded[1..]);
+        for (a, b) in actual.polys.iter().zip(&expected.polys) {
+            assert_eq!(a.coeffs, b.coeffs);
+        }
+    }
+
+    #[test]
+    fn hinted_encoding_matches_use_hint_at_ties_and_wraps() {
+        fn check<const G: i32>() {
+            // Include empty rows, both endpoints and adjacent packing blocks.
+            let h = [
+                0, 1, 7, 8, 15, 16, 31, 32, 127, 128, 254, 255, 0, 255, 12, 12, 14,
+            ];
+            assert_eq!(validate_hints::<3, 14>(&h), Some(14));
+            for boundary in 0..=(Q - 1) / G {
+                for offset in [-1, 0, 1] {
+                    let mut w = PolyVecK::<3>::zero();
+                    let mut expected = PolyVecK::<3>::zero();
+                    let mut start = 0;
+                    for (k, p) in w.polys.iter_mut().enumerate() {
+                        let end = h[14 + k] as usize;
+                        for (i, x) in p.coeffs.iter_mut().enumerate() {
+                            *x = (boundary * G + offset + (i as i32 % 7) * G).rem_euclid(Q);
+                            let hint = i32::from(h[start..end].contains(&(i as u8)));
+                            expected.polys[k].coeffs[i] = use_hint(hint, *x, G);
+                        }
+                        start = end;
+                    }
+                    assert_eq!(
+                        encode_hinted::<3, 14, G>(&mut w, &h),
+                        encode_w1(&expected, G)
+                    );
+                }
+            }
+        }
+        check::<95_232>();
+        check::<261_888>();
     }
 
     #[test]
