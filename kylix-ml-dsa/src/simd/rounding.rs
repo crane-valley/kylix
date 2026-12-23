@@ -3,29 +3,13 @@ use crate::poly::{Poly, N};
 use crate::reduce::Q;
 use core::arch::x86_64::*;
 
-pub(crate) fn encode<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) -> bool {
+pub(crate) fn encode<const G: i32>(w: &Poly, w1: Option<&mut Poly>, out: &mut [u8]) -> bool {
     if !super::has_avx2() {
         return false;
     }
     assert_eq!(out.len(), if G == 261_888 { 128 } else { 192 });
     // SAFETY: AVX2 detected, with room for all eight blocks.
-    unsafe { encode_avx2::<G>(w, Some(w1), out) };
-    true
-}
-
-pub(crate) fn encode_hinted<const G: i32>(w: &mut Poly, positions: &[u8], out: &mut [u8]) -> bool {
-    if !super::has_avx2() {
-        return false;
-    }
-    assert_eq!(out.len(), if G == 261_888 { 128 } else { 192 });
-    // Each validated public index occurs once. HighBits(k * 2G) = k
-    // for every possible UseHint result, including wraparound to zero.
-    for &index in positions {
-        let x = &mut w.coeffs[index as usize];
-        *x = crate::rounding::use_hint(1, *x, G) * (2 * G);
-    }
-    // SAFETY: AVX2 detected and the output length covers all eight blocks.
-    unsafe { encode_avx2::<G>(w, None, out) };
+    unsafe { encode_avx2::<G>(w, w1, out) };
     true
 }
 
@@ -180,7 +164,7 @@ mod tests {
                 product.coeffs[i] = [0, Q - 1, 1 - Q, -G, 1, G, -1, 0][i % 8];
             }
             pack_w1(&expected, G, &mut reference[..len]);
-            assert!(encode::<G>(&w, &mut w1, &mut bytes[..len]));
+            assert!(encode::<G>(&w, Some(&mut w1), &mut bytes[..len]));
             assert_eq!(bytes, reference);
             assert_eq!(w1.coeffs, expected.coeffs);
             let original = w.coeffs;

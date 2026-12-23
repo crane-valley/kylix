@@ -101,12 +101,13 @@ fn validate_hints<const K: usize, const OMEGA: usize>(h: &[u8]) -> Option<usize>
 
 /// Apply the validated, strictly increasing hints to canonical w' and
 /// encode each polynomial directly into the hash input.
-fn encode_hinted<const K: usize, const OMEGA: usize, const G: i32>(
+fn encode_hinted<'a, const K: usize, const OMEGA: usize, const G: i32>(
     w: &mut PolyVecK<K>,
     h: &[u8],
-) -> Vec<u8> {
+    scratch: &'a mut [[u8; 192]; K],
+) -> &'a [u8] {
     let stride = if G == 261_888 { 128 } else { 192 };
-    let mut encoded = vec![0u8; K * stride];
+    let encoded = &mut scratch.as_flattened_mut()[..K * stride];
     let mut start = 0;
     for ((p, &end), out) in w
         .polys
@@ -116,18 +117,20 @@ fn encode_hinted<const K: usize, const OMEGA: usize, const G: i32>(
     {
         let positions = &h[start..end as usize];
         start = end as usize;
+        // Each validated public index occurs once. HighBits(k * 2G) = k
+        // for every possible UseHint result, including wraparound to zero.
+        for &index in positions {
+            let x = &mut p.coeffs[index as usize];
+            *x = use_hint(1, *x, G) * (2 * G);
+        }
         #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-        if crate::simd::rounding::encode_hinted::<G>(p, positions, out) {
+        if crate::simd::rounding::encode::<G>(p, None, out) {
             continue;
         }
-        let mut w1 = Poly::zero();
-        for (dst, &x) in w1.coeffs.iter_mut().zip(&p.coeffs) {
-            *dst = highbits(x, G);
+        for x in &mut p.coeffs {
+            *x = highbits(*x, G);
         }
-        for &i in positions {
-            w1.coeffs[i as usize] = use_hint(1, p.coeffs[i as usize], G);
-        }
-        pack_w1(&w1, G, out);
+        pack_w1(p, G, out);
     }
     encoded
 }
@@ -559,11 +562,12 @@ fn verify_core<
     w_prime.caddq();
 
     // Apply hints to get w'1
-    let w1_encoded = encode_hinted::<K, OMEGA, GAMMA2>(&mut w_prime, parsed.h);
+    let mut scratch = [[0u8; 192]; K];
+    let w1_encoded = encode_hinted::<K, OMEGA, GAMMA2>(&mut w_prime, parsed.h, &mut scratch);
 
     // c_tilde' = H(mu || w1Encode(w'1))
     let mut c_tilde_prime = [0u8; 64];
-    h2(mu, &w1_encoded, &mut c_tilde_prime);
+    h2(mu, w1_encoded, &mut c_tilde_prime);
 
     // Verify c_tilde == c_tilde'
     parsed.c_tilde == &c_tilde_prime[..C_TILDE_BYTES]
@@ -1016,7 +1020,7 @@ fn sign_internal<
             .zip(w1_encoded.chunks_exact_mut(stride))
         {
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            if crate::simd::rounding::encode::<GAMMA2>(src, poly, out) {
+            if crate::simd::rounding::encode::<GAMMA2>(src, Some(poly), out) {
                 continue;
             }
             for (dst, &x) in poly.coeffs.iter_mut().zip(&src.coeffs) {
@@ -1269,7 +1273,7 @@ mod tests {
                         start = end;
                     }
                     assert_eq!(
-                        encode_hinted::<3, 14, G>(&mut w, &h),
+                        encode_hinted::<3, 14, G>(&mut w, &h, &mut [[0xa5; 192]; 3]),
                         encode_w1(&expected, G)
                     );
                 }
