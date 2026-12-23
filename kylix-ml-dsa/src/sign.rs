@@ -108,6 +108,9 @@ fn encode_hinted<'a, const K: usize, const OMEGA: usize, const G: i32>(
 ) -> &'a [u8] {
     let stride = if G == 261_888 { 128 } else { 192 };
     let encoded = &mut scratch.as_flattened_mut()[..K * stride];
+    // Reuse the signing encoder with a single polynomial of scratch.
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    let mut high = Poly::zero();
     let mut start = 0;
     for ((p, &end), out) in w
         .polys
@@ -124,7 +127,7 @@ fn encode_hinted<'a, const K: usize, const OMEGA: usize, const G: i32>(
             *x = use_hint(1, *x, G) * (2 * G);
         }
         #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-        if crate::simd::rounding::encode::<G>(p, None, out) {
+        if crate::simd::rounding::encode::<G>(p, &mut high, out) {
             continue;
         }
         for x in &mut p.coeffs {
@@ -1020,7 +1023,7 @@ fn sign_internal<
             .zip(w1_encoded.chunks_exact_mut(stride))
         {
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            if crate::simd::rounding::encode::<GAMMA2>(src, Some(poly), out) {
+            if crate::simd::rounding::encode::<GAMMA2>(src, poly, out) {
                 continue;
             }
             for (dst, &x) in poly.coeffs.iter_mut().zip(&src.coeffs) {

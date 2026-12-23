@@ -1,23 +1,15 @@
-//! High-bit encoding and hint masks in coefficient order.
+//! Signing-round decomposition and hint masks in coefficient order.
 use crate::poly::{Poly, N};
 use crate::reduce::Q;
 use core::arch::x86_64::*;
 
-#[inline]
-pub(crate) fn encode<const G: i32>(w: &Poly, w1: Option<&mut Poly>, out: &mut [u8]) -> bool {
+pub(crate) fn encode<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) -> bool {
     if !super::has_avx2() {
         return false;
     }
     assert_eq!(out.len(), if G == 261_888 { 128 } else { 192 });
-    // Select the store policy before entering the AVX2 loop. Signing
-    // needs the high bits again, whereas verification only hashes them.
     // SAFETY: AVX2 detected, with room for all eight blocks.
-    unsafe {
-        match w1 {
-            Some(p) => encode_avx2::<G, N>(w, &mut p.coeffs, out),
-            None => encode_avx2::<G, 0>(w, &mut [], out),
-        }
-    }
+    unsafe { encode_avx2::<G>(w, w1, out) };
     true
 }
 
@@ -65,12 +57,7 @@ unsafe fn canonical(x: __m256i) -> __m256i {
 }
 
 #[target_feature(enable = "avx2")]
-unsafe fn encode_avx2<const G: i32, const LEN: usize>(
-    w: &Poly,
-    w1: &mut [i32; LEN],
-    out: &mut [u8],
-) {
-    const { assert!(LEN == 0 || LEN == N) };
+unsafe fn encode_avx2<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) {
     let width = if G == 261_888 { 4 } else { 6 };
     let weights = _mm256_set1_epi32(1 | (1 << (16 + width)));
     for (block, bytes) in out.chunks_exact_mut(4 * width).enumerate() {
@@ -79,9 +66,7 @@ unsafe fn encode_avx2<const G: i32, const LEN: usize>(
         for (j, lane) in v.iter_mut().enumerate() {
             let i = base + 8 * j;
             *lane = high(_mm256_loadu_si256(w.coeffs.as_ptr().add(i).cast()), G);
-            if LEN == N {
-                _mm256_storeu_si256(w1.as_mut_ptr().add(i).cast(), *lane);
-            }
+            _mm256_storeu_si256(w1.coeffs.as_mut_ptr().add(i).cast(), *lane);
         }
         // Each pack operates within 128-bit halves. Restore the order
         // once, after combining adjacent coefficients into pairs.
@@ -177,12 +162,9 @@ mod tests {
                 product.coeffs[i] = [0, Q - 1, 1 - Q, -G, 1, G, -1, 0][i % 8];
             }
             pack_w1(&expected, G, &mut reference[..len]);
-            assert!(encode::<G>(&w, Some(&mut w1), &mut bytes[..len]));
+            assert!(encode::<G>(&w, &mut w1, &mut bytes[..len]));
             assert_eq!(bytes, reference);
             assert_eq!(w1.coeffs, expected.coeffs);
-            bytes[..len].fill(0xa5);
-            assert!(encode::<G>(&w, None, &mut bytes[..len]));
-            assert_eq!(bytes, reference);
             let original = w.coeffs;
             let delta = product.coeffs;
             assert!(subtract_low::<G>(&mut w, &mut product));

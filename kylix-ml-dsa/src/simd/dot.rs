@@ -63,13 +63,8 @@ unsafe fn verify_wide<const K: usize, const L: usize>(
     let inv = _mm512_set1_epi32(QINV);
     for ((row, key), out) in a.rows.iter().zip(&t1.polys).zip(&mut w.polys) {
         for i in (0..N).step_by(16) {
-            let x = _mm512_loadu_epi32(c.coeffs.as_ptr().add(i));
-            let y = _mm512_loadu_epi32(key.coeffs.as_ptr().add(i));
-            let mut even = _mm512_sub_epi64(_mm512_setzero_si512(), _mm512_mul_epi32(x, y));
-            let mut odd = _mm512_sub_epi64(
-                _mm512_setzero_si512(),
-                _mm512_mul_epi32(_mm512_srli_epi64::<32>(x), _mm512_srli_epi64::<32>(y)),
-            );
+            let mut even = _mm512_setzero_si512();
+            let mut odd = even;
             for (x, y) in row.polys.iter().zip(&z.polys) {
                 let x = _mm512_loadu_epi32(x.coeffs.as_ptr().add(i));
                 let y = _mm512_loadu_epi32(y.coeffs.as_ptr().add(i));
@@ -79,6 +74,13 @@ unsafe fn verify_wide<const K: usize, const L: usize>(
                     _mm512_mul_epi32(_mm512_srli_epi64::<32>(x), _mm512_srli_epi64::<32>(y)),
                 );
             }
+            let x = _mm512_loadu_epi32(c.coeffs.as_ptr().add(i));
+            let y = _mm512_loadu_epi32(key.coeffs.as_ptr().add(i));
+            even = _mm512_sub_epi64(even, _mm512_mul_epi32(x, y));
+            odd = _mm512_sub_epi64(
+                odd,
+                _mm512_mul_epi32(_mm512_srli_epi64::<32>(x), _mm512_srli_epi64::<32>(y)),
+            );
             let low = _mm512_mask_blend_epi32(0xaaaa, even, _mm512_slli_epi64::<32>(odd));
             let u = _mm512_mullo_epi32(low, inv);
             even = _mm512_sub_epi64(even, _mm512_mul_epi32(u, q));
