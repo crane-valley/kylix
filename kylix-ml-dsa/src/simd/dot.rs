@@ -9,6 +9,10 @@ pub(crate) fn product<const K: usize, const L: usize>(
     t: &mut PolyVecK<K>,
 ) -> bool {
     #[cfg(target_arch = "x86_64")]
+    if try_product_wide(a, s, t) {
+        return true;
+    }
+    #[cfg(target_arch = "x86_64")]
     if !super::has_avx2() {
         return false;
     }
@@ -16,6 +20,31 @@ pub(crate) fn product<const K: usize, const L: usize>(
     unsafe {
         inner(a, s, t);
     }
+    true
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::before(1.89)]
+fn try_product_wide<const K: usize, const L: usize>(
+    _: &Matrix<K, L>,
+    _: &PolyVecL<L>,
+    _: &mut PolyVecK<K>,
+) -> bool {
+    false
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+fn try_product_wide<const K: usize, const L: usize>(
+    a: &Matrix<K, L>,
+    s: &PolyVecL<L>,
+    t: &mut PolyVecK<K>,
+) -> bool {
+    if !super::xof::has_wide() {
+        return false;
+    }
+    // SAFETY: AVX-512F detected. All operands have N coefficients per polynomial.
+    unsafe { product_wide(a, s, t) };
     true
 }
 
@@ -51,6 +80,17 @@ pub(crate) fn verify<const K: usize, const L: usize>(
 #[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
 #[target_feature(enable = "avx512f")]
+unsafe fn product_wide<const K: usize, const L: usize>(
+    a: &Matrix<K, L>,
+    s: &PolyVecL<L>,
+    t: &mut PolyVecK<K>,
+) {
+    accumulate_wide(a, s, None, t);
+}
+
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+#[target_feature(enable = "avx512f")]
 unsafe fn verify_wide<const K: usize, const L: usize>(
     a: &Matrix<K, L>,
     z: &PolyVecL<L>,
@@ -58,10 +98,25 @@ unsafe fn verify_wide<const K: usize, const L: usize>(
     t1: &PolyVecK<K>,
     w: &mut PolyVecK<K>,
 ) {
+    accumulate_wide(a, z, Some((c, t1)), w);
+}
+
+// Specialize at the AVX-512F entry points so the signing and key generation
+// loops do not carry the verification-only subtraction.
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+#[allow(clippy::inline_always)]
+#[inline(always)]
+unsafe fn accumulate_wide<const K: usize, const L: usize>(
+    a: &Matrix<K, L>,
+    z: &PolyVecL<L>,
+    subtract: Option<(&crate::poly::Poly, &PolyVecK<K>)>,
+    w: &mut PolyVecK<K>,
+) {
     use core::arch::x86_64::*;
     let q = _mm512_set1_epi32(Q);
     let inv = _mm512_set1_epi32(QINV);
-    for ((row, key), out) in a.rows.iter().zip(&t1.polys).zip(&mut w.polys) {
+    for (r, (row, out)) in a.rows.iter().zip(&mut w.polys).enumerate() {
         for i in (0..N).step_by(16) {
             let mut even = _mm512_setzero_si512();
             let mut odd = even;
@@ -74,13 +129,15 @@ unsafe fn verify_wide<const K: usize, const L: usize>(
                     _mm512_mul_epi32(_mm512_srli_epi64::<32>(x), _mm512_srli_epi64::<32>(y)),
                 );
             }
-            let x = _mm512_loadu_epi32(c.coeffs.as_ptr().add(i));
-            let y = _mm512_loadu_epi32(key.coeffs.as_ptr().add(i));
-            even = _mm512_sub_epi64(even, _mm512_mul_epi32(x, y));
-            odd = _mm512_sub_epi64(
-                odd,
-                _mm512_mul_epi32(_mm512_srli_epi64::<32>(x), _mm512_srli_epi64::<32>(y)),
-            );
+            if let Some((c, t1)) = subtract {
+                let x = _mm512_loadu_epi32(c.coeffs.as_ptr().add(i));
+                let y = _mm512_loadu_epi32(t1.polys[r].coeffs.as_ptr().add(i));
+                even = _mm512_sub_epi64(even, _mm512_mul_epi32(x, y));
+                odd = _mm512_sub_epi64(
+                    odd,
+                    _mm512_mul_epi32(_mm512_srli_epi64::<32>(x), _mm512_srli_epi64::<32>(y)),
+                );
+            }
             let low = _mm512_mask_blend_epi32(0xaaaa, even, _mm512_slli_epi64::<32>(odd));
             let u = _mm512_mullo_epi32(low, inv);
             even = _mm512_sub_epi64(even, _mm512_mul_epi32(u, q));

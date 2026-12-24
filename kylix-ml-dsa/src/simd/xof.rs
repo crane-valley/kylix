@@ -323,7 +323,7 @@ mod wide {
     // byte of each dword is discarded by the same mask as the sign bit.
     #[target_feature(enable = "avx512f,avx512vbmi")]
     unsafe fn decode_triples(buf: &[u8], dst: &mut [i32]) -> usize {
-        let indices: [u8; 64] = core::array::from_fn(|i| (i / 4 * 3 + i % 4) as u8);
+        let indices = const { crate::simd::vbmi::byte_offsets(24) };
         let index = _mm512_loadu_si512(indices.as_ptr().cast());
         let mut n = 0;
         let mut pos = 0;

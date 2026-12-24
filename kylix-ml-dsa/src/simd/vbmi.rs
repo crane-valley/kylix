@@ -14,6 +14,19 @@ pub(crate) fn pack_z<const BITS: usize>(_: &Poly, _: &mut [u8]) -> bool {
 #[rustversion::since(1.89)]
 pub(crate) use wide::{pack_z, unpack};
 
+// Select a four-byte window starting at each packed field's first byte.
+// This also covers the three-byte candidates used by ExpandA.
+#[rustversion::since(1.89)]
+pub(super) const fn byte_offsets(bits: usize) -> [u8; 64] {
+    let mut offsets = [0; 64];
+    let mut i = 0;
+    while i < 64 {
+        offsets[i] = (i / 4 * bits / 8 + i % 4) as u8;
+        i += 1;
+    }
+    offsets
+}
+
 #[rustversion::since(1.89)]
 mod wide {
     use super::Poly;
@@ -59,16 +72,6 @@ mod wide {
         true
     }
 
-    const fn byte_offsets(bits: usize) -> [u8; 64] {
-        let mut offsets = [0; 64];
-        let mut i = 0;
-        while i < 64 {
-            offsets[i] = (i / 4 * bits / 8 + i % 4) as u8;
-            i += 1;
-        }
-        offsets
-    }
-
     #[target_feature(enable = "avx512f,avx512bw,avx512vbmi")]
     unsafe fn decode<const BITS: usize>(src: &[u8], dst: &mut Poly) {
         let center = match BITS {
@@ -78,7 +81,7 @@ mod wide {
         };
         // Put the first byte of each field into the low byte of its lane.
         // Any trailing bits from the next field are discarded after shifting.
-        let offsets = const { byte_offsets(BITS) };
+        let offsets = const { super::byte_offsets(BITS) };
         let shifts: [i32; 16] = core::array::from_fn(|i| (i * BITS % 8) as i32);
         let index = _mm512_loadu_si512(offsets.as_ptr().cast());
         let shift = _mm512_loadu_epi32(shifts.as_ptr());
@@ -98,7 +101,8 @@ mod wide {
     }
 
     // Consecutive fields can share a byte, but fields of the same parity never
-    // overlap. Byte three of each shifted 18/20-bit field is always zero.
+    // overlap. For z within the accepted norm, each shifted 18/20-bit
+    // field fits in three bytes. Index 3 therefore selects a zero byte.
     const fn indices(bits: usize, parity: usize) -> [u8; 64] {
         let mut pick = [3; 64];
         let mut lane = parity;
