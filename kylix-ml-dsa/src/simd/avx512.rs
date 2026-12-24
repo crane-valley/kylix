@@ -1,5 +1,20 @@
-//! Sixteen butterflies per vector on AVX-512F. The caller already checked AVX2.
-use crate::poly::N;
+//! Sixteen butterflies per vector on AVX-512F.
+use crate::poly::{Poly, N};
+
+#[rustversion::before(1.89)]
+pub(crate) fn inverse_product(_: &Poly, _: &Poly, _: &mut Poly) -> bool {
+    false
+}
+
+#[rustversion::since(1.89)]
+pub(crate) fn inverse_product(c: &Poly, key: &Poly, out: &mut Poly) -> bool {
+    if !super::xof::has_wide() {
+        return false;
+    }
+    // SAFETY: AVX-512F is available and each polynomial has N coefficients.
+    unsafe { wide::product(&c.coeffs, &key.coeffs, &mut out.coeffs) };
+    true
+}
 
 pub(super) unsafe fn transform<const INV: bool>(p: &mut [i32; N]) {
     if !try_wide::<INV>(p) {
@@ -109,11 +124,11 @@ mod wide {
         )
     }
 
-    const fn table(len: usize, inv: bool) -> [[i32; 16]; 8] {
+    const fn table(len: usize, inv: bool, factor: i32) -> [[i32; 16]; 8] {
         let mut z = [[0; 16]; 8];
         let mut i = 0;
         while i < N / 2 {
-            z[i / 16][i % 16] = zeta(len, inv, i);
+            z[i / 16][i % 16] = zeta(len, inv, i).wrapping_mul(factor);
             i += 1;
         }
         z
@@ -125,13 +140,27 @@ mod wide {
         i: usize,
     ) -> (V, V) {
         let (x, y) = layout::<FROM, LEN>(v);
-        let t = const { &table(LEN, INV) };
+        let t = const { &table(LEN, INV, 1) };
+        let ti = const { &table(LEN, INV, QINV) };
         let z = _mm512_loadu_epi32(t[i].as_ptr());
-        butterfly::<INV>(x, y, z, _mm512_mullo_epi32(z, _mm512_set1_epi32(QINV)))
+        butterfly::<INV>(x, y, z, _mm512_loadu_epi32(ti[i].as_ptr()))
     }
 
     #[target_feature(enable = "avx512f")]
     pub(super) unsafe fn run<const INV: bool>(p: &mut [i32; N]) {
+        transform::<INV>(p, None);
+    }
+
+    #[target_feature(enable = "avx512f")]
+    pub(super) unsafe fn product(c: &[i32; N], key: &[i32; N], out: &mut [i32; N]) {
+        transform::<true>(out, Some((c, key)));
+    }
+
+    #[inline(always)]
+    unsafe fn transform<const INV: bool>(
+        p: &mut [i32; N],
+        product: Option<(&[i32; N], &[i32; N])>,
+    ) {
         if !INV {
             stage::<128, false>(p);
             stage::<64, false>(p);
@@ -140,10 +169,21 @@ mod wide {
         }
         for (i, chunk) in p.chunks_exact_mut(32).enumerate() {
             let (lo, hi) = chunk.split_at_mut(16);
-            let v = (
-                _mm512_loadu_epi32(lo.as_ptr()),
-                _mm512_loadu_epi32(hi.as_ptr()),
-            );
+            // Feed each challenge product directly into the first inverse
+            // butterflies without a round trip through the output polynomial.
+            let v = if let Some((c, key)) = product {
+                let load = |offset| {
+                    let x = _mm512_loadu_epi32(c.as_ptr().add(offset));
+                    let y = _mm512_loadu_epi32(key.as_ptr().add(offset));
+                    mul(x, y, _mm512_mullo_epi32(y, _mm512_set1_epi32(QINV)))
+                };
+                (load(i * 32), load(i * 32 + 16))
+            } else {
+                (
+                    _mm512_loadu_epi32(lo.as_ptr()),
+                    _mm512_loadu_epi32(hi.as_ptr()),
+                )
+            };
             let (x, y) = if INV {
                 let v = short::<16, 1, true>(v, i);
                 let v = short::<1, 2, true>(v, i);
@@ -171,6 +211,32 @@ mod wide {
                 );
                 _mm512_storeu_epi32(chunk.as_mut_ptr(), x);
             }
+        }
+    }
+
+    #[test]
+    fn challenge_product_matches_scalar_at_transform_bounds() {
+        if !super::super::xof::has_wide() {
+            return;
+        }
+        let limit = 9 * Q - 1;
+        let mut out = Poly::zero();
+        for offset in 0..4 {
+            let c = Poly::new(core::array::from_fn(|i| match (i + offset) % 4 {
+                0 => limit,
+                1 => -limit,
+                _ => (i as i32 * 371_753) - limit,
+            }));
+            let key = Poly::new(core::array::from_fn(|i| match i % 4 {
+                0 => -limit,
+                1 => limit,
+                _ => limit - (i as i32 * 531_127),
+            }));
+            let mut expected =
+                core::array::from_fn(|i| crate::reduce::montgomery_mul(c.coeffs[i], key.coeffs[i]));
+            crate::ntt::inv_ntt_scalar(&mut expected);
+            assert!(super::inverse_product(&c, &key, &mut out));
+            assert_eq!(out.coeffs, expected);
         }
     }
 

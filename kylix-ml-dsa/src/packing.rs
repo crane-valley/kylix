@@ -85,6 +85,10 @@ pub fn pack_t0(poly: &Poly, out: &mut [u8]) {
 /// - byte[12] = t7[5-12]
 pub fn unpack_t0(input: &[u8], poly: &mut Poly) {
     debug_assert_eq!(input.len(), 416);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::vbmi::unpack::<13>(input, poly) {
+        return;
+    }
 
     for i in 0..N / 8 {
         // Coeff 0: t0 from bytes 0-1
@@ -156,6 +160,10 @@ pub fn pack_eta2(poly: &Poly, out: &mut [u8]) {
 /// Unpack polynomial with coefficients in [-eta, eta] (eta = 2).
 pub fn unpack_eta2(input: &[u8], poly: &mut Poly) {
     debug_assert_eq!(input.len(), 96);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::vbmi::unpack::<3>(input, poly) {
+        return;
+    }
 
     for i in 0..N / 8 {
         poly.coeffs[8 * i] = (input[3 * i] & 0x07) as i32;
@@ -188,6 +196,10 @@ pub fn pack_eta4(poly: &Poly, out: &mut [u8]) {
 /// Unpack polynomial with coefficients in [-eta, eta] (eta = 4).
 pub fn unpack_eta4(input: &[u8], poly: &mut Poly) {
     debug_assert_eq!(input.len(), 128);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::vbmi::unpack::<4>(input, poly) {
+        return;
+    }
 
     for i in 0..N / 2 {
         poly.coeffs[2 * i] = (input[i] & 0x0F) as i32;
@@ -201,6 +213,10 @@ pub fn unpack_eta4(input: &[u8], poly: &mut Poly) {
 /// Pack z polynomial (gamma1 = 2^17).
 pub fn pack_z_17(poly: &Poly, out: &mut [u8]) {
     debug_assert_eq!(out.len(), 576);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::vbmi::pack_z::<18>(poly, out) {
+        return;
+    }
 
     for i in 0..N / 4 {
         let mut t = [0i32; 4];
@@ -269,6 +285,10 @@ pub fn unpack_z_17(input: &[u8], poly: &mut Poly) {
 /// Pack z polynomial (gamma1 = 2^19).
 pub fn pack_z_19(poly: &Poly, out: &mut [u8]) {
     debug_assert_eq!(out.len(), 640);
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::vbmi::pack_z::<20>(poly, out) {
+        return;
+    }
 
     for i in 0..N / 4 {
         let mut t = [0i32; 4];

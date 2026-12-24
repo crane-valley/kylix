@@ -46,6 +46,10 @@ pub(crate) fn z<const BITS: usize>(input: &[u8], poly: &mut Poly) -> bool {
     const { assert!(BITS == 18 || BITS == 20) };
     assert_eq!(input.len(), N * BITS / 8);
     #[cfg(target_arch = "x86_64")]
+    if super::vbmi::unpack::<BITS>(input, poly) {
+        return true;
+    }
+    #[cfg(target_arch = "x86_64")]
     if !super::has_avx2() {
         return false;
     }
