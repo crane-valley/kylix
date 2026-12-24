@@ -59,6 +59,16 @@ mod wide {
         true
     }
 
+    const fn byte_offsets(bits: usize) -> [u8; 64] {
+        let mut offsets = [0; 64];
+        let mut i = 0;
+        while i < 64 {
+            offsets[i] = (i / 4 * bits / 8 + i % 4) as u8;
+            i += 1;
+        }
+        offsets
+    }
+
     #[target_feature(enable = "avx512f,avx512bw,avx512vbmi")]
     unsafe fn decode<const BITS: usize>(src: &[u8], dst: &mut Poly) {
         let center = match BITS {
@@ -68,7 +78,7 @@ mod wide {
         };
         // Put the first byte of each field into the low byte of its lane.
         // Any trailing bits from the next field are discarded after shifting.
-        let offsets: [u8; 64] = core::array::from_fn(|i| (i / 4 * BITS / 8 + i % 4) as u8);
+        let offsets = const { byte_offsets(BITS) };
         let shifts: [i32; 16] = core::array::from_fn(|i| (i * BITS % 8) as i32);
         let index = _mm512_loadu_si512(offsets.as_ptr().cast());
         let shift = _mm512_loadu_epi32(shifts.as_ptr());

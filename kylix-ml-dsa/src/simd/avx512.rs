@@ -156,6 +156,15 @@ mod wide {
         transform::<true>(out, Some((c, key)));
     }
 
+    // A closure here can be outlined without AVX-512F, forcing both
+    // intermediate vectors through the stack on every iteration.
+    #[inline(always)]
+    unsafe fn load_product(c: &[i32; N], key: &[i32; N], offset: usize) -> V {
+        let x = _mm512_loadu_epi32(c.as_ptr().add(offset));
+        let y = _mm512_loadu_epi32(key.as_ptr().add(offset));
+        mul(x, y, _mm512_mullo_epi32(y, _mm512_set1_epi32(QINV)))
+    }
+
     #[inline(always)]
     unsafe fn transform<const INV: bool>(
         p: &mut [i32; N],
@@ -172,12 +181,11 @@ mod wide {
             // Feed each challenge product directly into the first inverse
             // butterflies without a round trip through the output polynomial.
             let v = if let Some((c, key)) = product {
-                let load = |offset| {
-                    let x = _mm512_loadu_epi32(c.as_ptr().add(offset));
-                    let y = _mm512_loadu_epi32(key.as_ptr().add(offset));
-                    mul(x, y, _mm512_mullo_epi32(y, _mm512_set1_epi32(QINV)))
-                };
-                (load(i * 32), load(i * 32 + 16))
+                // Both 16-lane reads stay within chunk i of the N coefficients.
+                (
+                    load_product(c, key, i * 32),
+                    load_product(c, key, i * 32 + 16),
+                )
             } else {
                 (
                     _mm512_loadu_epi32(lo.as_ptr()),
