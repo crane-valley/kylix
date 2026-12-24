@@ -1,4 +1,4 @@
-//! Fixed-width ML-DSA fields in groups of sixteen coefficients.
+//! Fixed-width ML-DSA fields using AVX-512 byte permutations.
 use crate::poly::Poly;
 
 #[rustversion::before(1.89)]
@@ -11,6 +11,13 @@ pub(crate) fn pack_z<const BITS: usize>(_: &Poly, _: &mut [u8]) -> bool {
     false
 }
 
+#[rustversion::before(1.89)]
+pub(super) fn encode_w1<const G: i32>(_: &Poly, _: &mut Poly, _: &mut [u8]) -> bool {
+    false
+}
+
+#[rustversion::since(1.89)]
+pub(super) use wide::encode_w1;
 #[rustversion::since(1.89)]
 pub(crate) use wide::{pack_z, unpack};
 
@@ -139,6 +146,69 @@ mod wide {
                 _mm512_permutexvar_epi8(odd, x),
             );
             _mm512_mask_storeu_epi8(output.as_mut_ptr().cast(), (1 << (2 * BITS)) - 1, bytes);
+        }
+    }
+
+    pub(crate) fn encode_w1<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) -> bool {
+        if !available() {
+            return false;
+        }
+        assert_eq!(out.len(), if G == 261_888 { 128 } else { 192 });
+        // SAFETY: Features checked. Each 64-coefficient group fills 32 or 48 bytes.
+        unsafe { high_bits::<G>(w, w1, out) };
+        true
+    }
+
+    // The two signed packs below interleave four sources within each
+    // 128-bit lane. Restore coefficient order and drop the padding bytes.
+    const fn group_order(gamma2: i32) -> [u8; 64] {
+        let size = if gamma2 == 261_888 { 2 } else { 3 };
+        let mut order = [0; 64];
+        let mut i = 0;
+        while i < 16 * size {
+            let group = i / size;
+            let byte = if size == 2 { 2 * (i % 2) } else { i % 3 };
+            order[i] = (16 * (group % 4) + 4 * (group / 4) + byte) as u8;
+            i += 1;
+        }
+        order
+    }
+
+    #[target_feature(enable = "avx512f,avx512bw,avx512vbmi")]
+    unsafe fn high_bits<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) {
+        let width = if G == 261_888 { 4 } else { 6 };
+        let order = const { group_order(G) };
+        let index = _mm512_loadu_si512(order.as_ptr().cast());
+        let weights = _mm512_set1_epi32(1 | (1 << (16 + width)));
+        for (block, bytes) in out.chunks_exact_mut(8 * width).enumerate() {
+            let mut v = [_mm512_setzero_si512(); 4];
+            for (j, lane) in v.iter_mut().enumerate() {
+                let i = 64 * block + 16 * j;
+                let x = _mm512_loadu_epi32(w.coeffs.as_ptr().add(i));
+                let t = _mm512_srli_epi32::<7>(_mm512_add_epi32(x, _mm512_set1_epi32(127)));
+                *lane = if G == 261_888 {
+                    let a = _mm512_mullo_epi32(t, _mm512_set1_epi32(1025));
+                    let b =
+                        _mm512_srli_epi32::<22>(_mm512_add_epi32(a, _mm512_set1_epi32(1 << 21)));
+                    _mm512_and_si512(b, _mm512_set1_epi32(15))
+                } else {
+                    let a = _mm512_mullo_epi32(t, _mm512_set1_epi32(11275));
+                    let b =
+                        _mm512_srli_epi32::<24>(_mm512_add_epi32(a, _mm512_set1_epi32(1 << 23)));
+                    _mm512_maskz_mov_epi32(_mm512_cmplt_epi32_mask(b, _mm512_set1_epi32(44)), b)
+                };
+                _mm512_storeu_epi32(w1.coeffs.as_mut_ptr().add(i), *lane);
+            }
+            let a = _mm512_madd_epi16(_mm512_packs_epi32(v[0], v[1]), weights);
+            let b = _mm512_madd_epi16(_mm512_packs_epi32(v[2], v[3]), weights);
+            let pairs = _mm512_packs_epi32(a, b);
+            let groups = if width == 4 {
+                pairs
+            } else {
+                _mm512_madd_epi16(pairs, _mm512_set1_epi32(1 | (4096 << 16)))
+            };
+            let packed = _mm512_permutexvar_epi8(index, groups);
+            _mm512_mask_storeu_epi8(bytes.as_mut_ptr().cast(), (1 << (8 * width)) - 1, packed);
         }
     }
 

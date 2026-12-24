@@ -4,6 +4,9 @@ use crate::reduce::Q;
 use core::arch::x86_64::*;
 
 pub(crate) fn encode<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) -> bool {
+    if super::vbmi::encode_w1::<G>(w, w1, out) {
+        return true;
+    }
     if !super::has_avx2() {
         return false;
     }
@@ -152,17 +155,17 @@ mod tests {
         let mut expected = Poly::zero();
         let mut row = [0u32; N / 32];
         let len = if G == 261_888 { 128 } else { 192 };
-        let mut bytes = [0u8; 192];
-        let mut reference = [0u8; 192];
-        for offset in [-1, 0, 1] {
+        let mut bytes = [0xa5; 194];
+        let mut reference = [0xa5; 194];
+        for offset in [-1, 0, 1, 517] {
             for i in 0..N {
                 let x = (i as i32 * G + offset).rem_euclid(Q - 1);
                 w.coeffs[i] = if i == 0 { Q - 1 } else { x };
                 expected.coeffs[i] = highbits(w.coeffs[i], G);
                 product.coeffs[i] = [0, Q - 1, 1 - Q, -G, 1, G, -1, 0][i % 8];
             }
-            pack_w1(&expected, G, &mut reference[..len]);
-            assert!(encode::<G>(&w, &mut w1, &mut bytes[..len]));
+            pack_w1(&expected, G, &mut reference[1..=len]);
+            assert!(encode::<G>(&w, &mut w1, &mut bytes[1..=len]));
             assert_eq!(bytes, reference);
             assert_eq!(w1.coeffs, expected.coeffs);
             let original = w.coeffs;
