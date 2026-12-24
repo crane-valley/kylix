@@ -46,6 +46,10 @@ pub(crate) fn z<const BITS: usize>(input: &[u8], poly: &mut Poly) -> bool {
     const { assert!(BITS == 18 || BITS == 20) };
     assert_eq!(input.len(), N * BITS / 8);
     #[cfg(target_arch = "x86_64")]
+    if super::vbmi::unpack::<BITS>(input, poly) {
+        return true;
+    }
+    #[cfg(target_arch = "x86_64")]
     if !super::has_avx2() {
         return false;
     }
@@ -131,17 +135,24 @@ unsafe fn inner<const BITS: usize>(input: &[u8], poly: &mut Poly) {
 
 #[test]
 fn unpack_matches_bitstream_across_group_boundaries() {
-    #[cfg(target_arch = "x86_64")]
-    if !super::has_avx2() {
-        return;
-    }
     fn check<const BITS: usize>() {
+        #[cfg(target_arch = "x86_64")]
+        if !super::has_avx2() {
+            return;
+        }
         let mut input = [0u8; 640];
         for (i, b) in input.iter_mut().enumerate() {
             *b = (i * 73 + i / 13) as u8;
         }
         let mut p = Poly::zero();
         assert!(z::<BITS>(&input[..N * BITS / 8], &mut p));
+        #[cfg(target_arch = "x86_64")]
+        {
+            let mut avx2 = Poly::zero();
+            // SAFETY: The test checks AVX2 and the slice contains all N fields.
+            unsafe { inner::<BITS>(&input[..N * BITS / 8], &mut avx2) };
+            assert_eq!(avx2.coeffs, p.coeffs);
+        }
         for (i, &value) in p.coeffs.iter().enumerate() {
             let mut x = 0;
             for bit in 0..BITS {

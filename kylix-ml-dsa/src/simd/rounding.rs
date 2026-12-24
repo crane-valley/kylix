@@ -4,6 +4,9 @@ use crate::reduce::Q;
 use core::arch::x86_64::*;
 
 pub(crate) fn encode<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) -> bool {
+    if super::vbmi::encode_w1::<G>(w, w1, out) {
+        return true;
+    }
     if !super::has_avx2() {
         return false;
     }
@@ -146,25 +149,35 @@ mod tests {
     };
 
     fn check<const G: i32>() {
+        if !super::super::has_avx2() {
+            return;
+        }
         let mut w = Poly::zero();
         let mut w1 = Poly::zero();
         let mut product = Poly::zero();
         let mut expected = Poly::zero();
         let mut row = [0u32; N / 32];
         let len = if G == 261_888 { 128 } else { 192 };
-        let mut bytes = [0u8; 192];
-        let mut reference = [0u8; 192];
-        for offset in [-1, 0, 1] {
+        let mut bytes = [0xa5; 194];
+        let mut reference = [0xa5; 194];
+        for (step, offset) in [(G, -1), (G, 0), (G, 1), (71_297, 13)] {
             for i in 0..N {
-                let x = (i as i32 * G + offset).rem_euclid(Q - 1);
+                let x = (i as i32 * step + offset).rem_euclid(Q - 1);
                 w.coeffs[i] = if i == 0 { Q - 1 } else { x };
                 expected.coeffs[i] = highbits(w.coeffs[i], G);
                 product.coeffs[i] = [0, Q - 1, 1 - Q, -G, 1, G, -1, 0][i % 8];
             }
-            pack_w1(&expected, G, &mut reference[..len]);
-            assert!(encode::<G>(&w, &mut w1, &mut bytes[..len]));
+            pack_w1(&expected, G, &mut reference[1..=len]);
+            assert!(encode::<G>(&w, &mut w1, &mut bytes[1..=len]));
             assert_eq!(bytes, reference);
             assert_eq!(w1.coeffs, expected.coeffs);
+            // Exercise the fallback even when the dispatcher selected VBMI.
+            let mut avx2 = Poly::zero();
+            let mut fallback = [0xa5; 194];
+            // SAFETY: The test checks AVX2 and the slice holds one encoded polynomial.
+            unsafe { encode_avx2::<G>(&w, &mut avx2, &mut fallback[1..=len]) };
+            assert_eq!(fallback, reference);
+            assert_eq!(avx2.coeffs, expected.coeffs);
             let original = w.coeffs;
             let delta = product.coeffs;
             assert!(subtract_low::<G>(&mut w, &mut product));
@@ -184,9 +197,7 @@ mod tests {
 
     #[test]
     fn signing_rounding_matches_scalar_at_wraps_and_ties() {
-        if super::super::has_avx2() {
-            check::<95_232>();
-            check::<261_888>();
-        }
+        check::<95_232>();
+        check::<261_888>();
     }
 }
