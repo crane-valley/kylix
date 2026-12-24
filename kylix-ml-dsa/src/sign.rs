@@ -237,15 +237,6 @@ fn canonical_sum(x: i32) -> i32 {
     caddq(caddq(x) - Q)
 }
 
-fn challenge_product(c_hat: &Poly, key_hat: &Poly, out: &mut Poly) {
-    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-    if crate::simd::inverse_product(c_hat, key_hat, out) {
-        return;
-    }
-    c_hat.pointwise_into(key_hat, out);
-    out.inv_ntt();
-}
-
 fn expand_masks(seed: &[u8; 64], base: u16, bits: u32, out: &mut [Poly]) {
     #[cfg(all(
         feature = "simd",
@@ -1057,7 +1048,8 @@ fn sign_internal<
         // product is already in (-Q, Q), the inverse NTT input range.
         for i in 0..L {
             let dst = &mut z.polys[i];
-            challenge_product(&c_hat, &s1.polys[i], dst);
+            c_hat.pointwise_into(&s1.polys[i], dst);
+            dst.inv_ntt();
             dst.add_assign(&y[i]);
         }
         if !centered_norm(&z.polys, GAMMA1 - BETA) {
@@ -1068,7 +1060,8 @@ fn sign_internal<
         // Keep w - c*s2 in w for MakeHint. Reuse r0 for each product.
         for i in 0..K {
             let dst = &mut r0.polys[i];
-            challenge_product(&c_hat, &s2.polys[i], dst);
+            c_hat.pointwise_into(&s2.polys[i], dst);
+            dst.inv_ntt();
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
             if crate::simd::rounding::subtract_low::<GAMMA2>(&mut w.polys[i], dst) {
                 continue;
@@ -1084,7 +1077,8 @@ fn sign_internal<
         }
 
         for i in 0..K {
-            challenge_product(&c_hat, &t0.polys[i], &mut ct0.polys[i]);
+            c_hat.pointwise_into(&t0.polys[i], &mut ct0.polys[i]);
+            ct0.polys[i].inv_ntt();
         }
         if !centered_norm(&ct0.polys, GAMMA2) {
             kappa += 1;

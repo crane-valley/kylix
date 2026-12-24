@@ -44,8 +44,6 @@ mod transform;
 #[cfg(target_arch = "x86_64")]
 mod avx512;
 #[cfg(target_arch = "x86_64")]
-pub(crate) use avx512::inverse_product;
-#[cfg(target_arch = "x86_64")]
 pub(crate) mod rounding;
 #[cfg(target_arch = "x86_64")]
 pub(crate) mod vbmi;

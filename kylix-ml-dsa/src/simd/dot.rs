@@ -213,3 +213,49 @@ unsafe fn inner<const K: usize, const L: usize>(
         }
     }
 }
+
+#[cfg(all(test, target_arch = "x86_64"))]
+#[test]
+fn matrix_products_match_scalar_for_each_parameter_set() {
+    use crate::reduce::montgomery_reduce;
+
+    fn check<const K: usize, const L: usize>() {
+        let mut a = Matrix::<K, L>::zero();
+        let mut s = PolyVecL::<L>::zero();
+        let mut expected = PolyVecK::<K>::zero();
+        for (j, p) in s.polys.iter_mut().enumerate() {
+            for (i, x) in p.coeffs.iter_mut().enumerate() {
+                let limit = 9 * Q - 1 - (j * 79 + i * 173) as i32;
+                *x = if (i + j) % 2 == 0 { limit } else { -limit };
+            }
+        }
+        for (r, row) in a.rows.iter_mut().enumerate() {
+            for i in 0..N {
+                let mut sum = 0i64;
+                for (j, p) in row.polys.iter_mut().enumerate() {
+                    let x = ((r * 719_333 + j * 81_101 + i * 71_297) as i32) % Q;
+                    p.coeffs[i] = x;
+                    sum += i64::from(x) * i64::from(s.polys[j].coeffs[i]);
+                }
+                expected.polys[r].coeffs[i] = montgomery_reduce(sum);
+            }
+        }
+        let mut avx2 = PolyVecK::zero();
+        if super::has_avx2() {
+            // SAFETY: AVX2 detected and all rows and polynomials have matching sizes.
+            unsafe { inner(&a, &s, &mut avx2) };
+            for (got, want) in avx2.polys.iter().zip(&expected.polys) {
+                assert_eq!(got.coeffs, want.coeffs);
+            }
+        }
+        let mut wide = PolyVecK::zero();
+        if try_product_wide(&a, &s, &mut wide) {
+            for (got, want) in wide.polys.iter().zip(&expected.polys) {
+                assert_eq!(got.coeffs, want.coeffs);
+            }
+        }
+    }
+    check::<4, 4>();
+    check::<6, 5>();
+    check::<8, 7>();
+}
