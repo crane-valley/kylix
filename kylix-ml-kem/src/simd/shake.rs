@@ -415,7 +415,7 @@ fn has_vl() -> bool {
     false
 }
 
-// SAFETY: called only inside decapsulation_hashes with AVX2 or NEON enabled.
+// SAFETY: all callers have AVX2 or NEON enabled.
 #[inline(always)]
 unsafe fn pair_words(a: u64, b: u64) -> Word {
     #[cfg(target_arch = "aarch64")]

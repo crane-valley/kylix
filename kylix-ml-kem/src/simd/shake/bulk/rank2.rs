@@ -16,16 +16,17 @@ pub(super) fn prepare<const K: usize>(
     ek: &[u8],
     rejection: Option<Rejection<'_>>,
 ) -> Option<([u8; 32], [[Poly; K]; K])> {
-    if K != 2 || !crate::simd::has_avx2() {
+    if !crate::simd::has_avx2() {
         return None;
     }
     let reject = wide::packed_rejection()?;
     let key = ek.try_into().ok()?;
     let mut matrix: [[Poly; K]; K] =
         core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
+    let polys = matrix.as_flattened_mut().try_into().ok()?;
     // SAFETY: AVX2 was detected above. packed_rejection checks the remaining
     // CPU features and is unavailable on compilers without AVX-512 support.
-    let h = unsafe { hash_and_matrix(key, rejection, matrix.as_flattened_mut(), reject) };
+    let h = unsafe { hash_and_matrix(key, rejection, polys, reject) };
     Some((h, matrix))
 }
 
@@ -34,11 +35,20 @@ pub(super) fn prepare<const K: usize>(
 unsafe fn hash_and_matrix(
     ek: &[u8; EK_BYTES],
     rejection: Option<Rejection<'_>>,
-    out: &mut [Poly],
+    out: &mut [Poly; 4],
     reject: wide::Reject,
 ) -> [u8; 32] {
     let rho = &ek[EK_BYTES - 32..];
     let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
+    // Lane 1 is discarded during encapsulation. Feed it the public key then
+    // so both modes have the same word schedule without staging z || c.
+    let (prefix, body) = match &rejection {
+        Some((z, c, _)) => (z.as_slice(), c.as_slice()),
+        None => ek.split_at(32),
+    };
+    let mut input = ek
+        .chunks_exact(8)
+        .zip(prefix.chunks_exact(8).chain(body.chunks_exact(8)));
     for (row, polys) in out.chunks_exact_mut(2).enumerate() {
         // Preserve both hash lanes. A^T absorbs rho || row || column.
         for (word, src) in state.iter_mut().zip(rho.chunks_exact(8)) {
@@ -54,18 +64,10 @@ unsafe fn hash_and_matrix(
 
         let mut counts = [0; 2];
         for block in 3 * row..3 * row + 3 {
-            let offset = block * RATE;
-            let bytes = &ek[offset..(offset + RATE).min(EK_BYTES)];
-            for (i, (word, src)) in state.iter_mut().zip(bytes.chunks_exact(8)).enumerate() {
-                let pos = offset + 8 * i;
-                let other = match &rejection {
-                    Some((z, _, _)) if pos < 32 => read_word(&z[pos..pos + 8]),
-                    Some((_, c, _)) => read_word(&c[pos - 32..][..8]),
-                    None => 0,
-                };
-                *word = _mm256_xor_si256(*word, pair_words(read_word(src), other));
+            for (word, (h, j)) in state[..RATE / 8].iter_mut().zip(&mut input) {
+                *word = _mm256_xor_si256(*word, pair_words(read_word(h), read_word(j)));
             }
-            if bytes.len() < RATE {
+            if block == EK_BYTES / RATE {
                 // Both 800-byte inputs end at word 15, with distinct suffixes.
                 state[15] = _mm256_xor_si256(state[15], pair_words(0x06, 0x1f));
                 state[16] = _mm256_xor_si256(state[16], pair_words(1 << 63, 1 << 63));
@@ -105,6 +107,36 @@ mod tests {
     use crate::hash::{hash_j, Xof, XOF_BLOCK_BYTES};
     use crate::sample::{sample_block, sample_ntt_from_seed};
     use sha3::{Digest, Sha3_256};
+
+    #[test]
+    fn rank2_dispatch_checks_features_and_lengths_before_writing() {
+        use super::super::{prepare_decaps, prepare_encaps};
+
+        let ek = [0x52; EK_BYTES];
+        let z = [0x37; 32];
+        let c = [0x23; CT_BYTES];
+        let mut j = [0xa5; 32];
+        assert!(prepare_encaps::<2>(&ek[1..]).is_none());
+        assert!(prepare_decaps::<2>(&ek[1..], &z, &c, &mut j).is_none());
+        assert!(prepare_decaps::<2>(&ek, &z, &c[1..], &mut j).is_none());
+        assert_eq!(j, [0xa5; 32]);
+
+        let supported = crate::simd::has_avx2() && wide::packed_rejection().is_some();
+        let enc = prepare_encaps::<2>(&ek);
+        let dec = prepare_decaps::<2>(&ek, &z, &c, &mut j);
+        assert_eq!(enc.is_some(), supported);
+        assert_eq!(dec.is_some(), supported);
+        if let (Some((h, _)), Some((h2, _))) = (enc, dec) {
+            let expected: [u8; 32] = Sha3_256::digest(ek).into();
+            let mut expected_j = [0; 32];
+            hash_j(&z, &c, &mut expected_j);
+            assert_eq!(h, expected);
+            assert_eq!(h2, expected);
+            assert_eq!(j, expected_j);
+        } else {
+            assert_eq!(j, [0xa5; 32]);
+        }
+    }
 
     #[test]
     fn rank2_hashes_and_matrix_match_independent_sponges() {
