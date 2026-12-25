@@ -19,13 +19,13 @@ pub(super) fn prepare<const K: usize>(
     if !crate::simd::has_avx2() {
         return None;
     }
-    let reject = wide::packed_rejection()?;
+    let reject = wide::packed_rejection().unwrap_or(super::reject);
     let key = ek.try_into().ok()?;
     let mut matrix: [[Poly; K]; K] =
         core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
     let polys = matrix.as_flattened_mut().try_into().ok()?;
-    // SAFETY: AVX2 was detected above. packed_rejection checks the remaining
-    // CPU features and is unavailable on compilers without AVX-512 support.
+    // SAFETY: AVX2 covers the four-lane state and default rejection sampler.
+    // packed_rejection checks any additional features before returning a function.
     let h = unsafe { hash_and_matrix(key, rejection, polys, reject) };
     Some((h, matrix))
 }
@@ -121,7 +121,7 @@ mod tests {
         assert!(prepare_decaps::<2>(&ek, &z, &c[1..], &mut j).is_none());
         assert_eq!(j, [0xa5; 32]);
 
-        let supported = crate::simd::has_avx2() && wide::packed_rejection().is_some();
+        let supported = crate::simd::has_avx2();
         let enc = prepare_encaps::<2>(&ek);
         let dec = prepare_decaps::<2>(&ek, &z, &c, &mut j);
         assert_eq!(enc.is_some(), supported);
