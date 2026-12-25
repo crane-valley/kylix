@@ -284,5 +284,6 @@ jobs:
         run: cargo build --release --locked --manifest-path timing/Cargo.toml --bin ml_kem
       - name: Run ML-KEM dudect gate
         run: |
-          timeout 20m bash timing/dudect-gate.sh ./timing/target/release/ml_kem \
-            decaps_768_fixed_vs_random decaps_768_valid_vs_invalid
+          timeout 40m bash timing/dudect-gate.sh ./timing/target/release/ml_kem \
+            decaps_768_fixed_vs_random decaps_768_valid_vs_invalid \
+            prepared_768_fixed_vs_random prepared_768_valid_vs_invalid

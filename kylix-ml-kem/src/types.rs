@@ -106,6 +106,7 @@ macro_rules! define_ml_kem_variant {
         ct_size: $ct_size:expr,
         ss_size: $ss_size:expr
     ) => {
+        use crate::kem::prepared::{PreparedDk, PreparedEk};
         use crate::kem::{ml_kem_decaps_into, ml_kem_encaps_into, ml_kem_keygen_into};
         use kylix_core::{Kem, Result};
         use rand_core::CryptoRng;
@@ -142,6 +143,66 @@ macro_rules! define_ml_kem_variant {
             )
         }
 
+        /// A checked public key and its expanded public matrix.
+        /// Encapsulation recomputes the public key hash on each call.
+        /// Created by [`EncapsulationKey::prepare`].
+        pub struct PreparedEncapsulationKey<'a>(PreparedEk<'a, K>);
+
+        /// A checked, borrowed secret key and the public matrix for re-encryption.
+        /// Created by [`DecapsulationKey::prepare`].
+        pub struct PreparedDecapsulationKey<'a>(PreparedDk<'a, K>);
+
+        impl EncapsulationKey {
+            /// Check this key once and expand the public matrix for repeated encapsulations.
+            ///
+            /// Returns an encoding error for out-of-range coefficients. The matrix
+            /// occupies 2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024, respectively.
+            pub fn prepare(&self) -> Result<PreparedEncapsulationKey<'_>> {
+                PreparedEk::new(self.as_bytes()).map(PreparedEncapsulationKey)
+            }
+        }
+
+        impl DecapsulationKey {
+            /// Check the embedded public key and hash once for repeated decapsulations.
+            ///
+            /// Returns an encoding error on a hash mismatch or out-of-range public
+            /// coefficients. The original key stays borrowed. Only the public matrix
+            /// is expanded (2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024).
+            pub fn prepare(&self) -> Result<PreparedDecapsulationKey<'_>> {
+                PreparedDk::new(self.as_bytes()).map(PreparedDecapsulationKey)
+            }
+        }
+
+        impl PreparedEncapsulationKey<'_> {
+            /// Encapsulate with fresh randomness and the prepared public matrix.
+            pub fn encaps(&self, rng: &mut impl CryptoRng) -> Result<(Ciphertext, SharedSecret)> {
+                encapsulate(rng, |m, ss| Ok(self.0.encaps_into::<ETA1, ETA2, DU, DV>(m, ss)))
+            }
+        }
+
+        impl PreparedDecapsulationKey<'_> {
+            /// Decapsulate a ciphertext with the usual implicit rejection.
+            pub fn decaps(&self, ct: &Ciphertext) -> Result<SharedSecret> {
+                let mut ss = SharedSecret { bytes: [0u8; SHARED_SECRET_SIZE] };
+                self.0.decaps_into::<ETA1, ETA2, DU, DV>(ct.as_bytes(), &mut ss.bytes)?;
+                Ok(ss)
+            }
+        }
+
+        #[cfg(not(feature = "std"))]
+        use alloc::vec::Vec;
+
+        fn encapsulate(
+            rng: &mut impl CryptoRng,
+            operation: impl FnOnce(&[u8; 32], &mut [u8; 32]) -> Result<Vec<u8>>,
+        ) -> Result<(Ciphertext, SharedSecret)> {
+            let mut m = Zeroizing::new([0u8; 32]);
+            rng.fill_bytes(m.as_mut());
+            let mut ss = SharedSecret { bytes: [0u8; SHARED_SECRET_SIZE] };
+            let ct = operation(&m, &mut ss.bytes)?;
+            Ok((Ciphertext::from_bytes(&ct)?, ss))
+        }
+
         $(#[$variant_doc])*
         pub struct $variant_name;
 
@@ -166,16 +227,9 @@ macro_rules! define_ml_kem_variant {
                 ek: &Self::EncapsulationKey,
                 rng: &mut impl CryptoRng,
             ) -> Result<(Self::Ciphertext, Self::SharedSecret)> {
-                let mut m = Zeroizing::new([0u8; 32]);
-                rng.fill_bytes(m.as_mut());
-
-                let mut ss = SharedSecret {
-                    bytes: [0u8; SHARED_SECRET_SIZE],
-                };
-                let ct_bytes =
-                    ml_kem_encaps_into::<K, ETA1, ETA2, DU, DV>(ek.as_bytes(), &m, &mut ss.bytes)?;
-
-                Ok((Ciphertext::from_bytes(&ct_bytes)?, ss))
+                encapsulate(rng, |m, ss| {
+                    ml_kem_encaps_into::<K, ETA1, ETA2, DU, DV>(ek.as_bytes(), m, ss)
+                })
             }
 
             fn decaps(
@@ -239,6 +293,41 @@ macro_rules! define_ml_kem_variant {
                 let ss_receiver = $variant_name::decaps(&dk, &ct).unwrap();
 
                 assert_eq!(ss_sender.as_ref(), ss_receiver.as_ref());
+            }
+
+            #[test]
+            fn prepared_keys_match_repeated_one_shot_operations() {
+                use rand::{rngs::StdRng, SeedableRng};
+                let mut rng = StdRng::from_seed([42; 32]);
+                let (dk, ek) = $variant_name::keygen(&mut rng).unwrap();
+                let sender = ek.prepare().unwrap();
+                let receiver = dk.prepare().unwrap();
+                let mut rng = StdRng::from_seed([7; 32]);
+                let mut reference = StdRng::from_seed([7; 32]);
+
+                for i in [0, CIPHERTEXT_SIZE / 2, CIPHERTEXT_SIZE - 1] {
+                    let (expected, secret) = $variant_name::encaps(&ek, &mut reference).unwrap();
+                    let (mut ct, sent) = sender.encaps(&mut rng).unwrap();
+                    assert_eq!(ct.as_bytes(), expected.as_bytes());
+                    assert_eq!(sent.as_ref(), secret.as_ref());
+                    assert_eq!(receiver.decaps(&ct).unwrap().as_ref(), secret.as_ref());
+
+                    ct.bytes[i] ^= 1;
+                    let rejected = $variant_name::decaps(&dk, &ct).unwrap();
+                    assert_ne!(rejected.as_ref(), secret.as_ref());
+                    assert_eq!(receiver.decaps(&ct).unwrap().as_ref(), rejected.as_ref());
+                }
+            }
+
+            #[test]
+            fn prepare_checks_embedded_coefficients_even_with_a_matching_hash() {
+                let (mut dk, _) = $variant_name::keygen(&mut rand::rng()).unwrap();
+                let (_, rest) = dk.bytes.split_at_mut(K * 384);
+                let (ek, tail) = rest.split_at_mut(ENCAPSULATION_KEY_SIZE);
+                ek[0] = 0xff;
+                ek[1] |= 0x0f;
+                tail[..32].copy_from_slice(&crate::hash::hash_h(ek));
+                assert!(matches!(dk.prepare(), Err(Error::EncodingError)));
             }
 
             #[test]

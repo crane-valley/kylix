@@ -162,8 +162,9 @@ only on public values (the message digest selects tree and leaf indices), and
 SLH-DSA has no timing tests.
 
 **Timing checks**: `timing/` holds dudect-bencher harnesses. The CI gate
-covers ML-KEM-768 decapsulation only, with two benches (valid vs invalid
-ciphertext, fixed vs random ciphertext) of 1M measurements each. A bench
+covers ML-KEM-768 decapsulation only. It compares valid vs invalid and
+fixed vs random ciphertexts for both one-shot and prepared decapsulation,
+with 1M measurements per comparison. A bench
 whose |max t| exceeds 10 is rerun, and it counts as a leak only if a majority
 of up to three runs exceed 10; 4.5 < |max t| <= 10 is a warning. The job also
 fails when a run exits abnormally or does not complete, when a bench result is
@@ -226,7 +227,10 @@ the two ADRs and in `PLANS.md`:
 ### Input Validation
 
 - `from_bytes()` validates length on all key/signature types
-- ML-KEM: FIPS 203 §7.2 encapsulation key modulus check
+- ML-KEM: FIPS 203 §7.2 modulus check and §7.3 decapsulation key hash check,
+  including a modulus check on the embedded public key. Prepared keys run
+  the key checks once and borrow the checked bytes. They retain the public
+  matrix permitted by §3.3. Ciphertext checks still run on every call.
 - ML-KEM: Implicit rejection — invalid ciphertexts produce pseudorandom secrets
 - ML-DSA: Hint encoding validation, signature norm bounds
 

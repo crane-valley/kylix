@@ -29,6 +29,31 @@
 //! # #[cfg(not(feature = "ml-kem-768"))]
 //! # fn main() {}
 //! ```
+//!
+//! ## Repeated operations with one key
+//!
+//! Each prepared key borrows the original key and stores its public matrix
+//! inline. Preparation checks the key once. Each encapsulation still needs
+//! fresh randomness and each decapsulation still processes the full ciphertext.
+//!
+//! ```
+//! # #[cfg(feature = "ml-kem-768")]
+//! # fn main() -> kylix_core::Result<()> {
+//! use kylix_ml_kem::{Kem, MlKem768};
+//! let mut rng = rand::rng();
+//! let (dk, ek) = MlKem768::keygen(&mut rng)?;
+//! let sender = ek.prepare()?;
+//! let receiver = dk.prepare()?;
+//! for _ in 0..8 {
+//!     let (ct, sent) = sender.encaps(&mut rng)?;
+//!     let received = receiver.decaps(&ct)?;
+//!     assert_eq!(sent.as_ref(), received.as_ref());
+//! }
+//! # Ok(())
+//! # }
+//! # #[cfg(not(feature = "ml-kem-768"))]
+//! # fn main() {}
+//! ```
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![warn(missing_docs)]
