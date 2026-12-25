@@ -239,7 +239,6 @@ pub fn k_pke_encrypt<
 }
 
 /// A^T must be the NTT-domain matrix sampled from the same ek's rho.
-#[cfg(all(feature = "simd", target_arch = "x86_64"))]
 pub(crate) fn encrypt_prepared<
     const K: usize,
     const ETA1: usize,

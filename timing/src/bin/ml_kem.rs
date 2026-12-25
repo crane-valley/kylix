@@ -1,9 +1,12 @@
 //! Constant-time verification for ML-KEM-768 decapsulation.
 //!
-//! Two dudect tests, each taking `MEASUREMENTS` timings in a single run:
-//! - `decaps_768_valid_vs_invalid`: a valid ciphertext against the same
+//! Two input comparisons for both one-shot and prepared keys, each taking
+//! `MEASUREMENTS` timings in a single run:
+//! - `decaps_768_valid_vs_invalid` and `prepared_768_valid_vs_invalid`:
+//!   a valid ciphertext against the same
 //!   ciphertext with one bit flipped (implicit rejection must not be visible).
-//! - `decaps_768_fixed_vs_random`: one fixed valid ciphertext against
+//! - `decaps_768_fixed_vs_random` and `prepared_768_fixed_vs_random`:
+//!   one fixed valid ciphertext against
 //!   uniformly random ciphertexts (catches input-dependent timing anywhere in
 //!   decoding, decryption, re-encryption or comparison).
 //!
@@ -23,9 +26,8 @@ use rand::{rngs::StdRng, SeedableRng};
 
 const CT_SIZE: usize = MlKem768::CIPHERTEXT_SIZE;
 
-/// Timings per test. t grows with the square root of the sample count; 1M
-/// keeps both tests at about two minutes in total on a desktop CPU, which
-/// leaves room for a slower CI runner within the job timeout.
+/// Timings per test. t grows with the square root of the sample count.
+/// The CI budget allows up to three runs of each of the four comparisons.
 const MEASUREMENTS: usize = 1_000_000;
 
 /// Distinct valid ciphertexts; enough that the left class is not a single
@@ -69,12 +71,13 @@ fn random_class(rng: &mut BenchRng) -> Class {
 const BATCH: usize = 8_000;
 const _: () = assert!(MEASUREMENTS % BATCH == 0);
 
-fn measure_batches(
+fn measure_batches<const PREPARED: bool>(
     runner: &mut CtRunner,
     rng: &mut BenchRng,
     mut fill: impl FnMut(&mut BenchRng, Class, &mut [u8; CT_SIZE]),
 ) {
     let data = &*TEST_DATA;
+    let prepared = PREPARED.then(|| data.dk.prepare().expect("valid test key"));
     let mut classes = Vec::with_capacity(BATCH);
     let mut inputs = vec![[0u8; CT_SIZE]; BATCH];
     for _ in 0..MEASUREMENTS / BATCH {
@@ -86,16 +89,17 @@ fn measure_batches(
         }
         for (&class, input) in classes.iter().zip(&inputs) {
             let ct = Ciphertext::from_bytes(input).expect("ciphertext size");
-            runner.run_one(class, || {
-                MlKem768::decaps(black_box(&data.dk), black_box(&ct))
+            runner.run_one(class, || match &prepared {
+                Some(key) => black_box(key).decaps(black_box(&ct)),
+                None => MlKem768::decaps(black_box(&data.dk), black_box(&ct)),
             });
         }
     }
 }
 
-fn decaps_768_valid_vs_invalid(runner: &mut CtRunner, rng: &mut BenchRng) {
+fn valid_vs_invalid<const PREPARED: bool>(runner: &mut CtRunner, rng: &mut BenchRng) {
     let data = &*TEST_DATA;
-    measure_batches(runner, rng, |rng, class, input| {
+    measure_batches::<PREPARED>(runner, rng, |rng, class, input| {
         input.copy_from_slice(&data.valid[rng.random_range(0..POOL_SIZE)]);
         let bit = rng.random_range(0..CT_SIZE * 8);
         let flip = match class {
@@ -108,9 +112,9 @@ fn decaps_768_valid_vs_invalid(runner: &mut CtRunner, rng: &mut BenchRng) {
 
 // Left entries are separate copies of the fixed ciphertext rather than one
 // shared buffer, so the classes differ only in the input values.
-fn decaps_768_fixed_vs_random(runner: &mut CtRunner, rng: &mut BenchRng) {
+fn fixed_vs_random<const PREPARED: bool>(runner: &mut CtRunner, rng: &mut BenchRng) {
     let fixed = &TEST_DATA.valid[0];
-    measure_batches(runner, rng, |rng, class, input| {
+    measure_batches::<PREPARED>(runner, rng, |rng, class, input| {
         rng.fill_bytes(input);
         if let Class::Left = class {
             input.copy_from_slice(fixed);
@@ -118,4 +122,25 @@ fn decaps_768_fixed_vs_random(runner: &mut CtRunner, rng: &mut BenchRng) {
     });
 }
 
-ctbench_main!(decaps_768_fixed_vs_random, decaps_768_valid_vs_invalid);
+fn decaps_768_fixed_vs_random(runner: &mut CtRunner, rng: &mut BenchRng) {
+    fixed_vs_random::<false>(runner, rng);
+}
+
+fn decaps_768_valid_vs_invalid(runner: &mut CtRunner, rng: &mut BenchRng) {
+    valid_vs_invalid::<false>(runner, rng);
+}
+
+fn prepared_768_fixed_vs_random(runner: &mut CtRunner, rng: &mut BenchRng) {
+    fixed_vs_random::<true>(runner, rng);
+}
+
+fn prepared_768_valid_vs_invalid(runner: &mut CtRunner, rng: &mut BenchRng) {
+    valid_vs_invalid::<true>(runner, rng);
+}
+
+ctbench_main!(
+    decaps_768_fixed_vs_random,
+    decaps_768_valid_vs_invalid,
+    prepared_768_fixed_vs_random,
+    prepared_768_valid_vs_invalid
+);

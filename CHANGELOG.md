@@ -20,6 +20,11 @@ Kylix is now distributed as source only. Depend on it through Git and pin a
 `rev`; 0.4.5 was the last release published to crates.io, and the
 previously published 0.4.x crates have since been removed from crates.io.
 
+### Added
+
+- ML-KEM keys support `prepare()` for repeated encapsulation or decapsulation
+  with a borrowed key and a cached public matrix. The one-shot APIs are unchanged.
+
 ### Changed
 
 - **BREAKING** Raise the minimum Rust version from 1.75 to 1.85 while keeping

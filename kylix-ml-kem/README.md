@@ -51,6 +51,21 @@ let ss_receiver = MlKem768::decaps(&dk, &ct).unwrap();
 assert_eq!(ss_sender.as_ref(), ss_receiver.as_ref());
 ```
 
+### Repeated operations
+
+When a protocol uses the same key more than once, call `ek.prepare()?` or
+`dk.prepare()?` and reuse the result with `sender.encaps(&mut rng)?` or
+`receiver.decaps(&ct)?`. The prepared types borrow the original keys and keep
+the public matrix inline (2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024).
+They add no persistent copy of the private key material.
+
+Preparation checks the public coefficients and, for decapsulation, the
+embedded public key hash. These checks do not establish key provenance.
+Encapsulation recomputes the public key hash and draws fresh randomness
+on every call. Decapsulation checks each ciphertext and performs implicit
+rejection. Keep using the one-shot methods for single operations, small
+stacks or policies requiring repeated key checks.
+
 ### Serialization
 
 ```rust

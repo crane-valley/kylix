@@ -340,6 +340,18 @@ mod encaps_512 {
             let m: [u8; 32] = hex_decode(&prompt.m).try_into().expect("Invalid m length");
 
             let (ct, ss) = MlKem512::encaps(&ek, &mut SeedRng::new(&[&m])).unwrap();
+            let (prepared_ct, prepared_ss) = ek
+                .prepare()
+                .unwrap()
+                .encaps(&mut SeedRng::new(&[&m]))
+                .unwrap();
+            assert_eq!(
+                prepared_ct.as_bytes(),
+                ct.as_bytes(),
+                "tcId={}",
+                prompt.tc_id
+            );
+            assert_eq!(prepared_ss.as_ref(), ss.as_ref(), "tcId={}", prompt.tc_id);
 
             let expected_c = hex_decode(&expected.c);
             let expected_k = hex_decode(&expected.k);
@@ -402,6 +414,18 @@ mod encaps_768 {
             let m: [u8; 32] = hex_decode(&prompt.m).try_into().expect("Invalid m length");
 
             let (ct, ss) = MlKem768::encaps(&ek, &mut SeedRng::new(&[&m])).unwrap();
+            let (prepared_ct, prepared_ss) = ek
+                .prepare()
+                .unwrap()
+                .encaps(&mut SeedRng::new(&[&m]))
+                .unwrap();
+            assert_eq!(
+                prepared_ct.as_bytes(),
+                ct.as_bytes(),
+                "tcId={}",
+                prompt.tc_id
+            );
+            assert_eq!(prepared_ss.as_ref(), ss.as_ref(), "tcId={}", prompt.tc_id);
 
             let expected_c = hex_decode(&expected.c);
             let expected_k = hex_decode(&expected.k);
@@ -464,6 +488,18 @@ mod encaps_1024 {
             let m: [u8; 32] = hex_decode(&prompt.m).try_into().expect("Invalid m length");
 
             let (ct, ss) = MlKem1024::encaps(&ek, &mut SeedRng::new(&[&m])).unwrap();
+            let (prepared_ct, prepared_ss) = ek
+                .prepare()
+                .unwrap()
+                .encaps(&mut SeedRng::new(&[&m]))
+                .unwrap();
+            assert_eq!(
+                prepared_ct.as_bytes(),
+                ct.as_bytes(),
+                "tcId={}",
+                prompt.tc_id
+            );
+            assert_eq!(prepared_ss.as_ref(), ss.as_ref(), "tcId={}", prompt.tc_id);
 
             let expected_c = hex_decode(&expected.c);
             let expected_k = hex_decode(&expected.k);
@@ -531,6 +567,8 @@ mod decaps_512 {
                 Ciphertext::from_bytes(&hex_decode(&prompt.c)).expect("Invalid ciphertext length");
 
             let ss = MlKem512::decaps(&dk, &ct).unwrap();
+            let prepared_ss = dk.prepare().unwrap().decaps(&ct).unwrap();
+            assert_eq!(prepared_ss.as_ref(), ss.as_ref(), "tcId={}", prompt.tc_id);
 
             let expected_k = hex_decode(&expected.k);
 
@@ -587,6 +625,8 @@ mod decaps_768 {
                 Ciphertext::from_bytes(&hex_decode(&prompt.c)).expect("Invalid ciphertext length");
 
             let ss = MlKem768::decaps(&dk, &ct).unwrap();
+            let prepared_ss = dk.prepare().unwrap().decaps(&ct).unwrap();
+            assert_eq!(prepared_ss.as_ref(), ss.as_ref(), "tcId={}", prompt.tc_id);
 
             let expected_k = hex_decode(&expected.k);
 
@@ -643,6 +683,8 @@ mod decaps_1024 {
                 Ciphertext::from_bytes(&hex_decode(&prompt.c)).expect("Invalid ciphertext length");
 
             let ss = MlKem1024::decaps(&dk, &ct).unwrap();
+            let prepared_ss = dk.prepare().unwrap().decaps(&ct).unwrap();
+            assert_eq!(prepared_ss.as_ref(), ss.as_ref(), "tcId={}", prompt.tc_id);
 
             let expected_k = hex_decode(&expected.k);
 
@@ -747,9 +789,12 @@ mod key_check_512 {
     fn test_acvp_encaps_key_check_ml_kem_512() {
         skip_if_no_vectors!();
         run_key_check("ML-KEM-512", "encapsulationKeyCheck", |ek| {
-            EncapsulationKey::from_bytes(ek)
+            let prepared = EncapsulationKey::from_bytes(ek).is_ok_and(|key| key.prepare().is_ok());
+            let plain = EncapsulationKey::from_bytes(ek)
                 .and_then(|ek| MlKem512::encaps(&ek, &mut SeedRng::new(&[&[0u8; 32]])))
-                .is_ok()
+                .is_ok();
+            assert_eq!(prepared, plain);
+            plain
         });
     }
 
@@ -757,10 +802,13 @@ mod key_check_512 {
     fn test_acvp_decaps_key_check_ml_kem_512() {
         skip_if_no_vectors!();
         run_key_check("ML-KEM-512", "decapsulationKeyCheck", |dk| {
+            let prepared = DecapsulationKey::from_bytes(dk).is_ok_and(|key| key.prepare().is_ok());
             let ct = Ciphertext::from_bytes(&[0u8; 768]).expect("Invalid ciphertext length");
-            DecapsulationKey::from_bytes(dk)
+            let plain = DecapsulationKey::from_bytes(dk)
                 .and_then(|dk| MlKem512::decaps(&dk, &ct))
-                .is_ok()
+                .is_ok();
+            assert_eq!(prepared, plain);
+            plain
         });
     }
 }
@@ -775,9 +823,12 @@ mod key_check_768 {
     fn test_acvp_encaps_key_check_ml_kem_768() {
         skip_if_no_vectors!();
         run_key_check("ML-KEM-768", "encapsulationKeyCheck", |ek| {
-            EncapsulationKey::from_bytes(ek)
+            let prepared = EncapsulationKey::from_bytes(ek).is_ok_and(|key| key.prepare().is_ok());
+            let plain = EncapsulationKey::from_bytes(ek)
                 .and_then(|ek| MlKem768::encaps(&ek, &mut SeedRng::new(&[&[0u8; 32]])))
-                .is_ok()
+                .is_ok();
+            assert_eq!(prepared, plain);
+            plain
         });
     }
 
@@ -785,10 +836,13 @@ mod key_check_768 {
     fn test_acvp_decaps_key_check_ml_kem_768() {
         skip_if_no_vectors!();
         run_key_check("ML-KEM-768", "decapsulationKeyCheck", |dk| {
+            let prepared = DecapsulationKey::from_bytes(dk).is_ok_and(|key| key.prepare().is_ok());
             let ct = Ciphertext::from_bytes(&[0u8; 1088]).expect("Invalid ciphertext length");
-            DecapsulationKey::from_bytes(dk)
+            let plain = DecapsulationKey::from_bytes(dk)
                 .and_then(|dk| MlKem768::decaps(&dk, &ct))
-                .is_ok()
+                .is_ok();
+            assert_eq!(prepared, plain);
+            plain
         });
     }
 }
@@ -803,9 +857,12 @@ mod key_check_1024 {
     fn test_acvp_encaps_key_check_ml_kem_1024() {
         skip_if_no_vectors!();
         run_key_check("ML-KEM-1024", "encapsulationKeyCheck", |ek| {
-            EncapsulationKey::from_bytes(ek)
+            let prepared = EncapsulationKey::from_bytes(ek).is_ok_and(|key| key.prepare().is_ok());
+            let plain = EncapsulationKey::from_bytes(ek)
                 .and_then(|ek| MlKem1024::encaps(&ek, &mut SeedRng::new(&[&[0u8; 32]])))
-                .is_ok()
+                .is_ok();
+            assert_eq!(prepared, plain);
+            plain
         });
     }
 
@@ -813,10 +870,13 @@ mod key_check_1024 {
     fn test_acvp_decaps_key_check_ml_kem_1024() {
         skip_if_no_vectors!();
         run_key_check("ML-KEM-1024", "decapsulationKeyCheck", |dk| {
+            let prepared = DecapsulationKey::from_bytes(dk).is_ok_and(|key| key.prepare().is_ok());
             let ct = Ciphertext::from_bytes(&[0u8; 1568]).expect("Invalid ciphertext length");
-            DecapsulationKey::from_bytes(dk)
+            let plain = DecapsulationKey::from_bytes(dk)
                 .and_then(|dk| MlKem1024::decaps(&dk, &ct))
-                .is_ok()
+                .is_ok();
+            assert_eq!(prepared, plain);
+            plain
         });
     }
 }
