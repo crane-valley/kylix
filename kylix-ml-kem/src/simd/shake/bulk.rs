@@ -1,6 +1,10 @@
 //! Four independent AVX2 sponges. Only public matrix lanes reach rejection sampling.
-use super::{absorb_seed, mixed, reject, rows::permute, Poly, State, Word, N, XOF_BLOCK_BYTES};
+use super::{
+    absorb_seed, mixed, reject, rows::permute, wide, Poly, State, Word, N, XOF_BLOCK_BYTES,
+};
 use core::arch::x86_64::*;
+
+mod rank2;
 
 #[inline(always)]
 unsafe fn transpose(words: &[Word], mut emit: impl FnMut(usize, Word)) {
@@ -17,7 +21,12 @@ unsafe fn transpose(words: &[Word], mut emit: impl FnMut(usize, Word)) {
 // The first 4 - P lanes are reserved for hashes. Never stage those lanes
 // in a public buffer, including the final eight bytes of the SHAKE128 rate.
 #[inline(always)]
-unsafe fn sample<const P: usize>(state: &State, out: &mut [Poly], counts: &mut [usize; P]) {
+unsafe fn sample<const P: usize>(
+    state: &State,
+    out: &mut [Poly],
+    counts: &mut [usize; P],
+    reject: wide::Reject,
+) {
     let mut blocks = [[0; XOF_BLOCK_BYTES]; P];
     for (i, words) in state[..20].chunks_exact(4).enumerate() {
         transpose(words, |lane, v| {
@@ -69,7 +78,7 @@ pub(super) unsafe fn matrix<const K: usize>(
         let mut counts = [0; 4];
         while counts.iter().any(|&n| n < N) {
             permute(&mut state);
-            sample(&state, polys, &mut counts);
+            sample(&state, polys, &mut counts, reject);
         }
     }
 }
@@ -93,6 +102,9 @@ const J_BYTES: usize = 32 + CT_BYTES;
 const RATE: usize = 136;
 
 pub(crate) fn prepare_encaps<const K: usize>(ek: &[u8]) -> Option<([u8; 32], [[Poly; K]; K])> {
+    if K == 2 {
+        return rank2::prepare(ek, None);
+    }
     if K != 4 || !crate::simd::has_avx2() || super::has_vl() {
         return super::wide::prepare_encaps(ek);
     }
@@ -107,6 +119,9 @@ pub(crate) fn prepare_decaps<const K: usize>(
     c: &[u8],
     j: &mut [u8; 32],
 ) -> Option<([u8; 32], [[Poly; K]; K])> {
+    if K == 2 {
+        return rank2::prepare(ek, Some((z, c.try_into().ok()?, j)));
+    }
     if K != 4 || !crate::simd::has_avx2() || super::has_vl() {
         return None;
     }
@@ -182,7 +197,7 @@ unsafe fn prepare<const K: usize, const P: usize>(
                     state[16] = xor(state[16], pair_words(pad, if P == 2 { pad } else { 0 }));
                 }
                 permute(&mut state);
-                sample(&state, &mut polys[base..base + P], &mut counts);
+                sample(&state, &mut polys[base..base + P], &mut counts, reject);
             }
             // A public stream may need more than three blocks. Restart just
             // that polynomial without duplicating or advancing the secret sponge.
