@@ -68,7 +68,7 @@ pub(super) unsafe fn try_noise(
 
 // The four public matrix streams of ML-KEM-512 also benefit from packed
 // rejection, even though their permutations use only 256-bit vectors.
-type Reject = unsafe fn(&[u8; super::XOF_BLOCK_BYTES], &mut Poly, &mut usize);
+pub(super) type Reject = unsafe fn(&[u8; super::XOF_BLOCK_BYTES], &mut Poly, &mut usize);
 
 #[rustversion::since(1.89)]
 pub(super) fn packed_rejection() -> Option<Reject> {
