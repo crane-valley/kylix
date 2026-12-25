@@ -7,10 +7,10 @@
 //! FIPS 205, Algorithms 5-8.
 
 use crate::address::{Address, AdrsType};
-use crate::hash::{HashSuite, MAX_N};
+use crate::hash::{HashSuite, WotsHash, MAX_N};
 use crate::params::common::{LG_W, W};
 use crate::utils::{base_2b, wots_checksum};
-use zeroize::Zeroize;
+use zeroize::Zeroizing;
 
 #[cfg(all(test, not(feature = "std")))]
 use alloc::vec;
@@ -52,21 +52,20 @@ pub(crate) fn encode_checksum(msg: &[u32], wots_len: usize, wots_len1: usize) ->
 /// * `x` - Starting value (n bytes)
 /// * `i` - Starting index in the chain
 /// * `s` - Number of steps to take
-/// * `pk_seed` - Public seed
+/// * `hash` - WOTS+ functions bound to the public seed
 /// * `adrs` - Address (must have type WotsHash)
 ///
 /// # Panics
-/// Panics if `out` is not exactly `N` bytes.
-pub fn wots_chain_to<H: HashSuite>(
+/// Panics if `out` and `x` differ in length or a step uses more than `MAX_N` bytes.
+fn wots_chain_to(
     out: &mut [u8],
     x: &[u8],
     i: u32,
     s: u32,
-    pk_seed: &[u8],
+    hash: &impl WotsHash,
     adrs: &mut Address,
 ) {
-    let n = H::N;
-    debug_assert_eq!(out.len(), n);
+    let n = out.len();
 
     out.copy_from_slice(x);
 
@@ -75,15 +74,31 @@ pub fn wots_chain_to<H: HashSuite>(
     }
 
     // Stack temp for alternating read/write (N <= MAX_N for all parameter sets)
-    let mut tmp = [0u8; MAX_N];
+    let mut tmp = Zeroizing::new([0u8; MAX_N]);
 
     for j in i..(i + s) {
         adrs.set_hash(j);
-        H::f_to(&mut tmp[..n], pk_seed, adrs, out);
+        hash.f_to(&mut tmp[..n], adrs, out);
         out.copy_from_slice(&tmp[..n]);
     }
+}
 
-    tmp.zeroize();
+fn generate_chains<H: HashSuite>(
+    out: &mut [u8],
+    sk_seed: &[u8],
+    pk_seed: &[u8],
+    adrs: &mut Address,
+    steps: impl Fn(usize) -> u32,
+) {
+    let hash = H::wots_hash(pk_seed);
+    let mut sk_adrs = adrs.with_type(AdrsType::WotsPrf);
+    for (i, chain) in out.chunks_exact_mut(H::N).enumerate() {
+        let mut sk_buf = Zeroizing::new([0u8; MAX_N]);
+        sk_adrs.set_chain(i as u32);
+        hash.prf_to(&mut sk_buf[..H::N], sk_seed, &sk_adrs);
+        adrs.set_chain(i as u32);
+        wots_chain_to(chain, &sk_buf[..H::N], 0, steps(i), &hash, adrs);
+    }
 }
 
 /// Generate a WOTS+ public key.
@@ -122,34 +137,8 @@ pub fn wots_pk_gen_to<H: HashSuite, const WOTS_LEN: usize>(
     let w = W as u32;
     debug_assert_eq!(out.len(), n);
 
-    // Compute sk_adrs for secret key generation
-    let mut sk_adrs = adrs.with_type(AdrsType::WotsPrf);
-
-    // Compute wots_pk_adrs for public key compression
     let wots_pk_adrs = adrs.with_type(AdrsType::WotsPk);
-
-    let mut sk_buf = [0u8; MAX_N];
     let tmp_len = WOTS_LEN * n;
-    let mut fill_tmp = |tmp: &mut [u8]| {
-        for i in 0..WOTS_LEN {
-            // Generate secret key element into stack buffer
-            sk_adrs.set_chain(i as u32);
-            H::prf_to(&mut sk_buf[..n], pk_seed, sk_seed, &sk_adrs);
-
-            // Compute chain endpoint directly into tmp
-            adrs.set_chain(i as u32);
-            wots_chain_to::<H>(
-                &mut tmp[i * n..(i + 1) * n],
-                &sk_buf[..n],
-                0,
-                w - 1,
-                pk_seed,
-                adrs,
-            );
-            sk_buf.zeroize();
-        }
-    };
-
     let mut stack_tmp = [0u8; MAX_WOTS_LEN * MAX_N];
     let mut heap_tmp = Vec::new();
     let tmp = if tmp_len <= MAX_WOTS_LEN * MAX_N {
@@ -159,7 +148,7 @@ pub fn wots_pk_gen_to<H: HashSuite, const WOTS_LEN: usize>(
         heap_tmp.as_mut()
     };
 
-    fill_tmp(tmp);
+    generate_chains::<H>(tmp, sk_seed, pk_seed, adrs, |_| w - 1);
     H::t_l_to(out, pk_seed, &wots_pk_adrs, tmp);
 }
 
@@ -193,26 +182,7 @@ pub fn wots_sign_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>
     let mut msg = base_2b(message, LG_W, WOTS_LEN1);
     msg.extend(encode_checksum(&msg, WOTS_LEN, WOTS_LEN1));
 
-    // Compute sk_adrs for secret key generation
-    let mut sk_adrs = adrs.with_type(AdrsType::WotsPrf);
-    let mut sk_buf = [0u8; MAX_N];
-
-    // Generate signature directly into output buffer
-    for i in 0..WOTS_LEN {
-        sk_adrs.set_chain(i as u32);
-        H::prf_to(&mut sk_buf[..n], pk_seed, sk_seed, &sk_adrs);
-
-        adrs.set_chain(i as u32);
-        wots_chain_to::<H>(
-            &mut out[i * n..(i + 1) * n],
-            &sk_buf[..n],
-            0,
-            msg[i],
-            pk_seed,
-            adrs,
-        );
-        sk_buf.zeroize();
-    }
+    generate_chains::<H>(&mut out[..WOTS_LEN * n], sk_seed, pk_seed, adrs, |i| msg[i]);
 }
 
 /// Generate a WOTS+ signature.
@@ -288,16 +258,17 @@ pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
     let wots_pk_adrs = adrs.with_type(AdrsType::WotsPk);
 
     let tmp_len = WOTS_LEN * n;
+    let hash = H::wots_hash(pk_seed);
     let mut fill_tmp = |tmp: &mut [u8]| {
         for i in 0..WOTS_LEN {
             adrs.set_chain(i as u32);
             let sig_i = &sig[i * n..(i + 1) * n];
-            wots_chain_to::<H>(
+            wots_chain_to(
                 &mut tmp[i * n..(i + 1) * n],
                 sig_i,
                 msg[i],
                 w - 1 - msg[i],
-                pk_seed,
+                &hash,
                 adrs,
             );
         }
@@ -335,7 +306,7 @@ mod tests {
     ) -> Vec<u8> {
         let n = H::N;
         let mut out = vec![0u8; n];
-        wots_chain_to::<H>(&mut out, x, i, s, pk_seed, adrs);
+        wots_chain_to(&mut out, x, i, s, &H::wots_hash(pk_seed), adrs);
         out
     }
 

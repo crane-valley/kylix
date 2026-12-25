@@ -106,6 +106,17 @@ such as `slh-dsa-sha2-128f` or `slh-dsa-sha2-256s`.
 kylix-slh-dsa = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>", default-features = false, features = ["slh-dsa-shake-128f"] }
 ```
 
+## WOTS+ hashing
+
+The SHA2 variants compress the first public seed block once per WOTS+
+operation. Each PRF or F call starts from that public prefix with a fresh
+hash state. The secret seed and chain values are never part of the prefix.
+The PRF keeps its wipeable compression routine. F uses the existing accelerated
+backend with the limitations described in [ADR 0002](../docs/adr/0002-wipe-secret-sha2-state-in-slh-dsa.md).
+
+Custom `HashSuite` implementations inherit a `wots_hash` method that forwards
+to their existing `prf_to` and `f_to` methods.
+
 ## License
 
 MIT

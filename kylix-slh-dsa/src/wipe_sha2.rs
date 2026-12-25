@@ -432,6 +432,38 @@ define_hasher!(
     iv: IV256
 );
 
+/// Only the public first block may be shared. No live hasher can be cloned
+/// or converted into a prefix after absorbing secret bytes.
+pub(crate) struct PublicSeedPrefix([u32; 8]);
+
+impl PublicSeedPrefix {
+    pub(crate) fn new(pk_seed: &[u8]) -> Self {
+        let mut block = [0u8; 64];
+        block[..pk_seed.len()].copy_from_slice(pk_seed);
+        let mut state = IV256;
+        sha2_compress256(&mut state, &block, &mut ());
+        Self(state)
+    }
+
+    pub(crate) fn prf_into(&self, out: &mut [u8], address: &[u8; 22], sk_seed: &[u8]) {
+        let mut h = Sha256::new();
+        h.state = self.0;
+        h.blocks = 1;
+        h.update(address);
+        h.update(sk_seed);
+        h.finalize_into(out);
+    }
+
+    pub(crate) fn f_into(&self, out: &mut [u8], address: &[u8; 22], input: &[u8]) {
+        let mut h = Sha256Accel::new();
+        h.state = self.0;
+        h.blocks = 1;
+        h.update(address);
+        h.update(input);
+        h.finalize_into(out);
+    }
+}
+
 define_hasher!(
     /// SHA-512 whose state, buffer and compression scratch are wiped after use.
     Sha512,
