@@ -29,6 +29,37 @@ pub const MAX_N: usize = 32;
 /// in the signing and verification paths.
 pub const MAX_M_DIGEST_BYTES: usize = 49;
 
+/// WOTS+ operations bound to a single public seed.
+///
+/// Implementations may reuse work on public inputs. Each call must keep
+/// secret seeds and intermediate chain values local to that call.
+pub trait WotsHash {
+    /// Evaluate F on an n-byte input into an n-byte output.
+    ///
+    /// # Panics
+    /// Built-in SHA2 suites reject an input or output of any other length.
+    fn f_to(&self, out: &mut [u8], adrs: &Address, input: &[u8]);
+
+    /// Derive an n-byte chain start from an n-byte secret seed.
+    /// The caller must wipe the secret output.
+    ///
+    /// # Panics
+    /// Built-in SHA2 suites reject a seed or output of any other length.
+    fn prf_to(&self, out: &mut [u8], sk_seed: &[u8], adrs: &Address);
+}
+
+struct DirectWots<'a, H: ?Sized>(&'a [u8], core::marker::PhantomData<fn(&H)>);
+
+impl<H: HashSuite + ?Sized> WotsHash for DirectWots<'_, H> {
+    fn f_to(&self, out: &mut [u8], adrs: &Address, input: &[u8]) {
+        H::f_to(out, self.0, adrs, input);
+    }
+
+    fn prf_to(&self, out: &mut [u8], sk_seed: &[u8], adrs: &Address) {
+        H::prf_to(out, self.0, sk_seed, adrs);
+    }
+}
+
 /// Hash function suite trait for SLH-DSA.
 ///
 /// Implementations of this trait provide the complete set of hash functions
@@ -46,11 +77,20 @@ pub trait HashSuite {
     /// - 32 for 256-bit security
     const N: usize;
 
+    /// Bind an n-byte public seed for one WOTS+ operation. The default delegates
+    /// to this suite's F and PRF, including for third-party implementations.
+    ///
+    /// # Panics
+    /// The built-in SHA2 suites reject a seed of any other length.
+    fn wots_hash(pk_seed: &[u8]) -> impl WotsHash {
+        DirectWots::<Self>(pk_seed, core::marker::PhantomData)
+    }
+
     // --- Required buffer-write interface ---
 
     /// F into a caller-provided buffer (n bytes).
     ///
-    /// FIPS 205, Section 10.1 (SHAKE) or 10.2 (SHA2).
+    /// FIPS 205, Section 11.1 (SHAKE) or 11.2 (SHA2).
     ///
     /// # Arguments
     /// * `out` - Destination buffer, exactly `N` bytes
@@ -61,7 +101,7 @@ pub trait HashSuite {
 
     /// H into a caller-provided buffer (n bytes).
     ///
-    /// FIPS 205, Section 10.1 (SHAKE) or 10.2 (SHA2).
+    /// FIPS 205, Section 11.1 (SHAKE) or 11.2 (SHA2).
     ///
     /// # Arguments
     /// * `out` - Destination buffer, exactly `N` bytes
@@ -73,7 +113,7 @@ pub trait HashSuite {
 
     /// Tl into a caller-provided buffer (n bytes).
     ///
-    /// FIPS 205, Section 10.1 (SHAKE) or 10.2 (SHA2).
+    /// FIPS 205, Section 11.1 (SHAKE) or 11.2 (SHA2).
     ///
     /// # Arguments
     /// * `out` - Destination buffer, exactly `N` bytes
@@ -84,7 +124,7 @@ pub trait HashSuite {
 
     /// PRF into a caller-provided buffer (n bytes).
     ///
-    /// FIPS 205, Section 10.1 (SHAKE) or 10.2 (SHA2).
+    /// FIPS 205, Section 11.1 (SHAKE) or 11.2 (SHA2).
     ///
     /// Unlike [`prf`](Self::prf), this does NOT return `Zeroizing`.
     /// The caller is responsible for zeroizing `out` when it contains secret material.
@@ -98,7 +138,7 @@ pub trait HashSuite {
 
     /// PRFmsg into a caller-provided buffer (n bytes).
     ///
-    /// FIPS 205, Section 10.1 (SHAKE) or 10.2 (SHA2).
+    /// FIPS 205, Section 11.1 (SHAKE) or 11.2 (SHA2).
     ///
     /// Unlike [`prf_msg`](Self::prf_msg), this does NOT return `Zeroizing`.
     /// The caller is responsible for zeroizing `out` when it contains secret material.
@@ -112,7 +152,7 @@ pub trait HashSuite {
 
     /// Hmsg into a caller-provided buffer.
     ///
-    /// FIPS 205, Section 10.1 (SHAKE) or 10.2 (SHA2). The digest length is
+    /// FIPS 205, Section 11.1 (SHAKE) or 11.2 (SHA2). The digest length is
     /// taken from `out.len()`.
     ///
     /// # Arguments

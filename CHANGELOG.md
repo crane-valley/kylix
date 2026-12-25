@@ -24,12 +24,17 @@ previously published 0.4.x crates have since been removed from crates.io.
 
 - ML-KEM keys support `prepare()` for repeated encapsulation or decapsulation
   with a borrowed key and a cached public matrix. The one-shot APIs are unchanged.
+- SLH-DSA exposes `WotsHash` and a provided `HashSuite::wots_hash` method.
+  Existing suites inherit a default that calls their F and PRF implementations.
 
 ### Changed
 
 - **BREAKING** Raise the minimum Rust version from 1.75 to 1.85 while keeping
   Edition 2021. Public `CryptoRng` bounds now use `rand_core` 0.10. Upgrade
   `rand` to 0.10 and migrate custom RNG implementations before updating.
+- Reuse the public SHA-256 seed block across SLH-DSA SHA2 WOTS+ chains.
+  PRF retains its wipeable compression routine and F keeps its accelerated
+  backend and existing zeroization limits (ADR 0002).
 - Update RustCrypto dependencies, zeroize, Rayon and dudect-bencher. Pin
   `keccak` 0.2.2 and optional `sha2` 0.11.0 for fresh Rust 1.85 builds.
 

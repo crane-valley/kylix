@@ -199,6 +199,12 @@ Hashes that absorb secret material run on wipeable state:
   finalization and on drop, and whose compression wipes its message schedule
   and working variables after every block. F uses `sha2::block_api::compress256` inside
   a wiped wrapper (`docs/adr/0002-wipe-secret-sha2-state-in-slh-dsa.md`).
+  WOTS+ shares only the SHA-256 state after the zero-padded public seed block
+  across its chains. From that public state each PRF call uses a fresh
+  in-crate hasher that wipes the compression scratch. Each F call uses a
+  fresh accelerated wrapper with the F-specific limitations described below.
+  The default `HashSuite::wots_hash` delegates to the original functions for
+  SHAKE and downstream hash suites.
 - The ML-KEM helpers that produce secrets (CBD noise, message encoding and
   decoding, m' from K-PKE.Decrypt, the shared secret) write into caller-owned
   zeroizing destinations.

@@ -9,7 +9,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use kylix_slh_dsa::{Address, HashSuite, Shake128Hash, Shake192Hash, Shake256Hash};
+use kylix_slh_dsa::{Address, HashSuite, Shake128Hash, Shake192Hash, Shake256Hash, WotsHash};
 
 #[cfg(feature = "any-sha2-variant")]
 use kylix_slh_dsa::{Sha2_128Hash, Sha2_192Hash, Sha2_256Hash};
@@ -30,6 +30,26 @@ fn check_suite<H: HashSuite>() {
     let m2 = vec![0x88u8; n];
     let m_wide = vec![0x99u8; n * 35];
     let message: &[u8] = b"kylix hash suite equivalence message";
+
+    let other_seed = vec![0x42; n];
+    let wots = H::wots_hash(&pk_seed);
+    let other = H::wots_hash(&other_seed);
+    for i in [0, 1, 34, 66] {
+        let prf_address = Address::wots_prf(1, 2, 3, i);
+        let mut start = vec![0u8; n];
+        other.prf_to(&mut start, &sk_seed, &prf_address);
+        assert_eq!(start, *H::prf(&other_seed, &sk_seed, &prf_address));
+        wots.prf_to(&mut start, &sk_seed, &prf_address);
+        assert_eq!(start, *H::prf(&pk_seed, &sk_seed, &prf_address));
+        let mut result = vec![0u8; n];
+        for step in [0, 1, 14] {
+            let address = Address::wots_hash(1, 2, 3, i, step);
+            other.f_to(&mut result, &address, &start);
+            assert_eq!(result, H::f(&other_seed, &address, &start));
+            wots.f_to(&mut result, &address, &start);
+            assert_eq!(result, H::f(&pk_seed, &address, &start));
+        }
+    }
 
     for adrs in [
         Address::new(),

@@ -168,7 +168,7 @@ pub mod ml_dsa {
 pub mod slh_dsa {
     pub use kylix_core::Signer;
 
-    pub use kylix_slh_dsa::{Address, AdrsType, Error, HashSuite, Result};
+    pub use kylix_slh_dsa::{Address, AdrsType, Error, HashSuite, Result, WotsHash};
 
     #[cfg(feature = "slh-dsa")]
     pub use kylix_slh_dsa::{hash_shake, Shake128Hash, Shake192Hash, Shake256Hash};

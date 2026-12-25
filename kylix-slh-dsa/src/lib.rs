@@ -149,7 +149,7 @@ pub mod slh_dsa_sha2_256s;
 
 // Public exports
 pub use address::{Address, AdrsType};
-pub use hash::HashSuite;
+pub use hash::{HashSuite, WotsHash};
 #[cfg(feature = "any-sha2-variant")]
 pub use hash_sha2::{Sha2_128Hash, Sha2_192Hash, Sha2_256Hash};
 pub use hash_shake::{Shake128Hash, Shake192Hash, Shake256Hash};

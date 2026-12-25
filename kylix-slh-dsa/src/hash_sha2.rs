@@ -9,7 +9,7 @@
 //!   H, T_l, PRFmsg, and Hmsg use SHA-512
 
 use crate::address::Address;
-use crate::hash::HashSuite;
+use crate::hash::{HashSuite, WotsHash};
 use crate::wipe_sha2;
 use sha2::{Digest, Sha256, Sha512};
 use zeroize::Zeroize;
@@ -25,6 +25,29 @@ pub struct Sha2_192Hash;
 
 /// SHA2-based hash suite for 256-bit security (n=32).
 pub struct Sha2_256Hash;
+
+struct Sha2Wots<const N: usize>(wipe_sha2::PublicSeedPrefix);
+
+impl<const N: usize> Sha2Wots<N> {
+    fn new(pk_seed: &[u8]) -> Self {
+        assert_eq!(pk_seed.len(), N, "invalid WOTS+ public seed length");
+        Self(wipe_sha2::PublicSeedPrefix::new(pk_seed))
+    }
+}
+
+impl<const N: usize> WotsHash for Sha2Wots<N> {
+    fn f_to(&self, out: &mut [u8], adrs: &Address, input: &[u8]) {
+        assert_eq!(out.len(), N, "invalid WOTS+ output length");
+        assert_eq!(input.len(), N, "invalid WOTS+ input length");
+        self.0.f_into(out, &adrs_compress(adrs), input);
+    }
+
+    fn prf_to(&self, out: &mut [u8], sk_seed: &[u8], adrs: &Address) {
+        assert_eq!(out.len(), N, "invalid WOTS+ output length");
+        assert_eq!(sk_seed.len(), N, "invalid WOTS+ secret seed length");
+        self.0.prf_into(out, &adrs_compress(adrs), sk_seed);
+    }
+}
 
 /// Compress the 32-byte ADRS to the 22-byte ADRSc used by the SHA2 variants.
 ///
@@ -143,6 +166,10 @@ impl Sha2_128Hash {
 impl HashSuite for Sha2_128Hash {
     const N: usize = 16;
 
+    fn wots_hash(pk_seed: &[u8]) -> impl WotsHash {
+        Sha2Wots::<16>::new(pk_seed)
+    }
+
     fn prf_msg_to(out: &mut [u8], sk_prf: &[u8], opt_rand: &[u8], message: &[u8]) {
         assert_eq!(out.len(), 16);
         wipe_sha2::hmac_sha256_into(out, sk_prf, &[opt_rand, message]);
@@ -250,6 +277,10 @@ macro_rules! impl_sha2_cat35_hash_suite {
         impl HashSuite for $name {
             const N: usize = $n;
 
+            fn wots_hash(pk_seed: &[u8]) -> impl WotsHash {
+                Sha2Wots::<$n>::new(pk_seed)
+            }
+
             fn prf_msg_to(out: &mut [u8], sk_prf: &[u8], opt_rand: &[u8], message: &[u8]) {
                 assert_eq!(out.len(), $n);
                 wipe_sha2::hmac_sha512_into(out, sk_prf, &[opt_rand, message]);
@@ -335,6 +366,46 @@ mod tests {
 
     type HmacSha256 = Hmac<Sha256>;
     type HmacSha512 = Hmac<Sha512>;
+
+    #[test]
+    #[should_panic(expected = "invalid WOTS+ public seed length")]
+    fn wots_rejects_truncated_public_seed() {
+        let _ = Sha2_256Hash::wots_hash(&[0; 31]);
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid WOTS+ public seed length")]
+    fn wots_rejects_oversized_public_seed() {
+        let _ = Sha2_128Hash::wots_hash(&[0; 17]);
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid WOTS+ input length")]
+    fn wots_rejects_wrong_chain_input_size() {
+        let wots = Sha2_192Hash::wots_hash(&[0; 24]);
+        wots.f_to(&mut [0; 24], &Address::new(), &[0; 25]);
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid WOTS+ secret seed length")]
+    fn wots_rejects_wrong_secret_seed_size() {
+        let wots = Sha2_256Hash::wots_hash(&[0; 32]);
+        wots.prf_to(&mut [0; 32], &[0; 31], &Address::new());
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid WOTS+ output length")]
+    fn wots_rejects_truncated_f_output() {
+        let wots = Sha2_128Hash::wots_hash(&[0; 16]);
+        wots.f_to(&mut [0; 15], &Address::new(), &[0; 16]);
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid WOTS+ output length")]
+    fn wots_rejects_oversized_prf_output() {
+        let wots = Sha2_192Hash::wots_hash(&[0; 24]);
+        wots.prf_to(&mut [0; 25], &[0; 24], &Address::new());
+    }
 
     #[test]
     fn test_adrs_compress_wots_hash_layout() {
