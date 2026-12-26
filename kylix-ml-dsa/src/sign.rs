@@ -322,14 +322,15 @@ const fn z_bytes_per_poly(gamma1_bits: u32) -> usize {
 
 /// Pack the accepted, centered z coefficients into the signature.
 fn encode_z<const L: usize>(z: &PolyVecL<L>, packed: &mut [u8], gamma1_bits: u32) {
+    let pack = match gamma1_bits {
+        17 => pack_z_17,
+        19 => pack_z_19,
+        _ => unreachable!("encode_z: unsupported gamma1_bits {gamma1_bits}"),
+    };
     let z_bytes = z_bytes_per_poly(gamma1_bits);
     assert_eq!(packed.len(), L * z_bytes, "z length mismatch");
     for (poly, dst) in z.polys.iter().zip(packed.chunks_exact_mut(z_bytes)) {
-        match gamma1_bits {
-            17 => pack_z_17(poly, dst),
-            19 => pack_z_19(poly, dst),
-            _ => unreachable!("encode_z: unsupported gamma1_bits {gamma1_bits}"),
-        }
+        pack(poly, dst);
     }
 }
 
@@ -849,7 +850,9 @@ pub(crate) fn signing_key_tr<const LEN: usize>(sk: &[u8; LEN]) -> &[u8; 64] {
     sk[64..128].try_into().expect("fixed-size tr field")
 }
 
-/// Borrow the typed signature storage or allocate the raw result after key length validation.
+/// After checking the key length, request exactly the encoded signature length from `output`.
+/// A size mismatch or signing failure returns `None` without modifying the buffer.
+/// On acceptance, overwrite every byte, including the hint padding.
 pub(crate) fn sign_internal<
     const K: usize,
     const L: usize,
@@ -959,8 +962,10 @@ pub(crate) fn sign_internal<
     // attempts, making the probability of hitting this limit negligibly
     // small while retaining a clear safety guard.
     const MAX_ATTEMPTS: u32 = 10000;
-    // Fully overwrite the scratch vectors on each retry, then wipe them once on exit.
-    let mut y_hat = Zeroizing::new(PolyVecL::<L>::zero());
+    // z replaces y_hat and ct0 replaces r0 after their last use. Each polynomial
+    // is overwritten before reuse, with one zeroizing owner per dimension.
+    let mut l_scratch = Zeroizing::new(PolyVecL::<L>::zero());
+    let mut k_scratch = Zeroizing::new(PolyVecK::<K>::zero());
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     let paired = crate::simd::xof::pair_masks(L);
     #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
@@ -970,9 +975,6 @@ pub(crate) fn sign_internal<
     let mut masks = Zeroizing::new(vec![Poly::zero(); if paired { 2 * L } else { L }]);
     let mut w = Zeroizing::new(PolyVecK::<K>::zero());
     let mut w1 = Zeroizing::new(PolyVecK::<K>::zero());
-    let mut z = Zeroizing::new(PolyVecL::<L>::zero());
-    let mut r0 = Zeroizing::new(PolyVecK::<K>::zero());
-    let mut ct0 = Zeroizing::new(PolyVecK::<K>::zero());
     let stride = if GAMMA2 == 261_888 { 128 } else { 192 };
     let mut w1_encoded = Zeroizing::new(vec![0u8; K * stride]);
     loop {
@@ -990,12 +992,13 @@ pub(crate) fn sign_internal<
         let y = &masks[offset..offset + L];
 
         // w = A * NTT(y)
+        let y_hat = &mut *l_scratch;
         for (dst, src) in y_hat.polys.iter_mut().zip(y) {
             dst.coeffs.copy_from_slice(&src.coeffs);
         }
         y_hat.ntt();
 
-        a.mul_for_inverse(&y_hat, &mut w);
+        a.mul_for_inverse(y_hat, &mut w);
         w.inv_ntt();
         w.caddq();
 
@@ -1030,6 +1033,7 @@ pub(crate) fn sign_internal<
         // Each forward transform starts with |x| < Q and adds at
         // most Q per stage. 9Q * 9Q < 2^31 Q, so each Montgomery
         // product is already in (-Q, Q), the inverse NTT input range.
+        let z = &mut *l_scratch;
         for i in 0..L {
             let dst = &mut z.polys[i];
             c_hat.pointwise_into(&s1.polys[i], dst);
@@ -1041,7 +1045,8 @@ pub(crate) fn sign_internal<
             continue;
         }
 
-        // Keep w - c*s2 in w for MakeHint. Reuse r0 for each product.
+        // Keep w - c*s2 in w for MakeHint.
+        let r0 = &mut *k_scratch;
         for i in 0..K {
             let dst = &mut r0.polys[i];
             c_hat.pointwise_into(&s2.polys[i], dst);
@@ -1060,6 +1065,7 @@ pub(crate) fn sign_internal<
             continue;
         }
 
+        let ct0 = &mut *k_scratch;
         for i in 0..K {
             c_hat.pointwise_into(&t0.polys[i], &mut ct0.polys[i]);
             ct0.polys[i].inv_ntt();
@@ -1070,13 +1076,13 @@ pub(crate) fn sign_internal<
         }
 
         // Rejected attempts never write to the signature.
-        if compute_hints::<K, OMEGA>(&w, &w1, &ct0, GAMMA2, hints).is_none() {
+        if compute_hints::<K, OMEGA>(&w, &w1, ct0, GAMMA2, hints).is_none() {
             kappa += 1;
             continue;
         }
 
         challenge.copy_from_slice(c_tilde);
-        encode_z(&z, packed, gamma1_bits);
+        encode_z(z, packed, gamma1_bits);
         return Some(signature);
     }
 }
@@ -1472,9 +1478,12 @@ mod tests {
             let mut out = vec![0xa5; len];
             let sig = sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
                 &sk,
-                |_| [0; 64],
+                |_| unreachable!("invalid storage must be rejected before hashing"),
                 &[0; 32],
-                |_| out.as_mut_slice(),
+                |requested| {
+                    assert_eq!(requested, SIG_BYTES);
+                    out.as_mut_slice()
+                },
             );
             assert!(sig.is_none());
             assert!(out.iter().all(|&byte| byte == 0xa5));
