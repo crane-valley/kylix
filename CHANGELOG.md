@@ -35,6 +35,8 @@ previously published 0.4.x crates have since been removed from crates.io.
 - **BREAKING** Raise the minimum Rust version from 1.75 to 1.85 while keeping
   Edition 2021. Public `CryptoRng` bounds now use `rand_core` 0.10. Upgrade
   `rand` to 0.10 and migrate custom RNG implementations before updating.
+- Speed up SLH-DSA SHAKE verification by absorbing short, whole-lane inputs
+  directly into the wipeable hash state.
 - Reuse the public SHA-256 seed block across SLH-DSA SHA2 WOTS+ chains.
   PRF retains its wipeable compression routine and F keeps its accelerated
   backend and existing zeroization limits (ADR 0002).
