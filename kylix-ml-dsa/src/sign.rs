@@ -21,8 +21,8 @@ use zeroize::Zeroizing;
 // Compile-time parameter guards
 // ---------------------------------------------------------------------------
 
-// `parse_z` and `encode_signature` dispatch on runtime `gamma2` /
-// `gamma1_bits` values that always originate from the const generics below, and
+// `parse_z` and `encode_z` dispatch on runtime `gamma1_bits` values
+// that always originate from the const generics below, and
 // `signature_layout` picks 19 bits for anything that is not 2^17 -- a wrong
 // parameter set would silently produce a mis-sized signature. Forcing these
 // associated constants at every generic entry point turns that into a compile
@@ -312,39 +312,16 @@ fn compute_hints<const K: usize, const OMEGA: usize>(
     Some(())
 }
 
-/// Encode the accepted, centered z coefficients: `c_tilde || z || h`.
-fn encode_signature<
-    const K: usize,
-    const L: usize,
-    const OMEGA: usize,
-    const C_TILDE_BYTES: usize,
->(
-    c_tilde: &[u8],
-    z: &PolyVecL<L>,
-    h: &[u8],
-    gamma1_bits: u32,
-) -> Vec<u8> {
-    assert_eq!(c_tilde.len(), C_TILDE_BYTES, "c_tilde length mismatch");
-    assert_eq!(h.len(), OMEGA + K, "hint length mismatch");
-    let z_bytes = match gamma1_bits {
-        17 => 576,
-        19 => 640,
-        _ => unreachable!("encode_signature: unsupported gamma1_bits {gamma1_bits}"),
-    };
-    let sig_size = C_TILDE_BYTES + L * z_bytes + OMEGA + K;
-    let mut sig = vec![0u8; sig_size];
-    let (challenge, rest) = sig.split_at_mut(C_TILDE_BYTES);
-    challenge.copy_from_slice(c_tilde);
-    let (packed, hints) = rest.split_at_mut(L * z_bytes);
+/// Pack the accepted, centered z coefficients into the signature.
+fn encode_z<const L: usize>(z: &PolyVecL<L>, packed: &mut [u8], gamma1_bits: u32, z_bytes: usize) {
+    assert_eq!(packed.len(), L * z_bytes, "z length mismatch");
     for (poly, dst) in z.polys.iter().zip(packed.chunks_exact_mut(z_bytes)) {
         match gamma1_bits {
             17 => pack_z_17(poly, dst),
             19 => pack_z_19(poly, dst),
-            _ => unreachable!("encode_signature: unsupported gamma1_bits {gamma1_bits}"),
+            _ => unreachable!("encode_z: unsupported gamma1_bits {gamma1_bits}"),
         }
     }
-    hints.copy_from_slice(h);
-    sig
 }
 
 // ---------------------------------------------------------------------------
@@ -821,35 +798,11 @@ pub fn ml_dsa_sign<
     message: &[u8],
     rnd: &[u8; 32],
 ) -> Option<Vec<u8>> {
-    ml_dsa_sign_with_prefix::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+    sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
         sk,
-        &[],
-        message,
+        |tr| hash_message_parts(tr, &[], message),
         rnd,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn ml_dsa_sign_with_prefix<
-    const K: usize,
-    const L: usize,
-    const ETA: usize,
-    const BETA: i32,
-    const GAMMA1: i32,
-    const GAMMA2: i32,
-    const TAU: usize,
-    const OMEGA: usize,
-    const C_TILDE_BYTES: usize,
->(
-    sk: &[u8],
-    message_prefix: &[u8],
-    message: &[u8],
-    rnd: &[u8; 32],
-) -> Option<Vec<u8>> {
-    sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
-        sk,
-        |tr| hash_message_parts(tr, message_prefix, message),
-        rnd,
+        |len| vec![0; len],
     )
 }
 
@@ -872,7 +825,12 @@ pub fn ml_dsa_sign_mu<
     mu: &[u8; 64],
     rnd: &[u8; 32],
 ) -> Option<Vec<u8>> {
-    sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(sk, |_| *mu, rnd)
+    sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
+        sk,
+        |_| *mu,
+        rnd,
+        |len| vec![0; len],
+    )
 }
 
 /// Decode the public key hash from a complete signing key header.
@@ -882,6 +840,7 @@ pub(crate) fn signing_key_tr<const LEN: usize>(sk: &[u8; LEN]) -> &[u8; 64] {
     sk[64..128].try_into().expect("fixed-size tr field")
 }
 
+/// Borrow the typed signature storage or allocate the raw result after key length validation.
 pub(crate) fn sign_internal<
     const K: usize,
     const L: usize,
@@ -892,22 +851,32 @@ pub(crate) fn sign_internal<
     const TAU: usize,
     const OMEGA: usize,
     const C_TILDE_BYTES: usize,
+    S: AsMut<[u8]>,
 >(
     sk: &[u8],
     mu_from_tr: impl FnOnce(&[u8; 64]) -> [u8; 64],
     rnd: &[u8; 32],
-) -> Option<Vec<u8>> {
+    output: impl FnOnce(usize) -> S,
+) -> Option<S> {
     let () = EtaCheck::<ETA>::SUPPORTED;
     let () = Gamma1Check::<GAMMA1>::SUPPORTED;
     let () = Gamma2Check::<GAMMA2>::SUPPORTED;
 
     let eta_bytes = if ETA == 2 { 96 } else { 128 };
-    let gamma1_bits = if GAMMA1 == (1 << 17) { 17 } else { 19 };
     let expected_sk_len = 32 + 32 + 64 + L * eta_bytes + K * eta_bytes + K * 416;
 
     if sk.len() != expected_sk_len {
         return None;
     }
+
+    let (gamma1_bits, z_bytes, sig_len) = signature_layout::<K, L, GAMMA1, OMEGA, C_TILDE_BYTES>();
+    let mut signature = output(sig_len);
+    let sig = signature.as_mut();
+    if sig.len() != sig_len {
+        return None;
+    }
+    let (challenge, rest) = sig.split_at_mut(C_TILDE_BYTES);
+    let (packed, hints) = rest.split_at_mut(L * z_bytes);
 
     // Parse secret key
     let rho = &sk[0..32];
@@ -981,7 +950,6 @@ pub(crate) fn sign_internal<
     // attempts, making the probability of hitting this limit negligibly
     // small while retaining a clear safety guard.
     const MAX_ATTEMPTS: u32 = 10000;
-    let mut h = vec![0u8; OMEGA + K];
     // Fully overwrite the scratch vectors on each retry, then wipe them once on exit.
     let mut y_hat = Zeroizing::new(PolyVecL::<L>::zero());
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
@@ -1092,15 +1060,15 @@ pub(crate) fn sign_internal<
             continue;
         }
 
-        if compute_hints::<K, OMEGA>(&w, &w1, &ct0, GAMMA2, &mut h).is_none() {
+        // Rejected attempts never write to the signature.
+        if compute_hints::<K, OMEGA>(&w, &w1, &ct0, GAMMA2, hints).is_none() {
             kappa += 1;
             continue;
         }
 
-        // Encode signature: c_tilde || z || h
-        let sig = encode_signature::<K, L, OMEGA, C_TILDE_BYTES>(c_tilde, &z, &h, gamma1_bits);
-
-        return Some(sig);
+        challenge.copy_from_slice(c_tilde);
+        encode_z(&z, packed, gamma1_bits, z_bytes);
+        return Some(signature);
     }
 }
 
@@ -1475,6 +1443,25 @@ mod tests {
         assert!(sig.is_none());
     }
 
+    #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+    #[test]
+    fn incorrect_output_length_leaves_the_buffer_untouched() {
+        use test_params::{BETA, C_TILDE_BYTES, ETA, GAMMA1, GAMMA2, K, L, OMEGA, SIG_BYTES, TAU};
+
+        let (sk, _) = ml_dsa_keygen::<K, L, ETA>(&[42; 32]);
+        for len in [SIG_BYTES - 1, SIG_BYTES + 1] {
+            let mut out = vec![0xa5; len];
+            let sig = sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
+                &sk,
+                |_| [0; 64],
+                &[0; 32],
+                |_| out.as_mut_slice(),
+            );
+            assert!(sig.is_none());
+            assert!(out.iter().all(|&byte| byte == 0xa5));
+        }
+    }
+
     /// Verify the fundamental identity: A*s1 = t1*2^d + t0 - s2
     /// This is critical for the sign/verify relationship to hold.
     #[test]
@@ -1638,14 +1625,14 @@ mod tests {
         let mut xi = [0u8; 32];
         xi[..2].copy_from_slice(&xi_prefix);
         let (sk, _) = ml_dsa_keygen::<K, L, ETA>(&xi);
-        let sig =
-            ml_dsa_sign_with_prefix::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
-                &sk,
-                &[0, 0],
-                message,
-                &[0u8; 32],
-            )
-            .unwrap();
+        let sig = sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
+            &sk,
+            |tr| hash_message_parts(tr, &[0, 0], message),
+            &[0; 32],
+            // Nonzero storage checks that accepted hints include canonical zero padding.
+            |len| vec![0xa5; len],
+        )
+        .unwrap();
         assert_eq!(
             core::str::from_utf8(&sha3_256_hex(&sig)).unwrap(),
             sig_sha3_256,
@@ -1727,13 +1714,13 @@ mod tests {
         let mut c_tilde = [0u8; 64];
         h2(&mu, &encode_w1::<K>(&w1, GAMMA2), &mut c_tilde);
 
-        let gamma1_bits = if GAMMA1 == 1 << 17 { 17 } else { 19 };
-        encode_signature::<K, L, OMEGA, C_TILDE_BYTES>(
-            &c_tilde[..C_TILDE_BYTES],
-            &z,
-            &vec![0u8; OMEGA + K],
-            gamma1_bits,
-        )
+        let (gamma1_bits, z_bytes, sig_len) =
+            signature_layout::<K, L, GAMMA1, OMEGA, C_TILDE_BYTES>();
+        let mut sig = vec![0; sig_len];
+        let (challenge, rest) = sig.split_at_mut(C_TILDE_BYTES);
+        challenge.copy_from_slice(&c_tilde[..C_TILDE_BYTES]);
+        encode_z(&z, &mut rest[..L * z_bytes], gamma1_bits, z_bytes);
+        sig
     }
 
     fn assert_verify_enforces_z_norm_bound<

@@ -133,10 +133,10 @@ macro_rules! define_ml_dsa_variant {
         sig_size: $sig_size:expr,
         message: $message:expr
     ) => {
-        use crate::hash::{hash_pk, MessageHash};
+        use crate::hash::{hash_message_parts, hash_pk, MessageHash};
         use crate::sign::{
             expand_verification_key, ml_dsa_keygen_into, sign_internal,
-            ml_dsa_sign_with_prefix, ml_dsa_verify_expanded_with_prefix, ml_dsa_verify_with_prefix,
+            ml_dsa_verify_expanded_with_prefix, ml_dsa_verify_with_prefix,
             parse_and_validate_signature, signing_key_tr, verify_parsed, ParsedSignature,
         };
         use kylix_core::{Error, Result, Signer};
@@ -173,6 +173,17 @@ macro_rules! define_ml_dsa_variant {
             (SigningKey { bytes: sk.bytes }, VerificationKey { bytes: pk })
         }
 
+        fn sign_deterministic(
+            sk: &SigningKey,
+            mu_from_tr: impl FnOnce(&[u8; 64]) -> [u8; 64],
+        ) -> Result<Signature> {
+            let mut signature = Signature { bytes: [0; SIG_BYTES] };
+            sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
+                sk.as_bytes(), mu_from_tr, &[0; 32], |_| &mut signature.bytes,
+            ).ok_or(Error::EncodingError)?;
+            Ok(signature)
+        }
+
         /// Incremental pure ML-DSA signing with an empty context.
         ///
         /// The key is borrowed for the entire operation. Dropping the context
@@ -205,11 +216,7 @@ macro_rules! define_ml_dsa_variant {
             /// Returns an error if signing fails.
             pub fn finish(self) -> Result<Signature> {
                 let mu = self.hash.finish();
-                let sig_bytes = sign_internal::<
-                    K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES,
-                >(self.key.as_bytes(), |_| mu, &[0; 32])
-                .ok_or(Error::EncodingError)?;
-                Signature::from_bytes(&sig_bytes)
+                sign_deterministic(self.key, |_| mu)
             }
         }
 
@@ -278,22 +285,7 @@ macro_rules! define_ml_dsa_variant {
             }
 
             fn sign(sk: &Self::SigningKey, message: &[u8]) -> Result<Self::Signature> {
-                // Use deterministic signing (rnd = 0)
-                let rnd = [0u8; 32];
-                let sig_bytes = ml_dsa_sign_with_prefix::<
-                    K,
-                    L,
-                    ETA,
-                    BETA,
-                    GAMMA1,
-                    GAMMA2,
-                    TAU,
-                    OMEGA,
-                    C_TILDE_BYTES,
-                >(sk.as_bytes(), PURE_PREFIX, message, &rnd)
-                .ok_or(Error::EncodingError)?;
-
-                Signature::from_bytes(&sig_bytes)
+                sign_deterministic(sk, |tr| hash_message_parts(tr, PURE_PREFIX, message))
             }
 
             fn verify(
