@@ -27,7 +27,18 @@ impl<const RATE: usize> Sponge<RATE> {
         keccak::Keccak::new().with_f1600(|f| f(&mut self.lanes));
     }
 
-    fn absorb(&mut self, data: &[u8]) {
+    fn absorb(&mut self, mut data: &[u8]) {
+        // WOTS+ feeds whole lanes in short updates. Leave exact fills and
+        // crossings to the loop below so it alone handles block permutations.
+        if self.pos % 8 == 0 && data.len() % 8 == 0 && data.len() < RATE - self.pos {
+            while let Some((bytes, rest)) = data.split_first_chunk::<8>() {
+                self.lanes[self.pos / 8] ^= u64::from_le_bytes(*bytes);
+                self.pos += 8;
+                data = rest;
+            }
+            return;
+        }
+
         let mut done = 0;
         while done < data.len() {
             let offset = self.pos % 8;
@@ -408,6 +419,24 @@ mod tests {
     fn shake256_matches_sha3_crate() {
         check_absorb::<Shake256Case>();
         check_squeeze::<Shake256Case>();
+    }
+
+    #[test]
+    fn shake256_absorbs_wots_parts_at_lane_boundaries() {
+        let data = input();
+        for n in [16, 24, 32] {
+            for offset in [0, Shake256Case::RATE] {
+                let msg = &data[1..1 + offset + 2 * n + 32];
+                let (prefix, rest) = msg.split_at(offset);
+                let (seed, rest) = rest.split_at(n);
+                let (address, value) = rest.split_at(32);
+                let mut expected = [0u8; 32];
+                let mut actual = [0u8; 32];
+                Shake256Case::reference(msg, &mut expected[..n]);
+                Shake256Case::ours(&[prefix, seed, address, value], &[n], &mut actual[..n]);
+                assert_eq!(actual, expected, "n {n} offset {offset}");
+            }
+        }
     }
 
     fn assert_wiped<const RATE: usize>(sponge: &super::Sponge<RATE>) {
