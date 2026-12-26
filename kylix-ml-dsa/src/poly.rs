@@ -251,6 +251,15 @@ mod tests {
     }
 
     #[test]
+    fn pointwise_into_overwrites_reused_storage() {
+        let a = Poly { coeffs: [7; N] };
+        let b = Poly { coeffs: [-3; N] };
+        let mut dst = Poly { coeffs: [101; N] };
+        a.pointwise_into(&b, &mut dst);
+        assert_eq!(dst.coeffs, [montgomery_mul(7, -3); N]);
+    }
+
+    #[test]
     fn norm_scan_handles_both_representations_and_extremes() {
         let mut p = Poly::zero();
         for c in [
