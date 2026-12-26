@@ -108,14 +108,6 @@ pub fn h3(a: &[u8], b: &[u8], c: &[u8], output: &mut [u8]) {
     hasher.finalize_xof().read(output);
 }
 
-fn h_public(parts: &[&[u8]], output: &mut [u8]) {
-    let mut hasher = shake::Shake256::default();
-    for part in parts {
-        hasher.update(part);
-    }
-    hasher.finalize_xof().read(output);
-}
-
 /// Compute tr = H(pk, 64) - hash of public key.
 pub fn hash_pk(pk: &[u8]) -> [u8; 64] {
     let mut tr = [0u8; 64];
@@ -123,20 +115,51 @@ pub fn hash_pk(pk: &[u8]) -> [u8; 64] {
     if crate::simd::single::first_block(pk, &[], &mut tr) {
         return tr;
     }
-    h_public(&[pk], &mut tr);
+    let mut hasher = shake::Shake256::default();
+    hasher.update(pk);
+    hasher.finalize_xof().read(&mut tr);
     tr
+}
+
+/// Incremental H(tr || prefix || M, 64). Never accepts an external mu.
+pub(crate) struct MessageHash(shake::Shake256);
+
+impl MessageHash {
+    pub(crate) fn new(tr: &[u8; 64], prefix: &[u8]) -> Self {
+        let mut hash = shake::Shake256::default();
+        hash.update(tr);
+        hash.update(prefix);
+        Self(hash)
+    }
+
+    pub(crate) fn update(&mut self, chunk: &[u8]) {
+        self.0.update(chunk);
+    }
+
+    pub(crate) fn finish(self) -> [u8; 64] {
+        let mut mu = [0u8; 64];
+        self.0.finalize_xof().read(&mut mu);
+        mu
+    }
 }
 
 /// Compute mu = H(tr || prefix || M, 64) without concatenating the inputs.
 pub fn hash_message_parts(tr: &[u8; 64], prefix: &[u8], message: &[u8]) -> [u8; 64] {
-    let mut mu = [0u8; 64];
-    h_public(&[tr, prefix, message], &mut mu);
-    mu
+    let mut hash = MessageHash::new(tr, prefix);
+    hash.update(message);
+    hash.finish()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn abandoned_message_hash_uses_a_zeroizing_sponge() {
+        fn require_wipe<T: zeroize::ZeroizeOnDrop>(_: &T) {}
+        let hash = MessageHash::new(&[0; 64], &[0, 0]);
+        require_wipe(&hash.0);
+    }
 
     #[test]
     fn test_shake256_deterministic() {

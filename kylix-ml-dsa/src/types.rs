@@ -133,9 +133,11 @@ macro_rules! define_ml_dsa_variant {
         sig_size: $sig_size:expr,
         message: $message:expr
     ) => {
+        use crate::hash::{hash_pk, MessageHash};
         use crate::sign::{
-            expand_verification_key, ml_dsa_keygen_into, ml_dsa_sign_with_prefix,
-            ml_dsa_verify_expanded_with_prefix, ml_dsa_verify_with_prefix,
+            expand_verification_key, ml_dsa_keygen_into, sign_internal,
+            ml_dsa_sign_with_prefix, ml_dsa_verify_expanded_with_prefix, ml_dsa_verify_with_prefix,
+            parse_and_validate_signature, signing_key_tr, verify_parsed, ParsedSignature,
         };
         use kylix_core::{Error, Result, Signer};
         use rand_core::CryptoRng;
@@ -143,6 +145,9 @@ macro_rules! define_ml_dsa_variant {
 
         $(#[$marker_doc])*
         pub struct $variant_name;
+
+        // Pure ML-DSA with the empty context, shared by all high-level entry points.
+        const PURE_PREFIX: &[u8; 2] = &[0, 0];
 
         crate::types::define_dsa_types! {
             sk_size: SK_BYTES,
@@ -166,6 +171,95 @@ macro_rules! define_ml_dsa_variant {
             let mut pk = [0u8; PK_BYTES];
             ml_dsa_keygen_into::<K, L, ETA>(&xi, &mut sk.bytes, &mut pk);
             (SigningKey { bytes: sk.bytes }, VerificationKey { bytes: pk })
+        }
+
+        /// Incremental pure ML-DSA signing with an empty context.
+        ///
+        /// The key is borrowed for the entire operation. Dropping the context
+        /// abandons signing without producing a signature.
+        #[must_use = "call finish after the last chunk to produce a signature"]
+        pub struct SigningContext<'a> {
+            key: &'a SigningKey,
+            hash: MessageHash,
+        }
+
+        impl SigningKey {
+            /// Start signing the same message as [`Signer::sign`], in chunks.
+            pub fn signing_context(&self) -> SigningContext<'_> {
+                SigningContext {
+                    key: self,
+                    hash: MessageHash::new(signing_key_tr(&self.bytes), PURE_PREFIX),
+                }
+            }
+        }
+
+        impl SigningContext<'_> {
+            /// Absorb the next message bytes. Empty chunks have no effect.
+            pub fn update(&mut self, chunk: &[u8]) {
+                self.hash.update(chunk);
+            }
+
+            /// Sign the concatenation of all chunks deterministically.
+            ///
+            /// # Errors
+            /// Returns an error if signing fails.
+            pub fn finish(self) -> Result<Signature> {
+                let mu = self.hash.finish();
+                let sig_bytes = sign_internal::<
+                    K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES,
+                >(self.key.as_bytes(), |_| mu, &[0; 32])
+                .ok_or(Error::EncodingError)?;
+                Signature::from_bytes(&sig_bytes)
+            }
+        }
+
+        /// Incremental pure ML-DSA verification with an empty context.
+        /// Only a successful [`finish`](Self::finish) authenticates the message.
+        #[must_use = "call finish after the last chunk to verify the signature"]
+        pub struct VerificationContext<'a> {
+            key: &'a VerificationKey,
+            parsed: ParsedSignature<'a, L>,
+            hash: MessageHash,
+        }
+
+        impl VerificationKey {
+            /// Start verification, borrowing both the key and signature until completion.
+            ///
+            /// # Errors
+            /// Returns [`Error::VerificationFailed`] for malformed signatures.
+            /// Success here only indicates that the structure was accepted.
+            pub fn verification_context<'a>(
+                &'a self,
+                signature: &'a Signature,
+            ) -> Result<VerificationContext<'a>> {
+                let parsed = parse_and_validate_signature::<K, L, BETA, GAMMA1, OMEGA, C_TILDE_BYTES>(
+                    signature.as_bytes(),
+                ).ok_or(Error::VerificationFailed)?;
+                let hash = MessageHash::new(&hash_pk(self.as_bytes()), PURE_PREFIX);
+                Ok(VerificationContext { key: self, parsed, hash })
+            }
+        }
+
+        impl VerificationContext<'_> {
+            /// Absorb the next message bytes. Empty chunks have no effect.
+            pub fn update(&mut self, chunk: &[u8]) {
+                self.hash.update(chunk);
+            }
+
+            /// Verify the signature over the concatenation of all chunks.
+            ///
+            /// # Errors
+            /// Returns [`Error::VerificationFailed`] if verification fails.
+            pub fn finish(self) -> Result<()> {
+                let valid = verify_parsed::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+                    self.key.as_bytes(), &self.hash.finish(), self.parsed,
+                );
+                if valid {
+                    Ok(())
+                } else {
+                    Err(Error::VerificationFailed)
+                }
+            }
         }
 
         impl Signer for $variant_name {
@@ -196,7 +290,7 @@ macro_rules! define_ml_dsa_variant {
                     TAU,
                     OMEGA,
                     C_TILDE_BYTES,
-                >(sk.as_bytes(), &[0, 0], message, &rnd)
+                >(sk.as_bytes(), PURE_PREFIX, message, &rnd)
                 .ok_or(Error::EncodingError)?;
 
                 Signature::from_bytes(&sig_bytes)
@@ -216,7 +310,7 @@ macro_rules! define_ml_dsa_variant {
                     TAU,
                     OMEGA,
                     C_TILDE_BYTES,
-                >(pk.as_bytes(), &[0, 0], message, signature.as_bytes());
+                >(pk.as_bytes(), PURE_PREFIX, message, signature.as_bytes());
 
                 if valid {
                     Ok(())
@@ -242,7 +336,7 @@ macro_rules! define_ml_dsa_variant {
                     TAU,
                     OMEGA,
                     C_TILDE_BYTES,
-                >(expanded, &[0, 0], message, signature.as_bytes());
+                >(expanded, PURE_PREFIX, message, signature.as_bytes());
 
                 if valid {
                     Ok(())
@@ -256,7 +350,7 @@ macro_rules! define_ml_dsa_variant {
         #[allow(clippy::unwrap_used, clippy::expect_used)]
         mod tests {
             use super::*;
-            use crate::sign::ml_dsa_verify;
+            use crate::sign::{ml_dsa_sign, ml_dsa_verify};
             #[cfg(not(feature = "std"))]
             use alloc::{format, vec::Vec};
 
@@ -325,6 +419,73 @@ macro_rules! define_ml_dsa_variant {
 
                 assert!(!raw_valid);
                 assert!(pure_valid);
+            }
+
+            #[test]
+            fn streaming_matches_the_pure_message_encoding() {
+                let (sk, pk) = $variant_name::keygen(&mut rand::rng()).unwrap();
+                let expanded = pk.expand().unwrap();
+                // SHAKE256's first rate block has 70 bytes left after tr and the prefix.
+                for len in [0, 1, 69, 70, 71, 135, 136, 137, 65_537] {
+                    let message: Vec<_> = (0..len).map(|i| (i % 251) as u8).collect();
+                    let mut encoded = Vec::from([0, 0]);
+                    encoded.extend_from_slice(&message);
+                    let expected = ml_dsa_sign::<
+                        K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES,
+                    >(sk.as_bytes(), &encoded, &[0; 32]).unwrap();
+
+                    let mut signing = sk.signing_context();
+                    for chunk in message.chunks(70) {
+                        signing.update(&[]);
+                        signing.update(chunk);
+                    }
+                    let sig = signing.finish().unwrap();
+                    assert_eq!(sig.as_bytes(), expected.as_slice());
+                    assert_eq!($variant_name::sign(&sk, &message).unwrap().as_bytes(), sig.as_bytes());
+                    $variant_name::verify_expanded(&expanded, &message, &sig).unwrap();
+
+                    let mut verifying = pk.verification_context(&sig).unwrap();
+                    for chunk in message.chunks(37) {
+                        verifying.update(chunk);
+                        verifying.update(&[]);
+                    }
+                    verifying.finish().unwrap();
+                }
+            }
+
+            #[test]
+            fn streaming_rejects_bad_structure_before_input_and_bad_messages_at_finish() {
+                let (sk, pk) = $variant_name::keygen(&mut rand::rng()).unwrap();
+                let mut sig = $variant_name::sign(&sk, b"message").unwrap();
+                let mut verifying = pk.verification_context(&sig).unwrap();
+                verifying.update(b"mess");
+                verifying.update(b"ages");
+                assert!(matches!(verifying.finish(), Err(Error::VerificationFailed)));
+
+                let mut malformed = sig.clone();
+                // An all-zero packed z coefficient decodes to GAMMA1, outside the allowed norm.
+                malformed.bytes[C_TILDE_BYTES..C_TILDE_BYTES + 3].fill(0);
+                assert!(matches!(
+                    pk.verification_context(&malformed),
+                    Err(Error::VerificationFailed)
+                ));
+
+                let mut unordered = sig.clone();
+                let hints = &mut unordered.bytes[SIG_BYTES - OMEGA - K..];
+                hints[..OMEGA].fill(0);
+                hints[..2].copy_from_slice(&[2, 1]);
+                hints[OMEGA..].fill(2);
+                assert!(matches!(
+                    pk.verification_context(&unordered),
+                    Err(Error::VerificationFailed)
+                ));
+
+                // The last hint count must be at most OMEGA.
+                sig.bytes[SIG_BYTES - 1] = 255;
+                assert!(matches!(
+                    pk.verification_context(&sig),
+                    Err(Error::VerificationFailed)
+                ));
             }
 
             #[test]

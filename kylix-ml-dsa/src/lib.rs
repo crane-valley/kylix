@@ -26,6 +26,19 @@
 //! let signature = MlDsa65::sign(&sk, message).unwrap();
 //!
 //! assert!(MlDsa65::verify(&pk, message, &signature).is_ok());
+//!
+//! // The chunk boundaries need not match between signing and verification.
+//! let mut signing = sk.signing_context();
+//! for chunk in message.chunks(5) {
+//!     signing.update(chunk);
+//! }
+//! let streamed = signing.finish().unwrap();
+//! assert_eq!(streamed.as_bytes(), signature.as_bytes());
+//! let mut verifying = pk.verification_context(&streamed).unwrap();
+//! for chunk in message.chunks(7) {
+//!     verifying.update(chunk);
+//! }
+//! verifying.finish().unwrap();
 //! # }
 //! ```
 

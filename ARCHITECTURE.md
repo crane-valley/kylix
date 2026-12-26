@@ -238,7 +238,9 @@ the two ADRs and in `PLANS.md`:
   the key checks once and borrow the checked bytes. They retain the public
   matrix permitted by §3.3. Ciphertext checks still run on every call.
 - ML-KEM: Implicit rejection — invalid ciphertexts produce pseudorandom secrets
-- ML-DSA: Hint encoding validation, signature norm bounds
+- ML-DSA: Check hint encoding and signature norm bounds before accepting
+  message chunks. Keep the checked signature and borrowed verification key
+  together. Expand the public matrix only when verification finishes.
 
 ## Key Type System
 
@@ -356,6 +358,11 @@ panic = "abort"
   deterministically, and non-empty contexts and HashML-DSA are not exposed.
   Hedged signing is only reachable through the low-level doc-hidden `sign`
   functions, which take M' directly and do not add the context prefix
+- `SigningContext` and `VerificationContext` absorb the public key hash,
+  the empty-context prefix and the message chunks, in order. Their consuming
+  `finish` methods keep the message representative internal. The `Signer`
+  methods reuse the same incremental hash with one update. Expanded
+  verification uses the previously computed key hash and matrix.
 - WASM-SIMD128 is implemented for pointwise multiplication only
 
 ### SLH-DSA (FIPS 205)

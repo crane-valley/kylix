@@ -52,6 +52,32 @@ assert!(MlDsa65::verify(&pk, message, &signature).is_ok());
 
 `Signer::sign` uses the deterministic variant of FIPS 204 (`rnd = 0`, 32 zero bytes), so signing the same message with the same key always yields the same signature. Unlike the hedged (randomized) signing default in FIPS 204, deterministic signing gives up extra protection against fault-injection and some side-channel attacks; hedged signing and context strings are not available in the public API (tracked in PLANS.md).
 
+### Incremental signing and verification
+
+For ML-DSA-44, ML-DSA-65 and ML-DSA-87, feed the original message bytes to
+`update`. This is pure ML-DSA with the same empty context and deterministic
+signatures as `Signer::sign`. Chunk boundaries and empty chunks have no effect.
+Both contexts borrow their key. Verification also borrows the signature.
+Memory use is independent of the message size.
+
+```rust
+use kylix_ml_dsa::{MlDsa65, Signer};
+
+let (sk, pk) = MlDsa65::keygen(&mut rand::rng()).unwrap();
+let mut signing = sk.signing_context();
+signing.update(b"first ");
+signing.update(b"second");
+let signature = signing.finish().unwrap();
+
+let mut verifying = pk.verification_context(&signature).unwrap();
+verifying.update(b"first second");
+verifying.finish().unwrap();
+```
+
+Verification checks signature structure up front. Only a successful `finish`
+authenticates the message. On a read error, drop the context without calling
+`finish` so the truncated input is never signed or accepted.
+
 ### Expanded Verification (Batch Optimization)
 
 Pre-expand the verification key for faster repeated verification with the same public key:
