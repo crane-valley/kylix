@@ -486,7 +486,7 @@ const fn signature_layout<
 
 /// Structurally valid signature: length-checked, z parsed and norm-checked,
 /// hint encoding checked for FIPS 204 canonicality.
-struct ParsedSignature<'a, const L: usize> {
+pub(crate) struct ParsedSignature<'a, const L: usize> {
     c_tilde: &'a [u8],
     z: PolyVecL<L>,
     h: &'a [u8],
@@ -496,7 +496,7 @@ struct ParsedSignature<'a, const L: usize> {
 ///
 /// Runs before any expensive key expansion so that malformed signatures are
 /// rejected without forcing SHAKE work.
-fn parse_and_validate_signature<
+pub(crate) fn parse_and_validate_signature<
     const K: usize,
     const L: usize,
     const BETA: i32,
@@ -875,7 +875,14 @@ pub fn ml_dsa_sign_mu<
     sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(sk, |_| *mu, rnd)
 }
 
-fn sign_internal<
+/// Decode the public key hash from a complete signing key header.
+#[allow(clippy::expect_used)] // The compile-time check guarantees a 64-byte field.
+pub(crate) fn signing_key_tr<const LEN: usize>(sk: &[u8; LEN]) -> &[u8; 64] {
+    const { assert!(LEN >= 128) };
+    sk[64..128].try_into().expect("fixed-size tr field")
+}
+
+pub(crate) fn sign_internal<
     const K: usize,
     const L: usize,
     const ETA: usize,
@@ -905,7 +912,7 @@ fn sign_internal<
     // Parse secret key
     let rho = &sk[0..32];
     let key_k = &sk[32..64];
-    let tr: &[u8; 64] = sk[64..128].try_into().ok()?;
+    let tr = signing_key_tr(sk.first_chunk::<128>()?);
 
     let s1_start = 128;
     let s2_start = s1_start + L * eta_bytes;
@@ -1169,7 +1176,6 @@ pub fn ml_dsa_verify_mu<
     verify_internal::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(pk, sig, |_| *mu)
 }
 
-#[allow(clippy::expect_used)]
 fn verify_internal<
     const K: usize,
     const L: usize,
@@ -1184,36 +1190,44 @@ fn verify_internal<
     sig: &[u8],
     mu_from_tr: impl FnOnce(&[u8; 64]) -> [u8; 64],
 ) -> bool {
-    // All cheap structural rejections happen first: an invalid signature or a
-    // wrong-sized public key must never reach the SHAKE-heavy key expansion
-    // below, or malformed inputs gain a DoS lever.
+    // Reject malformed input before hashing the message or expanding the matrix.
     let Some(parsed) =
         parse_and_validate_signature::<K, L, BETA, GAMMA1, OMEGA, C_TILDE_BYTES>(sig)
     else {
         return false;
     };
-
-    let expected_pk_len = 32 + K * 320;
-    if pk.len() != expected_pk_len {
+    if pk.len() != 32 + K * 320 {
         return false;
     }
 
-    // Parse public key
-    let rho: [u8; 32] = pk[0..32]
-        .try_into()
-        .expect("infallible: rho slice is 32 bytes after pk length check");
+    let mu = mu_from_tr(&hash_pk(pk));
+    verify_parsed::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(pk, &mu, parsed)
+}
 
-    // Compute tr = H(pk)
-    let tr = hash_pk(pk);
-
-    // Expand A
+/// Defer matrix expansion until the entire message has been received.
+pub(crate) fn verify_parsed<
+    const K: usize,
+    const L: usize,
+    const GAMMA2: i32,
+    const TAU: usize,
+    const OMEGA: usize,
+    const C_TILDE_BYTES: usize,
+>(
+    pk: &[u8],
+    mu: &[u8; 64],
+    parsed: ParsedSignature<'_, L>,
+) -> bool {
+    let Some((rho, t1)) = pk.split_first_chunk::<32>() else {
+        return false;
+    };
+    if t1.len() != K * 320 {
+        return false;
+    }
     let mut a = Matrix::<K, L>::zero();
-    expand_a_into(&rho, &mut a);
+    expand_a_into(rho, &mut a);
+    let t1_2d_hat = decode_t1_hat::<K>(t1);
 
-    let t1_2d_hat = decode_t1_hat::<K>(&pk[32..]);
-
-    let mu = mu_from_tr(&tr);
-    verify_core::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(&mu, &a, &t1_2d_hat, parsed)
+    verify_core::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(mu, &a, &t1_2d_hat, parsed)
 }
 
 #[cfg(test)]

@@ -26,6 +26,9 @@ previously published 0.4.x crates have since been removed from crates.io.
   with a borrowed key and a cached public matrix. The one-shot APIs are unchanged.
 - SLH-DSA exposes `WotsHash` and a provided `HashSuite::wots_hash` method.
   Existing suites inherit a default that calls their F and PRF implementations.
+- ML-DSA keys support `signing_context()` and `verification_context(&signature)`
+  for processing messages in chunks with the same pure ML-DSA encoding as
+  `Signer::sign` and `Signer::verify`. Memory use is independent of message length.
 
 ### Changed
 
