@@ -312,8 +312,17 @@ fn compute_hints<const K: usize, const OMEGA: usize>(
     Some(())
 }
 
+const fn z_bytes_per_poly(gamma1_bits: u32) -> usize {
+    match gamma1_bits {
+        17 => 576,
+        19 => 640,
+        _ => unreachable!(),
+    }
+}
+
 /// Pack the accepted, centered z coefficients into the signature.
-fn encode_z<const L: usize>(z: &PolyVecL<L>, packed: &mut [u8], gamma1_bits: u32, z_bytes: usize) {
+fn encode_z<const L: usize>(z: &PolyVecL<L>, packed: &mut [u8], gamma1_bits: u32) {
+    let z_bytes = z_bytes_per_poly(gamma1_bits);
     assert_eq!(packed.len(), L * z_bytes, "z length mismatch");
     for (poly, dst) in z.polys.iter().zip(packed.chunks_exact_mut(z_bytes)) {
         match gamma1_bits {
@@ -453,7 +462,7 @@ const fn signature_layout<
     const C_TILDE_BYTES: usize,
 >() -> (u32, usize, usize) {
     let gamma1_bits: u32 = if GAMMA1 == (1 << 17) { 17 } else { 19 };
-    let z_bytes = if gamma1_bits == 17 { 576 } else { 640 };
+    let z_bytes = z_bytes_per_poly(gamma1_bits);
     (
         gamma1_bits,
         z_bytes,
@@ -1067,7 +1076,7 @@ pub(crate) fn sign_internal<
         }
 
         challenge.copy_from_slice(c_tilde);
-        encode_z(&z, packed, gamma1_bits, z_bytes);
+        encode_z(&z, packed, gamma1_bits);
         return Some(signature);
     }
 }
@@ -1336,7 +1345,9 @@ mod tests {
             assert!(compute_hints::<2, 5>(&w, &w1, &delta, gamma, &mut h).is_some());
             assert_eq!(h, [0, 31, 32, 255, 63, 4, 5]);
             delta.polys[1].coeffs[64] = gamma + 1;
+            h.fill(0xa5);
             assert!(compute_hints::<2, 5>(&w, &w1, &delta, gamma, &mut h).is_none());
+            assert_eq!(h, [0xa5; 7]);
         }
     }
 
@@ -1440,6 +1451,14 @@ mod tests {
             { C_TILDE_BYTES },
         >(short_sk, message, &rnd);
 
+        assert!(sig.is_none());
+        let sig =
+            sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, Vec<u8>>(
+                short_sk,
+                |_| [0; 64],
+                &rnd,
+                |_| unreachable!("invalid keys must not request signature storage"),
+            );
         assert!(sig.is_none());
     }
 
@@ -1719,7 +1738,7 @@ mod tests {
         let mut sig = vec![0; sig_len];
         let (challenge, rest) = sig.split_at_mut(C_TILDE_BYTES);
         challenge.copy_from_slice(&c_tilde[..C_TILDE_BYTES]);
-        encode_z(&z, &mut rest[..L * z_bytes], gamma1_bits, z_bytes);
+        encode_z(&z, &mut rest[..L * z_bytes], gamma1_bits);
         sig
     }
 
