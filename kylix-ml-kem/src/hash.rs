@@ -66,9 +66,13 @@ pub fn hash_g(a: &[u8], b: &[u8], out: &mut [u8; 64]) {
 /// # Arguments
 /// * `z` - 32-byte implicit rejection secret from decapsulation key
 /// * `ciphertext` - The ciphertext bytes
-/// * `output` - Buffer for output (typically 32 bytes)
+/// * `output` - 32-byte buffer for the rejection key
 #[inline]
-pub fn hash_j(z: &[u8; 32], ciphertext: &[u8], output: &mut [u8]) {
+pub fn hash_j(z: &[u8; 32], ciphertext: &[u8], output: &mut [u8; 32]) {
+    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+    if crate::simd::mixed::try_j(z, ciphertext, output) {
+        return;
+    }
     let mut hasher = kylix_core::hash::Shake256::new();
     hasher.update(z);
     hasher.update(ciphertext);

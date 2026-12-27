@@ -1,4 +1,4 @@
-//! Four-lane Keccak for the remaining matrix stream and the noise polynomials.
+//! Four-lane Keccak for matrix and noise sampling and single-stream ML-KEM hashes.
 
 use super::{absorb_seed, has_vl, permute, read_word, reject, wide, Poly, N, XOF_BLOCK_BYTES};
 use core::arch::x86_64::*;
@@ -133,6 +133,40 @@ pub(super) unsafe fn cbd2(bytes: __m256i, dst: &mut [i16]) {
     }
 }
 
+// The prepared key already holds the public matrix, so there is no
+// matrix work to batch with J. Use the same single-stream backend as G.
+pub(crate) fn try_j(z: &[u8; 32], c: &[u8], out: &mut [u8; 32]) -> bool {
+    if c.len() % 8 != 0 || !available() {
+        return false;
+    }
+    // SAFETY: available() checked AVX2 and the input ends on a word boundary.
+    unsafe { j(z, c, out) };
+    true
+}
+
+#[target_feature(enable = "avx2")]
+unsafe fn j(z: &[u8; 32], c: &[u8], out: &mut [u8; 32]) {
+    const RATE_WORDS: usize = 136 / 8;
+    debug_assert_eq!(c.len() % 8, 0);
+    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
+    let mut pos = 0;
+    for src in z.chunks_exact(8).chain(c.chunks_exact(8)) {
+        let word = _mm256_set1_epi64x(read_word(src) as i64);
+        state[pos] = _mm256_xor_si256(state[pos], word);
+        pos += 1;
+        if pos == RATE_WORDS {
+            permute(&mut state);
+            pos = 0;
+        }
+    }
+    state[pos] = _mm256_xor_si256(state[pos], _mm256_set1_epi64x(0x1f));
+    state[RATE_WORDS - 1] = _mm256_xor_si256(state[RATE_WORDS - 1], _mm256_set1_epi64x(i64::MIN));
+    permute(&mut state);
+    for (dst, &word) in out.chunks_exact_mut(8).zip(state.iter()) {
+        dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());
+    }
+}
+
 pub(crate) fn try_g(a: &[u8], b: &[u8], out: &mut [u8; 64]) -> bool {
     if a.len() != 32 || !matches!(b.len(), 1 | 32) || !available() {
         return false;
@@ -257,6 +291,40 @@ mod tests {
             let mut expected = Poly::new();
             poly_cbd(2, &buf, &mut expected);
             assert_eq!(got.coeffs, expected.coeffs);
+        }
+    }
+
+    #[test]
+    fn prepared_rejection_matches_shake256_across_rate_boundaries() {
+        use shake::{
+            digest::{ExtendableOutput, Update, XofReader},
+            Shake256,
+        };
+
+        let z = core::array::from_fn(|i| (i * 13 + 5) as u8);
+        let c: [u8; 1568] = core::array::from_fn(|i| (i * 31 + 7) as u8);
+        for len in [0, 96, 103, 104, 105, 112, 232, 240, 248, 768, 1088, 1568] {
+            let mut reference = Shake256::default();
+            reference.update(&z);
+            reference.update(&c[..len]);
+            let mut expected = [0; 32];
+            reference.finalize_xof().read(&mut expected);
+
+            let mut out = [0xa5; 32];
+            let dispatched = try_j(&z, &c[..len], &mut out);
+            assert_eq!(dispatched, len % 8 == 0 && available());
+            assert_eq!(out, if dispatched { expected } else { [0xa5; 32] });
+            let mut via_dispatch = [0; 32];
+            crate::hash::hash_j(&z, &c[..len], &mut via_dispatch);
+            assert_eq!(via_dispatch, expected);
+
+            if len % 8 == 0 && crate::simd::has_avx2() {
+                let mut out = [0; 32];
+                // Exercise the word schedule even on AVX2-only test hosts.
+                // SAFETY: AVX2 and the input shape were checked above.
+                unsafe { j(&z, &c[..len], &mut out) };
+                assert_eq!(out, expected);
+            }
         }
     }
 
