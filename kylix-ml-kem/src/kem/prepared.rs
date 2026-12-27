@@ -79,7 +79,7 @@ impl<'a, const K: usize> PreparedDk<'a, K> {
     ) -> Result<()> {
         check_ciphertext::<K, DU, DV>(c)?;
         let mut k_bar = Zeroizing::new([0u8; 32]);
-        hash_j(self.parts.z, c, &mut *k_bar);
+        hash_j(self.parts.z, c, &mut k_bar);
         decaps_core::<K, ETA1, ETA2, DU, DV>(
             &self.parts,
             Some(&self.matrix),
