@@ -35,7 +35,6 @@ jobs:
             os: ubuntu-24.04-arm
             pairs: 4
             recheck_all: false
-          # Drift on these runners hid an 18% slowdown from the first pass.
           - platform: arm64-macos
             os: macos-latest
             pairs: 2
@@ -48,7 +47,6 @@ jobs:
       run:
         shell: bash
     steps:
-      # The merge commit and its first parent differ only by the pull request.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: candidate
@@ -117,7 +115,7 @@ jobs:
                   text = text.replace(header, header + lines)
               manifest.write_text(text, encoding="utf-8")
           PY
-          # Offline, Cargo can only add versions that the lockfiles fetched above pin.
+          # Extends Cargo.lock offline, so only versions pinned by the fetched lockfiles can enter.
           for rev in base candidate; do
             (cd "$rev" && cargo metadata --offline --format-version 1 >/dev/null)
           done
