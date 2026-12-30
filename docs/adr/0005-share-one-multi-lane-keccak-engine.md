@@ -61,7 +61,7 @@ Backends:
 | 2 | NEON with the SHA-3 extension (extended) | target feature `neon`, and SHA-3 detected |
 | 2 | NEON | target feature `neon` |
 | 1 | BMI1 and BMI2 | detected |
-| - | none | `detect` returns `None`; callers use `kylix_core::hash` |
+| - | none | `detect` returns `None`; callers use a one-input sponge |
 
 Detection happens at run time with `std` and at compile time without it.
 `Engine::is_extended` tells a caller which of the two backends it got, because
@@ -84,10 +84,11 @@ blocks. `Engine::permute` is the same loop with one iteration. On an AMD EPYC
 ML-DSA. The closure must be simple enough to be inlined: a version that
 absorbed word by word through a shared closure lost more than it gained.
 
-Both forms keep one vector-aligned local that they never read. Without it
-LLVM gives vector spills 16-byte slots, and on AVX2 one permutation took 358,
-408 or 440 ns depending on where the thread's stack happened to start. The
-private bodies avoided this by accident, because they held arrays of vectors.
+On AVX2 and AVX-512 both forms keep one vector-aligned local that they never
+read. Without it LLVM gives vector spills 16-byte slots, and on AVX2 one
+permutation took 358, 408 or 440 ns depending on where the thread's stack
+happened to start. The private bodies avoided this by accident, because they
+held arrays of vectors.
 
 A shared sponge (option 2) does not fit ML-KEM, which mixes hashes with
 different rates, padding and output lengths in one batch

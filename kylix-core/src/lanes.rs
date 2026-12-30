@@ -229,10 +229,15 @@ mod rounds {
     }
 
     #[inline(always)]
-    fn vectors<W: Word, const L: usize>(words: &mut [[u64; L]; 25]) -> &mut [W; 25] {
+    fn vectors<W: Word, const L: usize>(state: &mut State<L>) -> [&mut [W; 25]; 2] {
         assert!(super::fits::<W, L>());
         // SAFETY: every `Word` accepts any bit pattern, and `fits` checked the layout.
-        unsafe { &mut *words.as_mut_ptr().cast() }
+        unsafe {
+            [
+                &mut *state.words.as_mut_ptr().cast(),
+                &mut *state.scratch.as_mut_ptr().cast(),
+            ]
+        }
     }
 
     #[inline(always)]
@@ -242,8 +247,7 @@ mod rounds {
     ) {
         unsafe { align_frame::<W>() };
         loop {
-            let a = vectors::<W, L>(&mut state.words);
-            let b = vectors::<W, L>(&mut state.scratch);
+            let [a, b] = vectors::<W, L>(state);
             for rc in RC.chunks_exact(2) {
                 unsafe {
                     round(a, b, rc[0]);
@@ -264,7 +268,8 @@ mod rounds {
     ) {
         unsafe { align_frame::<W>() };
         loop {
-            let mut a = *vectors::<W, L>(&mut state.words);
+            let [words, _] = vectors::<W, L>(state);
+            let mut a = *words;
             let mut b = [unsafe { W::splat(0) }; 25];
             for rc in RC.chunks_exact(2) {
                 unsafe {
@@ -272,7 +277,7 @@ mod rounds {
                     round(&b, &mut a, rc[1]);
                 }
             }
-            *vectors(&mut state.words) = a;
+            *words = a;
             if !next(state) {
                 return;
             }
