@@ -1,32 +1,12 @@
-//! Hash function abstraction for SLH-DSA.
-//!
-//! SLH-DSA uses several specialized hash functions for different purposes.
-//! This module defines the `HashSuite` trait that abstracts over SHAKE and SHA2 variants.
-//!
-//! FIPS 205 defines the following hash functions:
-//! - **PRF**: Pseudorandom function for secret key generation
-//! - **PRFmsg**: Pseudorandom function for message randomization
-//! - **Hmsg**: Hash function for message digest generation
-//! - **F**: Chaining function for WOTS+
-//! - **H**: Two-to-one hash function for Merkle trees
-//! - **Tl**: Multi-input hash function for WOTS+ and FORS public key compression
-
 use crate::address::Address;
 use zeroize::Zeroizing;
 
 #[cfg(not(feature = "std"))]
 use alloc::{vec, vec::Vec};
 
-/// Maximum value of N across all SLH-DSA parameter sets (256-bit security = 32 bytes).
-/// Used for stack buffer sizing in `_to` buffer-write variants.
 pub const MAX_N: usize = 32;
 
-/// Maximum Hmsg output length across the built-in SLH-DSA parameter sets.
-///
-/// The largest shipped digest is for the SHA2-256f parameter set:
-/// `ceil(35*9/8) + ceil((68-4)/8) + ceil(4/8) = 49` bytes.
-/// Larger const-generic experiments fall back to heap-backed scratch space
-/// in the signing and verification paths.
+// The 256f sets need the most: ceil(35 * 9 / 8) + ceil(64 / 8) + ceil(4 / 8).
 pub const MAX_M_DIGEST_BYTES: usize = 49;
 
 /// F and PRF operations bound to a single public seed for WOTS+ or FORS.
@@ -72,7 +52,7 @@ impl<H: HashSuite + ?Sized> SeededHash for DirectHash<'_, H> {
 /// a caller-provided buffer and so let callers keep secret material out of
 /// intermediate heap allocations. The allocating `Vec`-returning methods are
 /// provided defaults layered on top of them, so an implementor only has to get
-/// the streaming bodies right once.
+/// the streaming bodies right once. Do not override them with a second hash body.
 pub trait HashSuite {
     /// Security parameter n (hash output length in bytes).
     /// - 16 for 128-bit security
@@ -103,8 +83,6 @@ pub trait HashSuite {
     fn is_shake(_: crate::lanes::Internal) -> bool {
         false
     }
-
-    // --- Required buffer-write interface ---
 
     /// F into a caller-provided buffer (n bytes).
     ///
@@ -181,11 +159,8 @@ pub trait HashSuite {
     /// * `message` - Message to sign
     fn h_msg_to(out: &mut [u8], r: &[u8], pk_seed: &[u8], pk_root: &[u8], message: &[u8]);
 
-    // --- Streaming multi-part variants ---
-    // Defaults concatenate; implementations should override with a streaming
-    // body so callers never have to materialize prefix || message.
-
     /// PRFmsg over two message slices without requiring callers to concatenate them.
+    /// The default copies both slices into one buffer. Override it with a streaming body.
     fn prf_msg_parts_to(
         out: &mut [u8],
         sk_prf: &[u8],
@@ -205,6 +180,7 @@ pub trait HashSuite {
     }
 
     /// Hmsg over two message slices without requiring callers to concatenate them.
+    /// The default copies both slices into one buffer. Override it with a streaming body.
     fn h_msg_parts_to(
         out: &mut [u8],
         r: &[u8],
@@ -223,10 +199,6 @@ pub trait HashSuite {
         combined.extend_from_slice(message);
         Self::h_msg_to(out, r, pk_seed, pk_root, &combined);
     }
-
-    // --- Allocating convenience wrappers ---
-    // Provided defaults over the required `*_to` methods; never override these
-    // with a second hash body, or a fix can land in only one of the two copies.
 
     /// PRF: Generate n-byte pseudorandom output for secret key material.
     ///

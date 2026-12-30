@@ -6,7 +6,6 @@ use libfuzzer_sys::fuzz_target;
 use kylix_core::Signer;
 use kylix_slh_dsa::SlhDsaShake128f;
 
-/// A deterministic RNG seeded from fuzzer input.
 struct FuzzRng {
     seed: [u8; 32],
     counter: u64,
@@ -71,25 +70,21 @@ fuzz_target!(|input: VerifyInput| {
         return;
     }
 
-    // Generate a key pair from the seed
     let mut rng = FuzzRng::new(&input.key_seed);
     let (sk, pk) = SlhDsaShake128f::keygen(&mut rng).unwrap();
 
-    // Sign a message to get a valid signature
     let sig = SlhDsaShake128f::sign(&sk, &input.message).unwrap();
 
-    // Verification with correct data should succeed
     let result = SlhDsaShake128f::verify(&pk, &input.message, &sig);
     assert!(
         result.is_ok(),
         "verification should succeed with correct data"
     );
 
-    // Test with corrupted message (if message is not empty)
     if !input.message.is_empty() {
         let mut corrupted_msg = input.message.clone();
         let idx = input.corruption_index % corrupted_msg.len();
-        corrupted_msg[idx] ^= input.corruption_value | 1; // Ensure at least 1 bit changed
+        corrupted_msg[idx] ^= input.corruption_value | 1;
         let result = SlhDsaShake128f::verify(&pk, &corrupted_msg, &sig);
         assert!(
             result.is_err(),
@@ -97,7 +92,6 @@ fuzz_target!(|input: VerifyInput| {
         );
     }
 
-    // Test with different key (generate another keypair)
     let mut rng2 = FuzzRng::new(&[input.key_seed.as_slice(), &[0xFF]].concat());
     let (_, pk2) = SlhDsaShake128f::keygen(&mut rng2).unwrap();
     if pk.as_bytes() != pk2.as_bytes() {

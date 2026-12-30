@@ -1,18 +1,3 @@
-//! Key type wrapper macros for SLH-DSA.
-//!
-//! This module provides macros to generate the key type wrappers
-//! (SigningKey, VerificationKey, Signature) and Signer implementation
-//! for each SLH-DSA variant.
-
-/// Generate SLH-DSA types and Signer implementation for a specific parameter set.
-///
-/// Creates SigningKey, VerificationKey, Signature types and implements
-/// the Signer trait for the variant marker type.
-///
-/// The key types use fixed-size byte arrays for consistent API with ML-KEM/ML-DSA:
-/// - `SigningKey`: `[u8; SK_BYTES]` with automatic zeroization
-/// - `VerificationKey`: `[u8; PK_BYTES]`
-/// - `Signature`: `Vec<u8>` (heap-allocated due to large size, up to 49KB)
 macro_rules! define_slh_dsa_variant {
     (
         variant_name: $variant_name:ident,
@@ -44,8 +29,6 @@ macro_rules! define_slh_dsa_variant {
         impl SigningKey {
             /// Get the corresponding verification key.
             pub fn verification_key(&self) -> VerificationKey {
-                // Extract pk_seed and pk_root from bytes
-                // Layout: sk_seed || sk_prf || pk_seed || pk_root
                 let mut pk_bytes = [0u8; PK_BYTES];
                 pk_bytes.copy_from_slice(&self.bytes[2 * N..]);
                 VerificationKey { bytes: pk_bytes }
@@ -129,18 +112,15 @@ macro_rules! define_slh_dsa_variant {
 
         impl core::fmt::Debug for Signature {
             fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-                // Only show first 32 bytes to avoid huge output
                 write!(f, "Signature({:02x?}...)", &self.0[..32.min(SIG_BYTES)])
             }
         }
 
         const _: () = assert!(SK_BYTES == 4 * N && PK_BYTES == 2 * N);
 
-        // Kept out of line, and owning every local that needs a wipe, so that
-        // `keygen` can hand its own return slot to this call. Inlined, or built
-        // through `SecretKey` and `write_to`, the seeds land in stack
-        // temporaries that are moved out and left unwiped (seen in release
-        // asm, panic=abort and panic=unwind).
+        // Out of line, and owning every wiped local: inlined, or built through
+        // SecretKey and write_to, the seeds land in stack temporaries that are
+        // moved out and left unwiped (seen in release asm).
         #[inline(never)]
         fn generate_keypair(rng: &mut impl CryptoRng) -> (SigningKey, VerificationKey) {
             let mut sk = Zeroizing::new([0u8; SK_BYTES]);
@@ -174,7 +154,7 @@ macro_rules! define_slh_dsa_variant {
                 Ok(generate_keypair(rng))
             }
 
-            #[allow(clippy::expect_used)] // infallible: SigningKey has correct fixed size
+            #[allow(clippy::expect_used)]
             fn sign(sk: &Self::SigningKey, message: &[u8]) -> Result<Self::Signature> {
                 let secret_key = SecretKeyRef::<N>::from_bytes(&sk.bytes)
                     .expect("infallible: SigningKey has correct size");
@@ -194,14 +174,12 @@ macro_rules! define_slh_dsa_variant {
                 Ok(Signature(sig_vec))
             }
 
-            #[allow(clippy::expect_used)] // infallible: VerificationKey has correct fixed size
+            #[allow(clippy::expect_used)]
             fn verify(
                 pk: &Self::VerificationKey,
                 message: &[u8],
                 signature: &Self::Signature,
             ) -> Result<()> {
-                // Convert bytes back to PublicKey for verification
-                // This conversion is infallible since pk.bytes has the correct fixed size
                 let public_key = PublicKey::<N>::from_bytes(&pk.bytes)
                     .expect("infallible: VerificationKey has correct size");
                 if slh_verify_with_prefix::<

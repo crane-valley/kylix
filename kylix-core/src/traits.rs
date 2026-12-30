@@ -1,5 +1,3 @@
-//! Cryptographic primitive traits.
-
 use crate::Result;
 use rand_core::CryptoRng;
 use zeroize::{Zeroize, ZeroizeOnDrop};

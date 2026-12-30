@@ -16,10 +16,6 @@ pub mod common {
     pub const ADRS_BYTES: usize = 32;
 }
 
-// =============================================================================
-// SHAKE-128s: Small signatures, slower signing
-// =============================================================================
-
 /// SLH-DSA-SHAKE-128s parameters.
 #[cfg(feature = "slh-dsa-shake-128s")]
 pub mod slh_dsa_shake_128s {
@@ -53,10 +49,6 @@ pub mod slh_dsa_shake_128s {
     pub const MD_BYTES: usize =
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
-
-// =============================================================================
-// SHAKE-128f: Fast signing, larger signatures
-// =============================================================================
 
 /// SLH-DSA-SHAKE-128f parameters.
 #[cfg(feature = "slh-dsa-shake-128f")]
@@ -92,10 +84,6 @@ pub mod slh_dsa_shake_128f {
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
 
-// =============================================================================
-// SHAKE-192s: Small signatures, slower signing
-// =============================================================================
-
 /// SLH-DSA-SHAKE-192s parameters.
 #[cfg(feature = "slh-dsa-shake-192s")]
 pub mod slh_dsa_shake_192s {
@@ -129,10 +117,6 @@ pub mod slh_dsa_shake_192s {
     pub const MD_BYTES: usize =
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
-
-// =============================================================================
-// SHAKE-192f: Fast signing, larger signatures
-// =============================================================================
 
 /// SLH-DSA-SHAKE-192f parameters.
 #[cfg(feature = "slh-dsa-shake-192f")]
@@ -168,10 +152,6 @@ pub mod slh_dsa_shake_192f {
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
 
-// =============================================================================
-// SHAKE-256s: Small signatures, slower signing
-// =============================================================================
-
 /// SLH-DSA-SHAKE-256s parameters.
 #[cfg(feature = "slh-dsa-shake-256s")]
 pub mod slh_dsa_shake_256s {
@@ -205,10 +185,6 @@ pub mod slh_dsa_shake_256s {
     pub const MD_BYTES: usize =
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
-
-// =============================================================================
-// SHAKE-256f: Fast signing, larger signatures
-// =============================================================================
 
 /// SLH-DSA-SHAKE-256f parameters.
 #[cfg(feature = "slh-dsa-shake-256f")]
@@ -244,10 +220,6 @@ pub mod slh_dsa_shake_256f {
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
 
-// =============================================================================
-// SHA2-128s: Small signatures, slower signing (SHA2-based)
-// =============================================================================
-
 /// SLH-DSA-SHA2-128s parameters.
 #[cfg(feature = "slh-dsa-sha2-128s")]
 pub mod slh_dsa_sha2_128s {
@@ -281,10 +253,6 @@ pub mod slh_dsa_sha2_128s {
     pub const MD_BYTES: usize =
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
-
-// =============================================================================
-// SHA2-128f: Fast signing, larger signatures (SHA2-based)
-// =============================================================================
 
 /// SLH-DSA-SHA2-128f parameters.
 #[cfg(feature = "slh-dsa-sha2-128f")]
@@ -320,10 +288,6 @@ pub mod slh_dsa_sha2_128f {
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
 
-// =============================================================================
-// SHA2-192s: Small signatures, slower signing (SHA2-based)
-// =============================================================================
-
 /// SLH-DSA-SHA2-192s parameters.
 #[cfg(feature = "slh-dsa-sha2-192s")]
 pub mod slh_dsa_sha2_192s {
@@ -357,10 +321,6 @@ pub mod slh_dsa_sha2_192s {
     pub const MD_BYTES: usize =
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
-
-// =============================================================================
-// SHA2-192f: Fast signing, larger signatures (SHA2-based)
-// =============================================================================
 
 /// SLH-DSA-SHA2-192f parameters.
 #[cfg(feature = "slh-dsa-sha2-192f")]
@@ -396,10 +356,6 @@ pub mod slh_dsa_sha2_192f {
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
 
-// =============================================================================
-// SHA2-256s: Small signatures, slower signing (SHA2-based)
-// =============================================================================
-
 /// SLH-DSA-SHA2-256s parameters.
 #[cfg(feature = "slh-dsa-sha2-256s")]
 pub mod slh_dsa_sha2_256s {
@@ -433,10 +389,6 @@ pub mod slh_dsa_sha2_256s {
     pub const MD_BYTES: usize =
         (K * A).div_ceil(8) + (H - H_PRIME).div_ceil(8) + H_PRIME.div_ceil(8);
 }
-
-// =============================================================================
-// SHA2-256f: Fast signing, larger signatures (SHA2-based)
-// =============================================================================
 
 /// SLH-DSA-SHA2-256f parameters.
 #[cfg(feature = "slh-dsa-sha2-256f")]
@@ -535,8 +487,6 @@ mod tests {
         assert_eq!(SIG_BYTES, 49856);
         assert_eq!(MD_BYTES, 49);
     }
-
-    // SHA2 variant tests (same sizes as SHAKE variants)
 
     #[cfg(feature = "slh-dsa-sha2-128s")]
     #[test]

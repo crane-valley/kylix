@@ -1,19 +1,4 @@
-// Skip compilation when no SLH-DSA variant feature is enabled
-// (e.g., --no-default-features). The `any-variant` meta-feature is activated
-// by each concrete variant feature (slh-dsa-shake-*, slh-dsa-sha2-*).
 #![cfg(feature = "any-variant")]
-
-//! NIST ACVP (Automated Cryptographic Validation Protocol) tests for SLH-DSA.
-//!
-//! These tests use official NIST test vectors from:
-//! https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files
-//!
-//! Every keyGen group and every sigVer group (internal, external/pure and
-//! external/preHash) is run for each enabled parameter set. The external
-//! groups are driven through the internal verify entry point with M' built
-//! here as specified in FIPS 205, Algorithms 24 and 25.
-//!
-//! These tests are skipped when a partial source archive omits the vectors.
 
 use kylix_test_util::acvp::{
     hex_decode, load_json, AcvpFile, ExpectedGroup, KeyGenExpected, SigVerExpected,
@@ -114,10 +99,6 @@ fn run_keygen(parameter_set: &str, keygen: KeyGenFn<'_>) -> usize {
     passed
 }
 
-/// Returns OID || PH(M) for HashSLH-DSA (FIPS 205, Algorithms 23 and 25).
-///
-/// The OIDs are the DER encodings of the NIST hash algorithm arc
-/// 2.16.840.1.101.3.4.2.x.
 fn pre_hash_body(hash_alg: &str, message: &[u8]) -> Vec<u8> {
     use sha2::Digest;
     use shake::digest::{ExtendableOutput, Update, XofReader};
@@ -152,7 +133,6 @@ fn pre_hash_body(hash_alg: &str, message: &[u8]) -> Vec<u8> {
     body
 }
 
-/// M' = toByte(domain, 1) || toByte(|ctx|, 1) || ctx || body.
 fn external_message(domain: u8, context: &[u8], body: &[u8]) -> Vec<u8> {
     let context_len = u8::try_from(context.len()).expect("context longer than 255 bytes");
     let mut m_prime = vec![domain, context_len];
@@ -161,12 +141,9 @@ fn external_message(domain: u8, context: &[u8], body: &[u8]) -> Vec<u8> {
     m_prime
 }
 
-/// Expected M' values were computed outside this crate: the OID DER bytes by
-/// `openssl asn1parse -genstr OID:2.16.840.1.101.3.4.2.<11|7>` (OpenSSL
-/// 3.6.0), PH(M) by Python `hashlib.shake_128(m).digest(32)` and
-/// `hashlib.sha3_224(m).digest()`. These two algorithms have no expected-accept
-/// preHash case in the ACVP vectors, and OpenSSL 3.6.0 rejects HashSLH-DSA
-/// (`pkeyutl -digest` is not supported with SLH-DSA), so this pins them instead.
+// No ACVP preHash case accepts these two algorithms, and OpenSSL 3.6.0 rejects
+// HashSLH-DSA. The OIDs come from `openssl asn1parse -genstr OID:<oid>`, PH(M) from
+// Python's hashlib.
 #[test]
 fn pre_hash_message_known_answers() {
     const CONTEXT: &[u8] = b"kylix-ctx";

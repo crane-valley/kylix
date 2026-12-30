@@ -1,12 +1,3 @@
-//! Equivalence tests between the `HashSuite` allocating wrappers and the
-//! required buffer-write `*_to` methods.
-//!
-//! The `*_to` methods are the required trait interface; `f`/`h`/`t_l`/`prf`/
-//! `prf_msg`/`h_msg` are provided defaults layered on top of them. These tests
-//! pin that layering so a hash suite cannot silently grow a second, divergent
-//! hash body, and they prove the defaults are usable by an out-of-crate
-//! implementor that supplies only the required methods.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use kylix_slh_dsa::{Address, HashSuite, Shake128Hash, Shake192Hash, Shake256Hash, WotsHash};
@@ -14,8 +5,6 @@ use kylix_slh_dsa::{Address, HashSuite, Shake128Hash, Shake192Hash, Shake256Hash
 #[cfg(feature = "any-sha2-variant")]
 use kylix_slh_dsa::{Sha2_128Hash, Sha2_192Hash, Sha2_256Hash};
 
-/// Digest lengths exercised for Hmsg: a short one and the longest length any
-/// shipped parameter set requests.
 const H_MSG_LENGTHS: [usize; 3] = [1, 30, 49];
 
 fn check_suite<H: HashSuite>() {
@@ -107,8 +96,6 @@ fn check_suite<H: HashSuite>() {
         );
     }
 
-    // Streaming multi-part variants must agree with hashing the concatenation,
-    // for an empty prefix and a non-empty one.
     for prefix in [b"".as_slice(), b"\x00\x00".as_slice(), b"prefix".as_slice()] {
         let mut combined = Vec::with_capacity(prefix.len() + message.len());
         combined.extend_from_slice(prefix);
@@ -157,19 +144,9 @@ suite_equivalence_test!(test_hash_suite_equivalence_sha2_192, Sha2_192Hash, 24);
 #[cfg(feature = "any-sha2-variant")]
 suite_equivalence_test!(test_hash_suite_equivalence_sha2_256, Sha2_256Hash, 32);
 
-// ---------------------------------------------------------------------------
-// Minimal out-of-crate implementor: only the required `*_to` methods.
-// ---------------------------------------------------------------------------
-
-/// A deliberately trivial, NON-CRYPTOGRAPHIC stand-in used only to prove that
-/// implementing the six required `*_to` methods is enough to get working
-/// `f`/`h`/`t_l`/`prf`/`prf_msg`/`h_msg` defaults.
 struct MinimalSuite;
 
 impl MinimalSuite {
-    /// Fill `out` with a deterministic pattern derived from `tag` and `parts`.
-    /// Distinct tags yield distinct output, so each default can be shown to
-    /// dispatch to its own `*_to` method rather than a sibling.
     fn fill(out: &mut [u8], tag: u8, parts: &[&[u8]]) {
         let mut acc = tag;
         for part in parts {
@@ -223,8 +200,6 @@ fn test_minimal_hash_suite_defaults_dispatch_to_own_method() {
     let seed = vec![0u8; n];
     let adrs = Address::new();
 
-    // Same inputs through different defaults must differ, which can only hold
-    // if each default calls its own `*_to` method.
     let f = MinimalSuite::f(&seed, &adrs, &seed);
     let t_l = MinimalSuite::t_l(&seed, &adrs, &seed);
     let prf = MinimalSuite::prf(&seed, &seed, &adrs);
@@ -232,7 +207,6 @@ fn test_minimal_hash_suite_defaults_dispatch_to_own_method() {
     assert_ne!(f, *prf);
     assert_ne!(t_l, *prf);
 
-    // Vec-returning defaults must honour the suite's N and the requested Hmsg length.
     assert_eq!(f.len(), n);
     assert_eq!(MinimalSuite::h(&seed, &adrs, &seed, &seed).len(), n);
     assert_eq!(prf.len(), n);

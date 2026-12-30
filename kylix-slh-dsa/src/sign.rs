@@ -1,10 +1,3 @@
-//! Core SLH-DSA signing algorithms.
-//!
-//! This module contains the main KeyGen, Sign, and Verify algorithms
-//! as specified in FIPS 205.
-//!
-//! FIPS 205, Algorithms 18-21.
-
 use crate::address::{Address, AdrsType};
 use crate::fors::{fors_pk_from_sig_to, fors_sign_to};
 use crate::hash::{HashSuite, MAX_M_DIGEST_BYTES, MAX_N};
@@ -16,11 +9,6 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 #[cfg(not(feature = "std"))]
 use alloc::{vec, vec::Vec};
 
-// The `write_to` buffer-shape invariants below were `debug_assert_eq!`, i.e.
-// compiled out in release builds. Both `SIZE` and `N` are const generics, so
-// the check belongs at compile time instead.
-
-/// Compile-time guard for the `write_to` output buffer shape.
 struct BufferShape<const N: usize, const SIZE: usize>;
 
 impl<const N: usize, const SIZE: usize> BufferShape<N, SIZE> {
@@ -28,31 +16,14 @@ impl<const N: usize, const SIZE: usize> BufferShape<N, SIZE> {
     const IS_2N: () = assert!(SIZE == N * 2, "public key buffer size must be 2*N");
 }
 
-/// Secret key components.
-///
-/// Implements `Zeroize` and `ZeroizeOnDrop` so secret material is securely
-/// erased from memory when the key is dropped. `ZeroizeOnDrop` is derived
-/// rather than hand-rolled as a `Drop` impl so downstream code can rely on the
-/// marker trait as a bound.
-///
-/// The fields are private: handing out `[u8; N]` copies of `sk_seed`/`sk_prf`
-/// would put secret material outside the zeroize-on-drop guarantee. Use
-/// [`write_to`](Self::write_to) or [`to_bytes`](Self::to_bytes) to serialize
-/// and [`from_bytes`](Self::from_bytes) to reconstruct; the wire layout is
-/// unchanged.
 #[derive(Clone, Zeroize, ZeroizeOnDrop)]
 pub struct SecretKey<const N: usize> {
-    /// Secret seed for key generation.
     sk_seed: [u8; N],
-    /// Secret PRF key for randomness generation.
     sk_prf: [u8; N],
-    /// Public seed.
     pk_seed: [u8; N],
-    /// Public key root.
     pk_root: [u8; N],
 }
 
-/// Borrow the four fields from either key representation for one signature.
 pub(crate) struct SecretKeyRef<'a, const N: usize> {
     sk_seed: &'a [u8; N],
     sk_prf: &'a [u8; N],
@@ -87,10 +58,6 @@ impl<'a, const N: usize> From<&'a SecretKey<N>> for SecretKeyRef<'a, N> {
 }
 
 impl<const N: usize> SecretKey<N> {
-    /// Write the secret key to a fixed-size byte array.
-    ///
-    /// This avoids heap allocation by writing directly to the provided buffer.
-    /// Layout: sk_seed || sk_prf || pk_seed || pk_root
     pub fn write_to<const SIZE: usize>(&self, out: &mut [u8; SIZE]) {
         let () = BufferShape::<N, SIZE>::IS_4N;
         out[..N].copy_from_slice(&self.sk_seed);
@@ -99,11 +66,6 @@ impl<const N: usize> SecretKey<N> {
         out[3 * N..].copy_from_slice(&self.pk_root);
     }
 
-    /// Serialize the secret key to bytes.
-    ///
-    /// Note: This method copies secret material to a new Vec.
-    /// The returned Vec should be zeroized after use.
-    /// Prefer `write_to` when possible to avoid heap allocation.
     pub fn to_bytes(&self) -> zeroize::Zeroizing<Vec<u8>> {
         let mut bytes = zeroize::Zeroizing::new(Vec::with_capacity(N * 4));
         bytes.extend_from_slice(&self.sk_seed);
@@ -113,14 +75,9 @@ impl<const N: usize> SecretKey<N> {
         bytes
     }
 
-    /// Deserialize a secret key from bytes.
-    ///
-    /// Writes directly into struct fields to avoid intermediate buffers
-    /// that would need manual zeroization.
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         let parts = SecretKeyRef::<N>::from_bytes(bytes)?;
-        // Initialize struct with zeroed arrays, then copy directly into fields
-        // This avoids intermediate stack buffers for sensitive data
+        // Not try_into, which could leave a copy of the seeds on the stack.
         let mut key = Self {
             sk_seed: [0u8; N],
             sk_prf: [0u8; N],
@@ -135,29 +92,19 @@ impl<const N: usize> SecretKey<N> {
     }
 }
 
-/// Public key components.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublicKey<const N: usize> {
-    /// Public seed.
     pub pk_seed: [u8; N],
-    /// Public key root.
     pub pk_root: [u8; N],
 }
 
 impl<const N: usize> PublicKey<N> {
-    /// Write the public key to a fixed-size byte array.
-    ///
-    /// This avoids heap allocation by writing directly to the provided buffer.
-    /// Layout: pk_seed || pk_root
     pub fn write_to<const SIZE: usize>(&self, out: &mut [u8; SIZE]) {
         let () = BufferShape::<N, SIZE>::IS_2N;
         out[..N].copy_from_slice(&self.pk_seed);
         out[N..].copy_from_slice(&self.pk_root);
     }
 
-    /// Serialize the public key to bytes.
-    ///
-    /// Prefer `write_to` when possible to avoid heap allocation.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(N * 2);
         bytes.extend_from_slice(&self.pk_seed);
@@ -165,7 +112,6 @@ impl<const N: usize> PublicKey<N> {
         bytes
     }
 
-    /// Deserialize a public key from bytes.
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         if bytes.len() != N * 2 {
             return None;
@@ -178,22 +124,6 @@ impl<const N: usize> PublicKey<N> {
     }
 }
 
-/// Generate an SLH-DSA key pair.
-///
-/// FIPS 205, Algorithm 21: slh_keygen()
-///
-/// # Type Parameters
-/// * `H` - Hash suite
-/// * `N` - Security parameter (hash output size)
-/// * `WOTS_LEN` - WOTS+ signature length
-/// * `H_PRIME` - XMSS tree height
-/// * `D` - Number of hypertree layers
-///
-/// # Arguments
-/// * `rng` - Random number generator
-///
-/// # Returns
-/// (SecretKey, PublicKey) tuple
 pub fn slh_keygen<
     H: HashSuite,
     const N: usize,
@@ -253,24 +183,6 @@ pub(crate) fn slh_keygen_into<
     pk_root.copy_from_slice(&root);
 }
 
-/// Internal key generation with deterministic seeds.
-///
-/// This is used for ACVP testing where seeds are provided directly.
-///
-/// # Type Parameters
-/// * `H` - Hash suite
-/// * `N` - Security parameter (hash output size)
-/// * `WOTS_LEN` - WOTS+ signature length
-/// * `H_PRIME` - XMSS tree height
-/// * `D` - Number of hypertree layers
-///
-/// # Arguments
-/// * `sk_seed` - Secret seed for key generation
-/// * `sk_prf` - Secret PRF key for randomness generation
-/// * `pk_seed` - Public seed
-///
-/// # Returns
-/// (SecretKey, PublicKey) tuple
 pub fn slh_keygen_internal<
     H: HashSuite,
     const N: usize,
@@ -282,7 +194,6 @@ pub fn slh_keygen_internal<
     mut sk_prf: [u8; N],
     pk_seed: [u8; N],
 ) -> (SecretKey<N>, PublicKey<N>) {
-    // Compute pk_root using hypertree
     let pk_root_vec = ht_root::<H, WOTS_LEN>(&sk_seed, &pk_seed, H_PRIME, D);
     let mut pk_root = [0u8; N];
     pk_root.copy_from_slice(&pk_root_vec);
@@ -359,29 +270,6 @@ fn fors_tree_address(idx_tree: u64, idx_leaf: u32) -> Address {
     adrs
 }
 
-/// Sign a message using SLH-DSA.
-///
-/// FIPS 205, Algorithm 19. The caller supplies the formatted message
-/// for slh_sign_internal, including any external context prefix.
-///
-/// # Type Parameters
-/// * `H` - Hash suite
-/// * `N` - Security parameter
-/// * `WOTS_LEN` - WOTS+ signature length
-/// * `WOTS_LEN1` - WOTS+ len1 parameter
-/// * `H_PRIME` - XMSS tree height
-/// * `D` - Number of hypertree layers
-/// * `K` - Number of FORS trees
-/// * `A` - FORS tree height
-/// * `MD_BYTES` - Message digest bytes
-///
-/// # Arguments
-/// * `sk` - Secret key
-/// * `message` - Message to sign
-/// * `opt_rand` - Optional randomness (if None, uses pk_seed for deterministic signing)
-///
-/// # Returns
-/// Signature bytes
 pub fn slh_sign<
     H: HashSuite,
     const N: usize,
@@ -422,16 +310,13 @@ pub(crate) fn slh_sign_with_prefix<
     message: &[u8],
     opt_rand: Option<&[u8]>,
 ) -> Vec<u8> {
-    // Use pk_seed as opt_rand for deterministic signing if not provided
     let randomness = opt_rand.unwrap_or(sk.pk_seed);
 
-    // Generate randomness R
     let mut r = Zeroizing::new([0u8; MAX_N]);
     H::prf_msg_parts_to(&mut r[..N], sk.sk_prf, randomness, message_prefix, message);
 
     let (md_bytes, digest_len) = digest_lengths::<K, A, H_PRIME, D>();
 
-    // Compute message digest
     let mut digest_stack = [0u8; MAX_M_DIGEST_BYTES];
     let mut digest_heap = Vec::new();
     let digest = scratch_slice(&mut digest_stack, &mut digest_heap, digest_len);
@@ -444,7 +329,6 @@ pub(crate) fn slh_sign_with_prefix<
         message,
     );
 
-    // Parse digest into (md, idx_tree, idx_leaf)
     let mut md_stack = [0u8; MAX_M_DIGEST_BYTES];
     let mut md_heap = Vec::new();
     let md = scratch_slice(&mut md_stack, &mut md_heap, md_bytes);
@@ -452,14 +336,11 @@ pub(crate) fn slh_sign_with_prefix<
 
     let adrs = fors_tree_address(idx_tree, idx_leaf);
 
-    // Pre-allocate single signature buffer: R || SIG_FORS || SIG_HT
     let (fors_sig_len, sig_len) = signature_lengths::<N, WOTS_LEN, H_PRIME, D, K, A>();
     let mut signature = vec![0u8; sig_len];
 
-    // Write R
     signature[..N].copy_from_slice(&r[..N]);
 
-    // Generate FORS signature directly into buffer
     fors_sign_to::<H>(
         &mut signature[N..N + fors_sig_len],
         &md[..md_len],
@@ -470,8 +351,6 @@ pub(crate) fn slh_sign_with_prefix<
         A,
     );
 
-    // Compute FORS public key for hypertree signing.
-    // Always sequential: pk recovery is fast and parallel overhead hurts.
     let mut pk_fors = [0u8; MAX_N];
     fors_pk_from_sig_to::<H>(
         &mut pk_fors[..N],
@@ -483,7 +362,6 @@ pub(crate) fn slh_sign_with_prefix<
         A,
     );
 
-    // Generate hypertree signature directly into buffer
     ht_sign_to::<H, WOTS_LEN, WOTS_LEN1>(
         &mut signature[N + fors_sig_len..],
         &pk_fors[..N],
@@ -498,31 +376,6 @@ pub(crate) fn slh_sign_with_prefix<
     signature
 }
 
-/// Verify an SLH-DSA signature.
-///
-/// FIPS 205, Algorithm 20. The caller supplies the formatted message
-/// for slh_verify_internal, including any external context prefix.
-///
-/// Note: Verification always uses the sequential implementation because
-/// the parallel overhead exceeds benefits for this fast operation.
-///
-/// # Type Parameters
-/// * `H` - Hash suite
-/// * `N` - Security parameter
-/// * `WOTS_LEN` - WOTS+ signature length
-/// * `WOTS_LEN1` - WOTS+ len1 parameter
-/// * `H_PRIME` - XMSS tree height
-/// * `D` - Number of hypertree layers
-/// * `K` - Number of FORS trees
-/// * `A` - FORS tree height
-///
-/// # Arguments
-/// * `pk` - Public key
-/// * `message` - Original message
-/// * `signature` - Signature to verify
-///
-/// # Returns
-/// true if signature is valid
 #[allow(clippy::too_many_arguments)]
 pub fn slh_verify<
     H: HashSuite,
@@ -570,8 +423,6 @@ pub(crate) fn slh_verify_with_prefix<
     )
 }
 
-// Unified verify implementation - always uses sequential FORS pk recovery
-// because parallel overhead exceeds benefits for this fast operation.
 #[allow(clippy::too_many_arguments)]
 fn slh_verify_impl<
     H: HashSuite,
@@ -588,27 +439,23 @@ fn slh_verify_impl<
     message: &[u8],
     signature: &[u8],
 ) -> bool {
-    // Calculate expected signature size
     let (fors_sig_len, expected_sig_len) = signature_lengths::<N, WOTS_LEN, H_PRIME, D, K, A>();
 
     if signature.len() != expected_sig_len {
         return false;
     }
 
-    // Parse signature: R || SIG_FORS || SIG_HT
     let r = &signature[..N];
     let sig_fors = &signature[N..N + fors_sig_len];
     let sig_ht = &signature[N + fors_sig_len..];
 
     let (md_bytes, digest_len) = digest_lengths::<K, A, H_PRIME, D>();
 
-    // Compute message digest
     let mut digest_stack = [0u8; MAX_M_DIGEST_BYTES];
     let mut digest_heap = Vec::new();
     let digest = scratch_slice(&mut digest_stack, &mut digest_heap, digest_len);
     H::h_msg_parts_to(digest, r, &pk.pk_seed, &pk.pk_root, message_prefix, message);
 
-    // Parse digest into (md, idx_tree, idx_leaf)
     let mut md_stack = [0u8; MAX_M_DIGEST_BYTES];
     let mut md_heap = Vec::new();
     let md = scratch_slice(&mut md_stack, &mut md_heap, md_bytes);
@@ -616,7 +463,6 @@ fn slh_verify_impl<
 
     let adrs = fors_tree_address(idx_tree, idx_leaf);
 
-    // Recover FORS public key from signature (sequential)
     let mut pk_fors = [0u8; MAX_N];
     fors_pk_from_sig_to::<H>(
         &mut pk_fors[..N],
@@ -628,7 +474,6 @@ fn slh_verify_impl<
         A,
     );
 
-    // Verify hypertree signature
     ht_verify::<H, WOTS_LEN, WOTS_LEN1>(
         &pk_fors[..N],
         sig_ht,
@@ -641,31 +486,19 @@ fn slh_verify_impl<
     )
 }
 
-/// Parse digest into FORS message digest, tree index, and leaf index.
-///
-/// FIPS 205, Section 9.2: The digest is split at byte boundaries:
-/// - First ceil(k*a/8) bytes: FORS message digest (md)
-/// - Next ceil(h'*(d-1)/8) bytes: Tree index (idx_tree)
-/// - Next ceil(h'/8) bytes: Leaf index (idx_leaf)
-///
-/// The tree and leaf indices are masked to their respective bit widths.
 fn parse_digest_to<const K: usize, const A: usize, const H_PRIME: usize, const D: usize>(
     md_out: &mut [u8],
     digest: &[u8],
 ) -> (usize, u64, u32) {
-    // Calculate bit positions
-    let tree_bits = H_PRIME * (D - 1); // Total height - h' for bottom layer
+    let tree_bits = H_PRIME * (D - 1);
     let leaf_bits = H_PRIME;
 
-    // Calculate byte boundaries
     let md_bytes = message_digest_bytes::<K, A>();
     let tree_bytes = tree_bits.div_ceil(8);
     let leaf_bytes = leaf_bits.div_ceil(8);
 
-    // Extract message digest for FORS (first md_bytes)
     md_out[..md_bytes].copy_from_slice(&digest[..md_bytes]);
 
-    // Extract tree index (next tree_bytes)
     let tree_start = md_bytes;
     let mut idx_tree: u64 = 0;
     for i in 0..tree_bytes {
@@ -673,12 +506,10 @@ fn parse_digest_to<const K: usize, const A: usize, const H_PRIME: usize, const D
             idx_tree = (idx_tree << 8) | (digest[tree_start + i] as u64);
         }
     }
-    // Mask to tree_bits
     if tree_bits > 0 && tree_bits < 64 {
         idx_tree &= (1u64 << tree_bits) - 1;
     }
 
-    // Extract leaf index (next leaf_bytes)
     let leaf_start = tree_start + tree_bytes;
     let mut idx_leaf: u32 = 0;
     for i in 0..leaf_bytes {
@@ -686,7 +517,6 @@ fn parse_digest_to<const K: usize, const A: usize, const H_PRIME: usize, const D
             idx_leaf = (idx_leaf << 8) | (digest[leaf_start + i] as u32);
         }
     }
-    // Mask to leaf_bits
     if leaf_bits > 0 && leaf_bits < 32 {
         idx_leaf &= (1u32 << leaf_bits) - 1;
     }
@@ -703,7 +533,6 @@ mod tests {
     use rand::SeedableRng;
     use rand_chacha::ChaCha20Rng;
 
-    // Test parameters (smaller than real parameters for faster tests)
     const N: usize = 16;
     const WOTS_LEN: usize = 35;
     const WOTS_LEN1: usize = 32;
@@ -727,10 +556,6 @@ mod tests {
         assert_eq!(pk1.pk_root, pk2.pk_root);
     }
 
-    /// Golden test pinning the SecretKey wire layout to
-    /// sk_seed || sk_prf || pk_seed || pk_root, so a future change to the
-    /// struct (field privacy, reordering, added accessors) cannot silently
-    /// alter the bytes that to_bytes/from_bytes/write_to produce and accept.
     #[test]
     fn test_secret_key_golden_byte_layout() {
         const SK_SEED: [u8; N] = [0xA1; N];
@@ -773,7 +598,6 @@ mod tests {
         let mut rng = ChaCha20Rng::seed_from_u64(42);
         let (sk, pk) = slh_keygen::<Shake128Hash, N, WOTS_LEN, H_PRIME, D>(&mut rng);
 
-        // Test secret key serialization
         let sk_bytes = sk.to_bytes();
         let sk_restored = SecretKey::<N>::from_bytes(&sk_bytes).unwrap();
         assert_eq!(sk.sk_seed, sk_restored.sk_seed);
@@ -781,7 +605,6 @@ mod tests {
         assert_eq!(sk.pk_seed, sk_restored.pk_seed);
         assert_eq!(sk.pk_root, sk_restored.pk_root);
 
-        // Test public key serialization
         let pk_bytes = pk.to_bytes();
         let pk_restored = PublicKey::<N>::from_bytes(&pk_bytes).unwrap();
         assert_eq!(pk, pk_restored);
@@ -854,7 +677,6 @@ mod tests {
 
         let message = b"Test message";
 
-        // Deterministic signing (using pk_seed as opt_rand)
         let sig1 = slh_sign::<Shake128Hash, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A, MD_BYTES>(
             &sk, message, None,
         );
@@ -878,7 +700,6 @@ mod tests {
             &sk, message, None,
         );
 
-        // Expected size: N + K*(A+1)*N + D*(WOTS_LEN*N + H_PRIME*N)
         let (_, expected_size) = signature_lengths::<N, WOTS_LEN, H_PRIME, D, K, A>();
 
         assert_eq!(signature.len(), expected_size);
@@ -916,7 +737,6 @@ mod tests {
                 &sk, message, None,
             );
 
-        // Corrupt the signature
         signature[10] ^= 0xFF;
 
         let valid = slh_verify::<Shake128Hash, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A>(
@@ -931,7 +751,6 @@ mod tests {
         let mut rng = ChaCha20Rng::seed_from_u64(42);
         let (sk, _pk) = slh_keygen::<Shake128Hash, N, WOTS_LEN, H_PRIME, D>(&mut rng);
 
-        // Generate a different key pair
         let mut rng2 = ChaCha20Rng::seed_from_u64(99);
         let (_sk2, pk2) = slh_keygen::<Shake128Hash, N, WOTS_LEN, H_PRIME, D>(&mut rng2);
 
@@ -940,7 +759,6 @@ mod tests {
             &sk, message, None,
         );
 
-        // Verify with wrong public key
         let valid = slh_verify::<Shake128Hash, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A>(
             &pk2, message, &signature,
         );
@@ -983,16 +801,11 @@ mod tests {
         let mut md = [0u8; MAX_M_DIGEST_BYTES];
         let (md_len, idx_tree, idx_leaf) = parse_digest_to::<K, A, H_PRIME, D>(&mut md, &digest);
 
-        // md should be first ceil(k*a/8) = ceil(12/8) = 2 bytes
         assert_eq!(md_len, 2);
         assert_eq!(&md[..md_len], &[0x12, 0x34]);
 
-        // tree_bits = H_PRIME * (D - 1) = 3 * 1 = 3 bits, so 1 byte
-        // idx_tree should be masked to 3 bits
         assert!(idx_tree < 8, "idx_tree should be < 2^3");
 
-        // leaf_bits = H_PRIME = 3 bits
-        // idx_leaf should be masked to 3 bits
         assert!(idx_leaf < 8, "idx_leaf should be < 2^3");
     }
 }

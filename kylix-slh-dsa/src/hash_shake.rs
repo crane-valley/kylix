@@ -25,8 +25,6 @@ pub struct Shake192Hash;
 /// SHAKE256-based hash suite for 256-bit security (n=32).
 pub struct Shake256Hash;
 
-/// Internal helper to compute SHAKE256 hash with variable output length.
-/// Only used in tests now that all HashSuite methods use streaming API.
 #[cfg(test)]
 fn shake256(input: &[u8], out_len: usize) -> Vec<u8> {
     let mut hasher = Shake256::default();
@@ -37,7 +35,6 @@ fn shake256(input: &[u8], out_len: usize) -> Vec<u8> {
     output
 }
 
-/// Macro to implement HashSuite for a specific security level.
 macro_rules! impl_shake_hash_suite {
     ($name:ident, $n:expr) => {
         impl HashSuite for $name {
@@ -48,7 +45,6 @@ macro_rules! impl_shake_hash_suite {
             }
 
             fn prf_msg_to(out: &mut [u8], sk_prf: &[u8], opt_rand: &[u8], message: &[u8]) {
-                // PRFmsg(SK.prf, OptRand, M) = SHAKE256(SK.prf || OptRand || M, 8n)
                 debug_assert_eq!(out.len(), $n);
                 let mut hasher = SecretShake256::new();
                 hasher.update(sk_prf);
@@ -74,7 +70,6 @@ macro_rules! impl_shake_hash_suite {
             }
 
             fn h_msg_to(out: &mut [u8], r: &[u8], pk_seed: &[u8], pk_root: &[u8], message: &[u8]) {
-                // Hmsg(R, PK.seed, PK.root, M) = SHAKE256(R || PK.seed || PK.root || M, 8*out.len())
                 let mut hasher = Shake256::default();
                 hasher.update(r);
                 hasher.update(pk_seed);
@@ -103,7 +98,6 @@ macro_rules! impl_shake_hash_suite {
             }
 
             fn f_to(out: &mut [u8], pk_seed: &[u8], adrs: &Address, m1: &[u8]) {
-                // F(PK.seed, ADRS, M1) = SHAKE256(PK.seed || ADRS || M1, 8n)
                 debug_assert_eq!(out.len(), $n);
                 let mut hasher = SecretShake256::new();
                 hasher.update(pk_seed);
@@ -113,7 +107,6 @@ macro_rules! impl_shake_hash_suite {
             }
 
             fn h_to(out: &mut [u8], pk_seed: &[u8], adrs: &Address, m1: &[u8], m2: &[u8]) {
-                // H(PK.seed, ADRS, M1 || M2) = SHAKE256(PK.seed || ADRS || M1 || M2, 8n)
                 debug_assert_eq!(out.len(), $n);
                 let mut hasher = Shake256::default();
                 hasher.update(pk_seed);
@@ -125,7 +118,6 @@ macro_rules! impl_shake_hash_suite {
             }
 
             fn t_l_to(out: &mut [u8], pk_seed: &[u8], adrs: &Address, m: &[u8]) {
-                // Tl(PK.seed, ADRS, M) = SHAKE256(PK.seed || ADRS || M, 8n)
                 debug_assert_eq!(out.len(), $n);
                 let mut hasher = Shake256::default();
                 hasher.update(pk_seed);
@@ -136,7 +128,6 @@ macro_rules! impl_shake_hash_suite {
             }
 
             fn prf_to(out: &mut [u8], pk_seed: &[u8], sk_seed: &[u8], adrs: &Address) {
-                // PRF(PK.seed, SK.seed, ADRS) = SHAKE256(PK.seed || ADRS || SK.seed, 8n)
                 debug_assert_eq!(out.len(), $n);
                 let mut hasher = SecretShake256::new();
                 hasher.update(pk_seed);
@@ -160,7 +151,6 @@ mod tests {
     fn test_shake256_basic() {
         let output = shake256(b"test", 32);
         assert_eq!(output.len(), 32);
-        // Verify determinism
         assert_eq!(output, shake256(b"test", 32));
     }
 
@@ -210,7 +200,6 @@ mod tests {
         let out = Shake192Hash::h(&pk_seed, &adrs, &m1, &m2);
         assert_eq!(out.len(), 24);
 
-        // Swapping m1 and m2 should give different result
         let out_swapped = Shake192Hash::h(&pk_seed, &adrs, &m2, &m1);
         assert_ne!(out, out_swapped);
     }
@@ -227,7 +216,6 @@ mod tests {
 
         assert_eq!(out_32.len(), 32);
         assert_eq!(out_64.len(), 64);
-        // First 32 bytes should match
         assert_eq!(&out_32[..], &out_64[..32]);
     }
 
@@ -235,7 +223,6 @@ mod tests {
     fn test_t_l_compression() {
         let pk_seed = [0u8; 16];
         let adrs = Address::new();
-        // Compress 35 * 16 = 560 bytes (WOTS+ len = 35 for 128-bit)
         let m = vec![0u8; 35 * 16];
 
         let out = Shake128Hash::t_l(&pk_seed, &adrs, &m);
@@ -246,17 +233,14 @@ mod tests {
     fn test_all_security_levels() {
         let adrs = Address::new();
 
-        // 128-bit
         let pk128 = [0u8; 16];
         let sk128 = [1u8; 16];
         assert_eq!(Shake128Hash::prf(&pk128, &sk128, &adrs).len(), 16);
 
-        // 192-bit
         let pk192 = [0u8; 24];
         let sk192 = [1u8; 24];
         assert_eq!(Shake192Hash::prf(&pk192, &sk192, &adrs).len(), 24);
 
-        // 256-bit
         let pk256 = [0u8; 32];
         let sk256 = [1u8; 32];
         assert_eq!(Shake256Hash::prf(&pk256, &sk256, &adrs).len(), 32);

@@ -1,5 +1,3 @@
-//! Error types for Kylix cryptographic operations.
-
 use core::fmt;
 
 /// Result type alias using [`Error`].

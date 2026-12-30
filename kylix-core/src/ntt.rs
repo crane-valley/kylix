@@ -1,10 +1,3 @@
-//! NTT (Number Theoretic Transform) macros for lattice-based cryptography.
-//!
-//! This module provides macros to generate forward and inverse NTT functions
-//! for different parameter sets. Both ML-KEM and ML-DSA use the same
-//! algorithmic structure (Cooley-Tukey forward, Gentleman-Sande inverse)
-//! but with different coefficient types, moduli, and butterfly details.
-
 /// Generate a forward NTT function (Cooley-Tukey, decimation-in-time).
 ///
 /// The forward NTT transforms a polynomial from coefficient representation
@@ -34,7 +27,6 @@ macro_rules! define_ntt_forward {
         zetas: $zetas:expr,
         montgomery_mul: $mont_mul:ident
     ) => {
-        /// Forward NTT: Cooley-Tukey butterfly (decimation-in-time).
         pub(crate) fn $name(coeffs: &mut [$coeff; $n]) {
             let mut k: usize = 1;
             let mut len: usize = $n / 2;
@@ -101,7 +93,6 @@ macro_rules! define_ntt_inverse {
         butterfly_sum: $sum_fn:ident,
         butterfly_diff: $diff_fn:ident
     ) => {
-        /// Inverse NTT: Gentleman-Sande butterfly (decimation-in-frequency).
         pub(crate) fn $name(coeffs: &mut [$coeff; $n]) {
             let mut k: usize = $k_start;
             let mut len: usize = $len_start;
@@ -123,7 +114,6 @@ macro_rules! define_ntt_inverse {
                 len <<= 1;
             }
 
-            // Final scaling by N^(-1) in Montgomery form
             for c in coeffs.iter_mut() {
                 *c = $mont_mul(*c, $inv_n_mont);
             }
@@ -133,7 +123,6 @@ macro_rules! define_ntt_inverse {
 
 #[cfg(test)]
 mod tests {
-    // Test with ML-KEM-like parameters (i16, q=3329)
     mod kem_like {
         const Q: i16 = 3329;
         const QINV: i32 = -3327;
@@ -164,11 +153,8 @@ mod tests {
             montgomery_reduce: montgomery_reduce
         }
 
-        // INV_N_MONT = 256^(-1) * 2^16 mod q = 1441
         const INV_N_MONT: i16 = 1441;
 
-        // Full ML-KEM zeta table for 256-element NTT roundtrip testing.
-        // zetas[0] is unused by the forward NTT (which starts at k=1).
         const ZETAS: [i16; 128] = [
             2285, 2571, 2970, 1812, 1493, 1422, 287, 202, 3158, 622, 1577, 182, 962, 2127, 1855,
             1468, 573, 2004, 264, 383, 2500, 1458, 1727, 3199, 2648, 1017, 732, 608, 1787, 411,
@@ -181,7 +167,6 @@ mod tests {
             3021, 996, 991, 958, 1869, 1522, 1628,
         ];
 
-        // Forward NTT (len_min=2 for ML-KEM style)
         define_ntt_forward! {
             name: ntt_scalar,
             coeff: i16,
@@ -191,7 +176,6 @@ mod tests {
             montgomery_mul: montgomery_mul
         }
 
-        // Inverse NTT helpers
         #[inline]
         fn inv_ntt_sum(t: i16, x: i16) -> i16 {
             barrett_reduce(t.wrapping_add(x))
@@ -215,7 +199,6 @@ mod tests {
             butterfly_diff: inv_ntt_diff
         }
 
-        /// Convert from Montgomery form
         fn from_mont(a: i16) -> i16 {
             montgomery_reduce(a as i32)
         }
@@ -235,7 +218,7 @@ mod tests {
             for (i, c) in coeffs.iter_mut().enumerate() {
                 *c = (i as i16) % Q;
             }
-            let original: [i16; 256] = coeffs; // by-value copy before mutation
+            let original: [i16; 256] = coeffs;
 
             ntt_scalar(&mut coeffs);
             inv_ntt_scalar(&mut coeffs);
@@ -259,7 +242,6 @@ mod tests {
         }
     }
 
-    // Test with ML-DSA-like parameters (i32, q=8380417)
     mod dsa_like {
         const Q: i32 = 8_380_417;
         const QINV: i32 = 58_728_449;
@@ -287,16 +269,13 @@ mod tests {
             q: Q
         }
 
-        /// Reduce from Montgomery form to canonical [0, q-1] (constant-time).
         fn full_reduce(a: i32) -> i32 {
             let r = caddq(a);
-            // Constant-time conditional subtract: if r >= q then r - q, else r
             let r = r - Q;
             const SIGN_BIT: u32 = (core::mem::size_of::<i32>() * 8 - 1) as u32;
             r + (Q & (r >> SIGN_BIT))
         }
 
-        // First 256 ML-DSA zetas (from FIPS 204 reference)
         #[rustfmt::skip]
         const ZETAS: [i32; 256] = [
                  0,    25847, -2608894,  -518909,   237124,  -777960,  -876248,   466468,
@@ -333,7 +312,6 @@ mod tests {
            -554416,  3919660,   -48306, -1362209,  3937738,  1400424,  -846154,  1976782,
         ];
 
-        // Forward NTT (len_min=1 for ML-DSA style)
         define_ntt_forward! {
             name: ntt_scalar,
             coeff: i32,
@@ -343,7 +321,6 @@ mod tests {
             montgomery_mul: montgomery_mul
         }
 
-        // Inverse NTT helpers
         #[inline]
         fn inv_ntt_sum(t: i32, x: i32) -> i32 {
             t + x

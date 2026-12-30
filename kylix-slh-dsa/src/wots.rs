@@ -1,11 +1,3 @@
-//! WOTS+ (Winternitz One-Time Signature) implementation.
-//!
-//! WOTS+ is a one-time signature scheme used as a building block in SLH-DSA.
-//! It provides efficient signatures with a trade-off between signature size
-//! and signing/verification time controlled by the Winternitz parameter w.
-//!
-//! FIPS 205, Algorithms 5-8.
-
 use crate::address::{Address, AdrsType};
 use crate::hash::{HashSuite, WotsHash, MAX_N};
 use crate::lanes;
@@ -18,19 +10,13 @@ use alloc::vec;
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 
-/// Maximum WOTS+ len across all supported parameter sets.
 const MAX_WOTS_LEN: usize = 67;
 
-/// Encode checksum digits for WOTS+ message.
-///
-/// Computes and encodes the checksum as base-w digits to append to the message.
-/// This handles the bit alignment per FIPS 205 Algorithm 4.
 pub(crate) fn encode_checksum(msg: &[u32], wots_len: usize, wots_len1: usize) -> Vec<u32> {
     let w = W as u32;
     let csum = wots_checksum(msg, w);
 
     let len2 = wots_len - wots_len1;
-    // Shift to align checksum bits; use modulo 8 to handle case when len2*LG_W is multiple of 8
     let shift = (8 - ((len2 * LG_W) % 8)) % 8;
     let csum_bytes = ((csum as u64) << shift) as u32;
     let csum_total_bits = len2 * LG_W;
@@ -42,22 +28,6 @@ pub(crate) fn encode_checksum(msg: &[u32], wots_len: usize, wots_len1: usize) ->
     base_2b(&csum_buf[4 - csum_bytes_needed..], LG_W, len2)
 }
 
-/// Compute WOTS+ chain directly into a caller-provided buffer.
-///
-/// FIPS 205, Algorithm 5: chain(X, i, s, PK.seed, ADRS)
-///
-/// Writes the chain result into `out` without heap allocation.
-///
-/// # Arguments
-/// * `out` - Output buffer (must be exactly n bytes)
-/// * `x` - Starting value (n bytes)
-/// * `i` - Starting index in the chain
-/// * `s` - Number of steps to take
-/// * `hash` - WOTS+ functions bound to the public seed
-/// * `adrs` - Address (must have type WotsHash)
-///
-/// # Panics
-/// Panics if `out` and `x` differ in length or a step uses more than `MAX_N` bytes.
 fn wots_chain_to(
     out: &mut [u8],
     x: &[u8],
@@ -74,7 +44,6 @@ fn wots_chain_to(
         return;
     }
 
-    // Stack temp for alternating read/write (N <= MAX_N for all parameter sets)
     let mut tmp = Zeroizing::new([0u8; MAX_N]);
 
     for j in i..(i + s) {
@@ -106,20 +75,6 @@ fn generate_chains<H: HashSuite>(
     }
 }
 
-/// Generate a WOTS+ public key.
-///
-/// FIPS 205, Algorithm 6: wots_PKgen(SK.seed, PK.seed, ADRS)
-///
-/// Generates a WOTS+ public key by computing the full chain for each
-/// secret key element and compressing the result.
-///
-/// # Arguments
-/// * `sk_seed` - Secret seed
-/// * `pk_seed` - Public seed
-/// * `adrs` - Address
-///
-/// # Returns
-/// WOTS+ public key (n bytes)
 #[cfg(test)]
 pub fn wots_pk_gen<H: HashSuite, const WOTS_LEN: usize>(
     sk_seed: &[u8],
@@ -131,7 +86,6 @@ pub fn wots_pk_gen<H: HashSuite, const WOTS_LEN: usize>(
     pk
 }
 
-/// Generate a WOTS+ public key into a caller-provided buffer.
 pub fn wots_pk_gen_to<H: HashSuite, const WOTS_LEN: usize>(
     out: &mut [u8],
     sk_seed: &[u8],
@@ -157,22 +111,6 @@ pub fn wots_pk_gen_to<H: HashSuite, const WOTS_LEN: usize>(
     H::t_l_to(out, pk_seed, &wots_pk_adrs, tmp);
 }
 
-/// Generate a WOTS+ signature into a pre-allocated buffer.
-///
-/// FIPS 205, Algorithm 7: wots_sign(M, SK.seed, PK.seed, ADRS)
-///
-/// Signs an n-byte message using WOTS+, writing the result directly
-/// into the provided output buffer.
-///
-/// # Arguments
-/// * `out` - Output buffer (must be exactly WOTS_LEN * n bytes)
-/// * `message` - Message to sign (n bytes)
-/// * `sk_seed` - Secret seed
-/// * `pk_seed` - Public seed
-/// * `adrs` - Address
-///
-/// # Panics
-/// Panics if `out` is not exactly `WOTS_LEN * n` bytes.
 pub fn wots_sign_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>(
     out: &mut [u8],
     message: &[u8],
@@ -183,27 +121,12 @@ pub fn wots_sign_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>
     let n = H::N;
     debug_assert_eq!(out.len(), WOTS_LEN * n);
 
-    // Convert message to base-w representation and append checksum
     let mut msg = base_2b(message, LG_W, WOTS_LEN1);
     msg.extend(encode_checksum(&msg, WOTS_LEN, WOTS_LEN1));
 
     generate_chains::<H>(&mut out[..WOTS_LEN * n], sk_seed, pk_seed, adrs, |i| msg[i]);
 }
 
-/// Generate a WOTS+ signature.
-///
-/// FIPS 205, Algorithm 7: wots_sign(M, SK.seed, PK.seed, ADRS)
-///
-/// Signs an n-byte message using WOTS+.
-///
-/// # Arguments
-/// * `message` - Message to sign (n bytes)
-/// * `sk_seed` - Secret seed
-/// * `pk_seed` - Public seed
-/// * `adrs` - Address
-///
-/// # Returns
-/// WOTS+ signature (WOTS_LEN * n bytes)
 #[cfg(test)]
 pub fn wots_sign<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>(
     message: &[u8],
@@ -216,21 +139,6 @@ pub fn wots_sign<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>(
     sig
 }
 
-/// Compute WOTS+ public key from signature.
-///
-/// FIPS 205, Algorithm 8: wots_PKFromSig(sig, M, PK.seed, ADRS)
-///
-/// Recovers the WOTS+ public key from a signature and message.
-/// Used during verification.
-///
-/// # Arguments
-/// * `sig` - WOTS+ signature (WOTS_LEN * n bytes)
-/// * `message` - Original message (n bytes)
-/// * `pk_seed` - Public seed
-/// * `adrs` - Address
-///
-/// # Returns
-/// Recovered WOTS+ public key (n bytes)
 #[cfg(test)]
 pub fn wots_pk_from_sig<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>(
     sig: &[u8],
@@ -243,7 +151,6 @@ pub fn wots_pk_from_sig<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: us
     pk
 }
 
-/// Compute a WOTS+ public key from signature into a caller-provided buffer.
 pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>(
     out: &mut [u8],
     sig: &[u8],
@@ -255,11 +162,9 @@ pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
     let n = H::N;
     debug_assert_eq!(out.len(), n);
 
-    // Convert message to base-w representation and append checksum
     let mut msg = base_2b(message, LG_W, WOTS_LEN1);
     msg.extend(encode_checksum(&msg, WOTS_LEN, WOTS_LEN1));
 
-    // Compute wots_pk_adrs for public key compression
     let wots_pk_adrs = adrs.with_type(AdrsType::WotsPk);
 
     let tmp_len = WOTS_LEN * n;
@@ -306,7 +211,6 @@ mod tests {
     const WOTS_LEN: usize = 35;
     const WOTS_LEN1: usize = 32;
 
-    /// Test helper: Vec-returning wrapper around wots_chain_to.
     fn wots_chain<H: HashSuite>(
         x: &[u8],
         i: u32,
@@ -346,7 +250,6 @@ mod tests {
 
     #[test]
     fn test_wots_chain_composition() {
-        // chain(x, 0, 5) should equal chain(chain(x, 0, 3), 3, 2)
         let x = [0u8; N];
         let pk_seed = [1u8; N];
         let mut adrs = Address::wots_hash(0, 0, 0, 0, 0);
@@ -370,7 +273,6 @@ mod tests {
         let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &adrs);
         assert_eq!(pk.len(), N);
 
-        // Determinism check
         let adrs2 = Address::wots_hash(0, 0, 0, 0, 0);
         let pk2 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &adrs2);
         assert_eq!(pk, pk2);
@@ -383,16 +285,13 @@ mod tests {
         let message = [3u8; N];
         let adrs = Address::wots_hash(0, 0, 0, 0, 0);
 
-        // Generate public key
         let pk_adrs = Address::wots_hash(0, 0, 0, 0, 0);
         let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &pk_adrs);
 
-        // Sign
         let sig =
             wots_sign::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(&message, &sk_seed, &pk_seed, &adrs);
         assert_eq!(sig.len(), WOTS_LEN * N);
 
-        // Recover public key from signature
         let verify_adrs = Address::wots_hash(0, 0, 0, 0, 0);
         let recovered_pk = wots_pk_from_sig::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(
             &sig,
@@ -412,15 +311,12 @@ mod tests {
         let wrong_message = [4u8; N];
         let adrs = Address::wots_hash(0, 0, 0, 0, 0);
 
-        // Generate public key
         let pk_adrs = Address::wots_hash(0, 0, 0, 0, 0);
         let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &pk_adrs);
 
-        // Sign correct message
         let sig =
             wots_sign::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(&message, &sk_seed, &pk_seed, &adrs);
 
-        // Try to verify with wrong message
         let verify_adrs = Address::wots_hash(0, 0, 0, 0, 0);
         let recovered_pk = wots_pk_from_sig::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(
             &sig,
@@ -438,12 +334,11 @@ mod tests {
         let pk_seed = [2u8; N];
 
         let adrs1 = Address::wots_hash(0, 0, 0, 0, 0);
-        let adrs2 = Address::wots_hash(0, 0, 1, 0, 0); // Different keypair
+        let adrs2 = Address::wots_hash(0, 0, 1, 0, 0);
 
         let pk1 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &adrs1);
         let pk2 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &adrs2);
 
-        // Different addresses should produce different keys
         assert_ne!(pk1, pk2);
     }
 }

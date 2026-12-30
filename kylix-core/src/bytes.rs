@@ -1,5 +1,3 @@
-//! Macros for byte-backed public API wrappers.
-
 /// Implement `from_bytes` and `as_bytes` for a fixed-size `bytes` field.
 ///
 /// The target type must store its serialized representation in a field named

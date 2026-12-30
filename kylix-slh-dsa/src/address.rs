@@ -1,9 +1,3 @@
-//! ADRS (Address) structure for domain separation in SLH-DSA.
-//!
-//! The 32-byte ADRS structure is used to provide domain separation for all
-//! hash function calls in SLH-DSA. Different address types have different
-//! field layouts as specified in FIPS 205, Tables 2-8.
-
 use zeroize::Zeroize;
 
 /// ADRS type constants as defined in FIPS 205, Table 1.
@@ -79,10 +73,6 @@ impl Address {
         &mut self.bytes
     }
 
-    // =========================================================================
-    // Common field accessors (bytes 0-19)
-    // =========================================================================
-
     /// Set the layer address (bytes 0-3, big-endian u32).
     pub fn set_layer(&mut self, layer: u32) {
         self.bytes[0..4].copy_from_slice(&layer.to_be_bytes());
@@ -97,7 +87,6 @@ impl Address {
     /// Set the tree address (bytes 4-15, big-endian).
     /// Uses the lower 12 bytes to store up to 96-bit tree index.
     pub fn set_tree(&mut self, tree: u64) {
-        // Store in bytes 8-15 (lower 64 bits), leaving bytes 4-7 as zero
         self.bytes[4..8].copy_from_slice(&[0u8; 4]);
         self.bytes[8..16].copy_from_slice(&tree.to_be_bytes());
     }
@@ -129,9 +118,7 @@ impl Address {
     pub fn set_type(&mut self, adrs_type: AdrsType) {
         let keypair = self.keypair();
         self.bytes[16..20].copy_from_slice(&(adrs_type as u32).to_be_bytes());
-        // Clear bytes 20-31 when changing type
         self.bytes[20..32].fill(0);
-        // Restore key pair address for types that use it
         match adrs_type {
             AdrsType::WotsHash
             | AdrsType::WotsPk
@@ -141,9 +128,7 @@ impl Address {
             | AdrsType::ForsPrf => {
                 self.set_keypair(keypair);
             }
-            AdrsType::Tree => {
-                // Tree type doesn't use key pair address (bytes 20-23 are Unused)
-            }
+            AdrsType::Tree => {}
         }
     }
 
@@ -157,10 +142,6 @@ impl Address {
             self.bytes[19],
         ])
     }
-
-    // =========================================================================
-    // WOTS+ specific fields (bytes 20-31)
-    // =========================================================================
 
     /// Set the key pair address (bytes 20-23, big-endian u32).
     /// Used by: WotsHash, WotsPk, WotsPrf, ForsTree, ForsPk, ForsPrf
@@ -213,10 +194,6 @@ impl Address {
         ])
     }
 
-    // =========================================================================
-    // Tree/FORS specific fields (bytes 24-31)
-    // =========================================================================
-
     /// Set the tree height (bytes 24-27, big-endian u32).
     /// Used by: Tree, ForsTree
     pub fn set_tree_height(&mut self, height: u32) {
@@ -250,10 +227,6 @@ impl Address {
             self.bytes[31],
         ])
     }
-
-    // =========================================================================
-    // Convenience methods for creating specific address types
-    // =========================================================================
 
     /// Create a WOTS+ hash address.
     #[must_use]
@@ -389,7 +362,6 @@ mod tests {
 
     #[test]
     fn test_type_clears_trailing_bytes() {
-        // Test Tree type: clears all fields (bytes 20-31)
         let mut adrs = Address::new();
         adrs.set_keypair(0xFFFFFFFF);
         adrs.set_chain(0xFFFFFFFF);
@@ -397,7 +369,6 @@ mod tests {
 
         adrs.set_type(AdrsType::Tree);
 
-        // Tree type doesn't use key pair, so all bytes 20-31 should be cleared
         assert_eq!(adrs.keypair(), 0);
         assert_eq!(adrs.tree_height(), 0);
         assert_eq!(adrs.tree_index(), 0);
@@ -405,7 +376,6 @@ mod tests {
 
     #[test]
     fn test_type_preserves_keypair_for_wots_types() {
-        // Test WotsHash type: preserves key pair, clears chain/hash
         let mut adrs = Address::new();
         adrs.set_keypair(0x12345678);
         adrs.set_chain(0xFFFFFFFF);
@@ -413,7 +383,6 @@ mod tests {
 
         adrs.set_type(AdrsType::WotsHash);
 
-        // Key pair should be preserved, chain/hash should be cleared
         assert_eq!(adrs.keypair(), 0x12345678);
         assert_eq!(adrs.chain(), 0);
         assert_eq!(adrs.hash(), 0);
@@ -421,7 +390,6 @@ mod tests {
 
     #[test]
     fn test_type_preserves_keypair_for_fors_types() {
-        // Test ForsTree type: preserves key pair, clears tree_height/tree_index
         let mut adrs = Address::new();
         adrs.set_keypair(0xABCDEF01);
         adrs.set_tree_height(0xFFFFFFFF);
@@ -429,7 +397,6 @@ mod tests {
 
         adrs.set_type(AdrsType::ForsTree);
 
-        // Key pair should be preserved, tree_height/tree_index should be cleared
         assert_eq!(adrs.keypair(), 0xABCDEF01);
         assert_eq!(adrs.tree_height(), 0);
         assert_eq!(adrs.tree_index(), 0);

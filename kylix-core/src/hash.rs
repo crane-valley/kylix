@@ -28,8 +28,8 @@ impl<const RATE: usize> Sponge<RATE> {
     }
 
     fn absorb(&mut self, mut data: &[u8]) {
-        // WOTS+ feeds whole lanes in short updates. Leave exact fills and
-        // crossings to the loop below so it alone handles block permutations.
+        // WOTS+ feeds whole lanes in short updates. Exact fills and crossings are left to
+        // the loop below, so that it alone handles block permutations.
         if self.pos % 8 == 0 && data.len() % 8 == 0 && data.len() < RATE - self.pos {
             while let Some((bytes, rest)) = data.split_first_chunk::<8>() {
                 self.lanes[self.pos / 8] ^= u64::from_le_bytes(*bytes);
