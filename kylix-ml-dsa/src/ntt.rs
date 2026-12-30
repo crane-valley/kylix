@@ -1,25 +1,11 @@
-//! Number Theoretic Transform for ML-DSA
-//!
-//! 9-layer NTT for q = 8380417 with complete factorization.
-//! The primitive 512th root of unity is ζ = 1753.
-
 use crate::poly::N;
 use crate::reduce::{montgomery_mul, montgomery_reduce};
 use kylix_core::{define_ntt_forward, define_ntt_inverse};
 
-/// Scaling factor for inverse NTT: R^2 * N^(-1) mod q
-/// This produces output in Montgomery form (scaled by R).
-/// N^(-1) mod q = 8347681, R^2 mod q = 2365951
-/// INV_N_MONT = 2365951 * 8347681 mod 8380417 = 41978
 pub const INV_N_MONT: i32 = 41978;
 
-/// Precomputed powers of zeta in Montgomery form for forward NTT.
-/// zetas[i] = ζ^(brv(i)) * R mod q where brv is bit-reversal and R = 2^32.
-/// Values from the FIPS 204 / Dilithium reference implementation (pq-crystals/dilithium).
-/// Note: zetas[0] is unused since the NTT loop uses ++k before access.
 #[rustfmt::skip]
 pub const ZETAS: [i32; 256] = [
-    // zetas[0] = 0 is intentionally unused; NTT loop uses pre-increment before access
          0,    25847, -2608894,  -518909,   237124,  -777960,  -876248,   466468,
    1826347,  2353451,  -359251, -2091905,  3119733, -2884855,  3111497,  2680103,
    2725464,  1024112, -1079900,  3585928,  -549488, -1119584,  2619752, -2108549,
@@ -54,12 +40,7 @@ pub const ZETAS: [i32; 256] = [
    -554416,  3919660,   -48306, -1362209,  3937738,  1400424,  -846154,  1976782,
 ];
 
-/// Forward NTT: polynomial to NTT domain.
-///
-/// Input: polynomial with coefficients in standard form
-/// Output: polynomial in NTT domain (evaluations at roots of unity)
 pub fn ntt(a: &mut [i32; N]) {
-    // Try SIMD implementation first
     #[cfg(feature = "simd")]
     {
         if crate::simd::ntt(a) {
@@ -67,11 +48,9 @@ pub fn ntt(a: &mut [i32; N]) {
         }
     }
 
-    // Scalar fallback
     ntt_scalar(a);
 }
 
-// Generate scalar forward NTT via macro
 define_ntt_forward! {
     name: ntt_scalar,
     coeff: i32,
@@ -81,15 +60,7 @@ define_ntt_forward! {
     montgomery_mul: montgomery_mul
 }
 
-/// Inverse NTT: NTT domain to polynomial (Montgomery form output).
-///
-/// Input: polynomial in NTT domain
-/// Output: polynomial with coefficients in Montgomery form (scaled by R)
-///
-/// Includes the 1/N normalization and R factor via INV_N_MONT multiplication.
-/// To convert to standard form, apply from_mont() to each coefficient.
 pub fn inv_ntt(a: &mut [i32; N]) {
-    // Try SIMD implementation first
     #[cfg(feature = "simd")]
     {
         if crate::simd::inv_ntt(a) {
@@ -97,23 +68,19 @@ pub fn inv_ntt(a: &mut [i32; N]) {
         }
     }
 
-    // Scalar fallback
     inv_ntt_scalar(a);
 }
 
-/// Inverse NTT butterfly sum: plain addition.
 #[inline]
 fn inv_ntt_sum(t: i32, x: i32) -> i32 {
     t + x
 }
 
-/// Inverse NTT butterfly difference: plain subtraction.
 #[inline]
 fn inv_ntt_diff(t: i32, x: i32) -> i32 {
     t - x
 }
 
-// Generate scalar inverse NTT via macro
 define_ntt_inverse! {
     name: inv_ntt_scalar,
     coeff: i32,
@@ -127,13 +94,7 @@ define_ntt_inverse! {
     butterfly_diff: inv_ntt_diff
 }
 
-/// Compute the product of two polynomials in NTT domain.
-/// Result is accumulated into r: r += a * b (pointwise).
-///
-/// Correctly applies Montgomery reduction only to the product,
-/// then adds to the accumulator.
 pub fn pointwise_acc(r: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
-    // Try SIMD optimized path
     #[cfg(feature = "simd")]
     {
         if crate::simd::pointwise_mul_acc(r, a, b) {
@@ -141,9 +102,7 @@ pub fn pointwise_acc(r: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
         }
     }
 
-    // Scalar fallback
     for i in 0..N {
-        // Montgomery reduce the product, then add to accumulator
         r[i] += montgomery_reduce((a[i] as i64) * (b[i] as i64));
     }
 }
@@ -155,36 +114,21 @@ mod tests {
 
     #[test]
     fn test_pointwise_then_invntt() {
-        // Test that inv_ntt(A ⊙ B) = (a * b) where ⊙ is Montgomery pointwise mul
-        // and * is negacyclic convolution
-
-        // Create simple polynomials
         let mut a = [0i32; N];
         let mut b = [0i32; N];
-        a[0] = 1; // a = 1
-        b[0] = 1; // b = 1
-                  // So a * b = 1 (convolution of two constants)
+        a[0] = 1;
+        b[0] = 1;
 
-        // NTT
         ntt(&mut a);
         ntt(&mut b);
 
-        // Pointwise Montgomery multiply
         let mut c = [0i32; N];
         for i in 0..N {
             c[i] = crate::reduce::montgomery_mul(a[i], b[i]);
         }
 
-        // inv_NTT
         inv_ntt(&mut c);
 
-        // c should now be (a * b) = 1, possibly scaled
-        // Since a = b = 1, the convolution a * b = 1 * 1 = 1 (scalar multiplication)
-        // But we had Montgomery mul in NTT domain, so there's scaling
-
-        // The result should be: inv_ntt(a_hat ⊙ b_hat) = (a * b) where the R's cancel
-        // Let's check
-        // With caddq for normalization
         for i in 0..N {
             c[i] = caddq(c[i]);
         }
@@ -197,7 +141,6 @@ mod tests {
             eprintln!("c[0..4] after caddq = {:?}", &c[0..4]);
         }
 
-        // Check if c[0] = 1
         assert_eq!(c[0], 1, "inv_ntt of pointwise product of unit should be 1");
         for i in 1..N {
             assert_eq!(c[i], 0, "Other coefficients should be 0");
@@ -206,24 +149,17 @@ mod tests {
 
     #[test]
     fn test_ntt_inv_ntt_roundtrip() {
-        // Test values - the Dilithium NTT operates on values in standard form
-        // and the output of inv_ntt is in Montgomery form (multiplied by R)
         let mut a = [0i32; N];
         a[0] = 100;
         a[1] = 200;
         a[100] = 12345;
 
-        // Save original
         let original = a;
 
-        // Forward NTT: standard form -> NTT domain (still standard form internally)
         ntt(&mut a);
 
-        // Inverse NTT: NTT domain -> Montgomery form (scaled by R)
         inv_ntt(&mut a);
 
-        // The inverse NTT output is in Montgomery form.
-        // Apply from_mont (montgomery_reduce) to get back to standard form.
         for i in 0..N {
             let val = montgomery_reduce(a[i] as i64);
             let got = caddq(val);
@@ -238,17 +174,14 @@ mod tests {
 
     #[test]
     fn test_zeta_properties() {
-        // Primitive 512th root of unity modulo q
         const ZETA: i32 = 1753;
 
-        // ζ^256 should be -1 mod q
         let mut power = 1i64;
         for _ in 0..256 {
             power = (power * (ZETA as i64)) % (Q as i64);
         }
         assert_eq!(power, (Q - 1) as i64, "ζ^256 should be -1 mod q");
 
-        // ζ^512 should be 1 mod q
         power = 1;
         for _ in 0..512 {
             power = (power * (ZETA as i64)) % (Q as i64);

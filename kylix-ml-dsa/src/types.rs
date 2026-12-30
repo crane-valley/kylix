@@ -1,13 +1,3 @@
-//! Key type wrapper macros for ML-DSA.
-//!
-//! This module provides macros to generate the key type wrappers
-//! (SigningKey, VerificationKey, Signature) and the whole variant
-//! module (marker type, `Signer` impl, tests) for each ML-DSA variant.
-
-/// Generate ML-DSA key types for a specific parameter set.
-///
-/// Creates SigningKey, VerificationKey, and Signature types
-/// with the appropriate sizes and implementations.
 macro_rules! define_dsa_types {
     (
         sk_size: $sk_size:expr,
@@ -16,7 +6,6 @@ macro_rules! define_dsa_types {
         K: $K:expr,
         L: $L:expr
     ) => {
-        /// Signing key (secret key).
         #[derive(Clone)]
         pub struct SigningKey {
             bytes: [u8; $sk_size],
@@ -32,7 +21,7 @@ macro_rules! define_dsa_types {
 
         impl Zeroize for SigningKey {
             fn zeroize(&mut self) {
-                // As in ML-KEM, wipe the full key slice with one optimization barrier.
+                // The slice form wipes in bulk, the array form byte by byte.
                 self.bytes.as_mut_slice().zeroize();
             }
         }
@@ -44,41 +33,12 @@ macro_rules! define_dsa_types {
             as_bytes: &[u8]
         );
 
-        /// Verification key (public key).
         #[derive(Clone)]
         pub struct VerificationKey {
             bytes: [u8; $pk_size],
         }
 
         impl VerificationKey {
-            /// Expand the verification key for fast repeated verification.
-            ///
-            /// Pre-computes expensive values that would otherwise be recomputed
-            /// on every `verify()` call:
-            /// - Matrix A expansion from SHAKE128
-            /// - t1 * 2^D in NTT domain
-            /// - H(pk) hash
-            ///
-            /// This is faster than regular `verify()` when verifying multiple
-            /// signatures with the same public key.
-            ///
-            /// # Performance
-            ///
-            /// The speedup applies when verifying more than one signature with the
-            /// same key. See BENCHMARKS.md in the Kylix repository for measurements.
-            ///
-            /// # Example
-            ///
-            /// ```ignore
-            /// // Expand the verification key once
-            /// let expanded = pk.expand()?;
-            ///
-            /// // Verify multiple (message, signature) pairs efficiently
-            /// // Replace MlDsa65 with MlDsa44 or MlDsa87 as appropriate
-            /// for (message, signature) in messages_and_signatures {
-            ///     MlDsa65::verify_expanded(&expanded, message, &signature)?;
-            /// }
-            /// ```
             pub fn expand(&self) -> Result<ExpandedVerificationKey> {
                 expand_verification_key::<$K, $L>(self.as_bytes()).ok_or(Error::EncodingError)
             }
@@ -91,12 +51,8 @@ macro_rules! define_dsa_types {
             as_bytes: &[u8]
         );
 
-        /// Expanded verification key with pre-computed values for fast repeated verification.
-        ///
-        /// See [`VerificationKey::expand`] for usage and performance details.
         pub type ExpandedVerificationKey = crate::sign::ExpandedVerificationKey<$K, $L>;
 
-        /// Signature.
         #[derive(Clone)]
         pub struct Signature {
             bytes: [u8; $sig_size],
@@ -113,16 +69,6 @@ macro_rules! define_dsa_types {
 
 pub(crate) use define_dsa_types;
 
-/// Generate a complete ML-DSA variant module for a specific parameter set.
-///
-/// Emits the algorithm marker struct, the key types (via [`define_dsa_types`]),
-/// the `Signer` implementation, the inherent `verify_expanded` method, and the
-/// shared variant test set. The invoking module must import its parameter set
-/// (`use crate::params::ml_dsa_NN::*;`) before the invocation.
-///
-/// The `*_size` arguments are the expected sizes asserted by the generated
-/// tests; the implementation itself always reads the parameter constants, so a
-/// mismatch between the two is a test failure rather than silent drift.
 macro_rules! define_ml_dsa_variant {
     (
         marker_doc: { $(#[$marker_doc:meta])* },
@@ -148,7 +94,6 @@ macro_rules! define_ml_dsa_variant {
         $(#[$marker_doc])*
         pub struct $variant_name;
 
-        // Pure ML-DSA with the empty context, shared by all high-level entry points.
         const PURE_PREFIX: &[u8; 2] = &[0, 0];
 
         crate::types::define_dsa_types! {
@@ -159,11 +104,9 @@ macro_rules! define_ml_dsa_variant {
             L: L
         }
 
-        // Kept out of line, and owning every local that needs a wipe, so that
-        // `keygen` can hand its own return slot to this call. Inlined, or with
-        // a wiped local alive across the call in `keygen`, the pair lands in a
-        // stack temporary that is moved out and left unwiped (seen in release
-        // asm, panic=abort and panic=unwind).
+        // Out of line, and owning every wiped local: inlined, or with a wiped
+        // local alive in `keygen`, the pair is built in a stack temporary that
+        // is moved out and left unwiped (seen in release asm).
         #[inline(never)]
         fn generate_keypair(rng: &mut impl CryptoRng) -> (SigningKey, VerificationKey) {
             let mut xi = Zeroizing::new([0u8; 32]);
@@ -184,16 +127,13 @@ macro_rules! define_ml_dsa_variant {
             (SigningKey { bytes: sk.bytes }, VerificationKey { bytes: pk })
         }
 
-        /// A borrowed signing key with its public matrix, created by [`SigningKey::prepare`].
         pub struct PreparedSigningKey<'a>(PreparedSigning<'a, K, L, ETA>);
 
         impl PreparedSigningKey<'_> {
-            /// Sign deterministically with the same encoding and errors as [`Signer::sign`].
             pub fn sign(&self, message: &[u8]) -> Result<Signature> {
                 self.signing_context().sign(message)
             }
 
-            /// Start a new incremental signature using the prepared matrix.
             pub fn signing_context(&self) -> SigningContext<'_> {
                 SigningContext {
                     input: SigningInput::Prepared(&self.0),
@@ -202,10 +142,6 @@ macro_rules! define_ml_dsa_variant {
             }
         }
 
-        /// Incremental pure ML-DSA signing with an empty context.
-        ///
-        /// The key is borrowed for the entire operation. Dropping the context
-        /// abandons signing without producing a signature.
         #[must_use = "call finish after the last chunk to produce a signature"]
         pub struct SigningContext<'a> {
             input: SigningInput<'a, K, L, ETA>,
@@ -213,11 +149,6 @@ macro_rules! define_ml_dsa_variant {
         }
 
         impl SigningKey {
-            /// Recompute the corresponding verification key, at about the cost of keygen.
-            ///
-            /// # Errors
-            /// Returns [`Error::EncodingError`] if the secret vectors, `t0` and `tr` are
-            /// not consistent. The signing seed `K` cannot be checked.
             pub fn verification_key(&self) -> Result<VerificationKey> {
                 let mut pk = VerificationKey { bytes: [0u8; PK_BYTES] };
                 recover_public_key::<K, L, ETA>(self.as_bytes(), &mut pk.bytes)
@@ -225,24 +156,12 @@ macro_rules! define_ml_dsa_variant {
                 Ok(pk)
             }
 
-            /// Expand the public matrix once for repeated signing (FIPS 204 §3.6.3).
-            ///
-            /// Preparation allocates 16, 30 or 56 KiB on the heap for the matrix
-            /// in ML-DSA-44, -65 or -87, respectively.
-            /// The original key stays borrowed. Secret polynomials and masks are
-            /// unpacked or generated afresh for each signature. Preparation does
-            /// not validate the contents of an imported signing key.
-            ///
-            /// # Errors
-            /// Returns [`Error::EncodingError`] if the encoded layout has the wrong
-            /// length. The fixed-size signing key already enforces this length.
             pub fn prepare(&self) -> Result<PreparedSigningKey<'_>> {
                 PreparedSigning::new(self.as_bytes())
                     .map(PreparedSigningKey)
                     .ok_or(Error::EncodingError)
             }
 
-            /// Start signing the same message as [`Signer::sign`], in chunks.
             pub fn signing_context(&self) -> SigningContext<'_> {
                 SigningContext {
                     input: SigningInput::Encoded(self.as_bytes()),
@@ -257,15 +176,10 @@ macro_rules! define_ml_dsa_variant {
                 self.finish()
             }
 
-            /// Absorb the next message bytes. Empty chunks have no effect.
             pub fn update(&mut self, chunk: &[u8]) {
                 self.hash.update(chunk);
             }
 
-            /// Sign the concatenation of all chunks deterministically.
-            ///
-            /// # Errors
-            /// Returns an error if signing fails.
             pub fn finish(self) -> Result<Signature> {
                 let mut signature = Signature { bytes: [0; SIG_BYTES] };
                 sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
@@ -276,8 +190,6 @@ macro_rules! define_ml_dsa_variant {
             }
         }
 
-        /// Incremental pure ML-DSA verification with an empty context.
-        /// Only a successful [`finish`](Self::finish) authenticates the message.
         #[must_use = "call finish after the last chunk to verify the signature"]
         pub struct VerificationContext<'a> {
             key: &'a VerificationKey,
@@ -286,11 +198,6 @@ macro_rules! define_ml_dsa_variant {
         }
 
         impl VerificationKey {
-            /// Start verification, borrowing both the key and signature until completion.
-            ///
-            /// # Errors
-            /// Returns [`Error::VerificationFailed`] for malformed signatures.
-            /// Success here only indicates that the structure was accepted.
             pub fn verification_context<'a>(
                 &'a self,
                 signature: &'a Signature,
@@ -304,15 +211,10 @@ macro_rules! define_ml_dsa_variant {
         }
 
         impl VerificationContext<'_> {
-            /// Absorb the next message bytes. Empty chunks have no effect.
             pub fn update(&mut self, chunk: &[u8]) {
                 self.hash.update(chunk);
             }
 
-            /// Verify the signature over the concatenation of all chunks.
-            ///
-            /// # Errors
-            /// Returns [`Error::VerificationFailed`] if verification fails.
             pub fn finish(self) -> Result<()> {
                 let valid = verify_parsed::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
                     self.key.as_bytes(), &self.hash.finish(), self.parsed,
@@ -369,7 +271,6 @@ macro_rules! define_ml_dsa_variant {
         }
 
         impl $variant_name {
-            /// Expand a seed into its key pair, as `Signer::keygen` does with a fresh one.
             pub fn keygen_from_seed(seed: &Seed) -> (SigningKey, VerificationKey) {
                 expand_seed(seed)
             }
@@ -443,7 +344,6 @@ macro_rules! define_ml_dsa_variant {
                 let s1 = 128;
                 let t0 = SK_BYTES - K * 416;
                 let s2 = s1 + (t0 - s1) / (K + L) * L;
-                // rho, tr, then the first and last bytes of s1, s2 and t0.
                 for offset in [0, 64, 127, s1, s2 - 1, s2, t0 - 1, t0, SK_BYTES - 1] {
                     let mut bad = sk.clone();
                     bad.bytes[offset] ^= 1;
@@ -517,7 +417,6 @@ macro_rules! define_ml_dsa_variant {
                 let (sk, pk) = $variant_name::keygen(&mut rand::rng()).unwrap();
                 let expanded = pk.expand().unwrap();
                 let prepared = sk.prepare().unwrap();
-                // SHAKE256's first rate block has 70 bytes left after tr and the prefix.
                 for len in [0, 1, 69, 70, 71, 135, 136, 137, 65_537] {
                     let message: Vec<_> = (0..len).map(|i| (i % 251) as u8).collect();
                     let mut encoded = Vec::from([0, 0]);
@@ -587,7 +486,6 @@ macro_rules! define_ml_dsa_variant {
                 assert!(matches!(verifying.finish(), Err(Error::VerificationFailed)));
 
                 let mut malformed = sig.clone();
-                // An all-zero packed z coefficient decodes to GAMMA1, outside the allowed norm.
                 malformed.bytes[C_TILDE_BYTES..C_TILDE_BYTES + 3].fill(0);
                 assert!(matches!(
                     pk.verification_context(&malformed),
@@ -604,7 +502,6 @@ macro_rules! define_ml_dsa_variant {
                     Err(Error::VerificationFailed)
                 ));
 
-                // The last hint count must be at most OMEGA.
                 sig.bytes[SIG_BYTES - 1] = 255;
                 assert!(matches!(
                     pk.verification_context(&sig),
@@ -622,11 +519,9 @@ macro_rules! define_ml_dsa_variant {
                 let message = b"Test expanded verification";
                 let signature = $variant_name::sign(&sk, message).unwrap();
 
-                // Expanded verify should succeed
                 let result = $variant_name::verify_expanded(&expanded, message, &signature);
                 assert!(result.is_ok(), "Expanded verification failed: {:?}", result);
 
-                // Regular verify should also succeed
                 let result = $variant_name::verify(&pk, message, &signature);
                 assert!(result.is_ok(), "Regular verification failed: {:?}", result);
             }
@@ -642,7 +537,6 @@ macro_rules! define_ml_dsa_variant {
                 let wrong_message = b"Wrong message";
                 let signature = $variant_name::sign(&sk, message).unwrap();
 
-                // Should fail with wrong message
                 let result = $variant_name::verify_expanded(&expanded, wrong_message, &signature);
                 assert!(result.is_err(), "Should fail with wrong message");
             }
@@ -654,7 +548,6 @@ macro_rules! define_ml_dsa_variant {
 
                 let expanded = pk.expand().expect("expand should succeed");
 
-                // Verify multiple signatures with the same expanded key
                 for i in 0..5 {
                     let message = format!("Message number {}", i);
                     let signature = $variant_name::sign(&sk, message.as_bytes()).unwrap();

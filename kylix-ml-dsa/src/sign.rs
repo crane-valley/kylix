@@ -1,7 +1,3 @@
-//! Core ML-DSA signing algorithms
-//!
-//! Implements KeyGen, Sign, Verify per FIPS 204.
-
 #[cfg(all(
     not(feature = "std"),
     any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87")
@@ -24,18 +20,8 @@ use crate::sample::{sample_eta, sample_in_ball, sample_mask, sample_ntt, EtaChec
 use subtle::{Choice, ConstantTimeEq};
 use zeroize::Zeroizing;
 
-// ---------------------------------------------------------------------------
-// Compile-time parameter guards
-// ---------------------------------------------------------------------------
-
-// `parse_z` and `encode_z` dispatch on runtime `gamma1_bits` values
-// that always originate from the const generics below, and
-// `signature_layout` picks 19 bits for anything that is not 2^17 -- a wrong
-// parameter set would silently produce a mis-sized signature. Forcing these
-// associated constants at every generic entry point turns that into a compile
-// error. The runtime `unreachable!` arms are kept as defence in depth.
-
-/// Compile-time guard for the mask bound (`gamma1_bits` dispatch).
+// signature_layout reads every gamma1 but 2^17 as 2^19, so a wrong value would
+// silently give a mis-sized signature.
 struct Gamma1Check<const GAMMA1: i32>;
 
 impl<const GAMMA1: i32> Gamma1Check<GAMMA1> {
@@ -45,7 +31,6 @@ impl<const GAMMA1: i32> Gamma1Check<GAMMA1> {
     );
 }
 
-/// Compile-time guard for the low-order rounding range (`w1` encoding dispatch).
 struct Gamma2Check<const GAMMA2: i32>;
 
 impl<const GAMMA2: i32> Gamma2Check<GAMMA2> {
@@ -55,15 +40,6 @@ impl<const GAMMA2: i32> Gamma2Check<GAMMA2> {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Helper functions
-// ---------------------------------------------------------------------------
-
-/// Validate hint encoding per FIPS 204 canonical requirements.
-///
-/// Checks that hint positions are within bounds, strictly increasing per
-/// polynomial, and unused slots are zero. Returns total hint count if valid,
-/// `None` if invalid.
 fn validate_hints<const K: usize, const OMEGA: usize>(h: &[u8]) -> Option<usize> {
     if h.len() != OMEGA + K {
         return None;
@@ -95,8 +71,7 @@ fn validate_hints<const K: usize, const OMEGA: usize>(h: &[u8]) -> Option<usize>
         hint_count = end;
     }
 
-    // Verify unused hint slots are zero (canonical encoding per FIPS 204).
-    // This prevents signature malleability where non-zero padding would be ignored.
+    // Ignoring nonzero padding would make signatures malleable.
     for i in hint_count..OMEGA {
         if h[i] != 0 {
             return None;
@@ -106,8 +81,6 @@ fn validate_hints<const K: usize, const OMEGA: usize>(h: &[u8]) -> Option<usize>
     Some(hint_count)
 }
 
-/// Apply the validated, strictly increasing hints to canonical w' and
-/// encode each polynomial directly into the hash input.
 fn encode_hinted<'a, const K: usize, const OMEGA: usize, const G: i32>(
     w: &mut PolyVecK<K>,
     h: &[u8],
@@ -115,7 +88,6 @@ fn encode_hinted<'a, const K: usize, const OMEGA: usize, const G: i32>(
 ) -> &'a [u8] {
     let stride = if G == 261_888 { 128 } else { 192 };
     let encoded = &mut scratch.as_flattened_mut()[..K * stride];
-    // Reuse the signing encoder with a single polynomial of scratch.
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     let mut high = Poly::zero();
     let mut start = 0;
@@ -127,8 +99,9 @@ fn encode_hinted<'a, const K: usize, const OMEGA: usize, const G: i32>(
     {
         let positions = &h[start..end as usize];
         start = end as usize;
-        // Each validated public index occurs once. HighBits(k * 2G) = k
-        // for every possible UseHint result, including wraparound to zero.
+        // HighBits(k * 2G) = k for every UseHint result, including the wraparound
+        // to zero, so the signing encoder can be reused. Validation ensures that
+        // each public index occurs once.
         for &index in positions {
             let x = &mut p.coeffs[index as usize];
             *x = use_hint(1, *x, G) * (2 * G);
@@ -146,11 +119,6 @@ fn encode_hinted<'a, const K: usize, const OMEGA: usize, const G: i32>(
 }
 
 #[cfg(test)]
-/// Encode w1 polynomial vector for hashing.
-///
-/// The encoding length depends on the ML-DSA parameter set via `gamma2`:
-/// - `(Q - 1) / 32 = 261_888` → 128 bytes per polynomial (ML-DSA-65/87)
-/// - `(Q - 1) / 88 =  95_232` → 192 bytes per polynomial (ML-DSA-44)
 fn encode_w1<const K: usize>(w1: &PolyVecK<K>, gamma2: i32) -> Vec<u8> {
     let w1_bytes = match gamma2 {
         261_888 => 128,
@@ -168,12 +136,6 @@ fn encode_w1<const K: usize>(w1: &PolyVecK<K>, gamma2: i32) -> Vec<u8> {
     w1_encoded
 }
 
-/// Parse z vector from signature bytes.
-///
-/// # Panics
-///
-/// Panics if `sig` is shorter than `c_tilde_bytes + L * z_bytes`.
-/// Callers must validate signature length before calling this function.
 fn parse_z<const L: usize>(
     sig: &[u8],
     c_tilde_bytes: usize,
@@ -198,20 +160,15 @@ fn parse_z<const L: usize>(
     z
 }
 
-/// Convert a rejection-sampling attempt and polynomial index into a mask nonce.
-///
-/// Returns `None` if the nonce would overflow the 16-bit domain used by
-/// `ExpandMask`.
 fn mask_nonce<const L: usize>(kappa: u32, poly_index: usize) -> Option<u16> {
     let base_nonce = kappa.checked_mul(L as u32)?;
     let nonce = base_nonce.checked_add(poly_index as u32)?;
     u16::try_from(nonce).ok()
 }
 
-// The inverse transform finishes with a Montgomery multiplication by
-// 41978, so its output has magnitude <= Q/2 + 20989. Adding a mask
-// (at most 2^19) leaves ample headroom for a signed subtraction.
-// Only the aggregate rejection decision crosses the Choice barrier.
+// The inverse transform is at most Q/2 + 20989 and a mask adds at most 2^19, so
+// the subtraction cannot overflow. Only the combined result crosses subtle's
+// barrier.
 fn centered_norm(polys: &[Poly], bound: i32) -> bool {
     use subtle::ConstantTimeEq;
     if bound <= 0 {
@@ -238,7 +195,8 @@ fn centered_norm(polys: &[Poly], bound: i32) -> bool {
     bool::from((failures >> 31).ct_eq(&0))
 }
 
-// One canonical coefficient plus or minus a centered inverse transform.
+// Exact for x in [-Q, 2Q), which covers a canonical coefficient plus or minus a
+// centered inverse transform.
 #[inline]
 fn canonical_sum(x: i32) -> i32 {
     caddq(caddq(x) - Q)
@@ -261,10 +219,6 @@ fn expand_masks(seed: &[u8; 64], base: u16, bits: u32, out: &mut [Poly]) {
     }
 }
 
-/// Compute MakeHint vector for the signature.
-///
-/// Writes hint encoding into `h` (length `OMEGA + K`). Returns `Some(())`
-/// on success, or `None` if too many hints (caller should retry with a new mask).
 fn compute_hints<const K: usize, const OMEGA: usize>(
     w: &PolyVecK<K>,
     w1: &PolyVecK<K>,
@@ -273,8 +227,8 @@ fn compute_hints<const K: usize, const OMEGA: usize>(
     h: &mut [u8],
 ) -> Option<()> {
     debug_assert_eq!(h.len(), OMEGA + K);
-    // Count every hint before emitting positions. Rejected attempts never
-    // branch on individual positions, and the accepted bitmap is public.
+    // Counted before any position is emitted: a rejected attempt must not branch
+    // on single hints, while the bitmap of the accepted one is public.
     let mut bits = Zeroizing::new([[0u32; N / 32]; K]);
     let mut count = 0;
     for (i, row) in bits.iter_mut().enumerate() {
@@ -327,7 +281,6 @@ const fn z_bytes_per_poly(gamma1_bits: u32) -> usize {
     }
 }
 
-/// Pack the accepted, centered z coefficients into the signature.
 fn encode_z<const L: usize>(z: &PolyVecL<L>, packed: &mut [u8], gamma1_bits: u32) {
     let pack = match gamma1_bits {
         17 => pack_z_17,
@@ -341,51 +294,12 @@ fn encode_z<const L: usize>(z: &PolyVecL<L>, packed: &mut [u8], gamma1_bits: u32
     }
 }
 
-// ---------------------------------------------------------------------------
-// Expanded verification
-// ---------------------------------------------------------------------------
-
-/// Expanded verification key with pre-computed values for fast repeated verification.
-///
-/// This structure stores pre-computed values that would otherwise be
-/// recomputed on every `verify()` call:
-/// - `a_hat`: Expanded matrix A in NTT domain
-/// - `t1_2d_hat`: t1 * 2^D in NTT domain
-/// - `tr`: Hash of public key (H(pk))
-///
-/// # Usage
-///
-/// ```ignore
-/// let pk = VerificationKey::from_bytes(&pk_bytes)?;
-/// let expanded = pk.expand()?;
-///
-/// // Fast repeated verification of multiple signatures
-/// for (msg, sig) in messages_and_signatures {
-///     MlDsa65::verify_expanded(&expanded, msg, &sig)?;
-/// }
-/// ```
-///
-/// # Performance
-///
-/// Timings vary by parameter set. Example for ML-DSA-65:
-///
-/// | Operation | Time |
-/// |-----------|------|
-/// | `expand()` | ~68 µs |
-/// | `verify_expanded()` | ~38 µs |
-/// | `verify()` (regular) | ~101 µs |
-///
-/// Break-even point: 2 verifications with the same key.
 pub struct ExpandedVerificationKey<const K: usize, const L: usize> {
-    /// Expanded matrix A in NTT domain
     pub(crate) a_hat: Matrix<K, L>,
-    /// t1 * 2^D in NTT domain
     pub(crate) t1_2d_hat: PolyVecK<K>,
-    /// Hash of public key: tr = H(pk)
     pub(crate) tr: [u8; 64],
 }
 
-/// Decode the public key after rho and transform t1 * 2^D.
 fn decode_t1_hat<const K: usize>(encoded: &[u8]) -> PolyVecK<K> {
     debug_assert_eq!(encoded.len(), 320 * K);
     let mut t1 = PolyVecK::<K>::zero();
@@ -401,13 +315,7 @@ fn decode_t1_hat<const K: usize>(encoded: &[u8]) -> PolyVecK<K> {
     t1
 }
 
-/// Expand a verification key for fast repeated verification.
-///
-/// Pre-computes:
-/// - `expand_a()`: K×L polynomials from SHAKE128 (most expensive)
-/// - `hash_pk()`: SHA3-512 hash of public key
-/// - `t1 * 2^D` in NTT domain
-#[allow(clippy::expect_used)] // infallible: slice sizes guaranteed by pk length check
+#[allow(clippy::expect_used)]
 pub fn expand_verification_key<const K: usize, const L: usize>(
     pk: &[u8],
 ) -> Option<ExpandedVerificationKey<K, L>> {
@@ -415,17 +323,14 @@ pub fn expand_verification_key<const K: usize, const L: usize>(
         return None;
     }
 
-    // Parse rho from public key
     let rho: [u8; 32] = pk[0..32]
         .try_into()
         .expect("infallible: rho slice is 32 bytes after pk length check");
 
-    // Pre-compute expand_a
     let a_hat = expand_a::<K, L>(&rho);
 
     let t1_2d_hat = decode_t1_hat::<K>(&pk[32..]);
 
-    // Pre-compute tr = H(pk)
     let tr = hash_pk(pk);
 
     Some(ExpandedVerificationKey {
@@ -435,10 +340,6 @@ pub fn expand_verification_key<const K: usize, const L: usize>(
     })
 }
 
-/// ML-DSA Verify using pre-expanded verification key.
-///
-/// This is faster than `ml_dsa_verify` when verifying multiple signatures
-/// with the same public key.
 pub fn ml_dsa_verify_expanded<
     const K: usize,
     const L: usize,
@@ -461,7 +362,6 @@ pub fn ml_dsa_verify_expanded<
     )
 }
 
-/// Derived signature-encoding lengths: (`gamma1_bits`, `z_bytes`, `expected_sig_len`).
 const fn signature_layout<
     const K: usize,
     const L: usize,
@@ -478,18 +378,12 @@ const fn signature_layout<
     )
 }
 
-/// Structurally valid signature: length-checked, z parsed and norm-checked,
-/// hint encoding checked for FIPS 204 canonicality.
 pub(crate) struct ParsedSignature<'a, const L: usize> {
     c_tilde: &'a [u8],
     z: PolyVecL<L>,
     h: &'a [u8],
 }
 
-/// Cheap structural validation of a signature: length, z norm, hint canonicality.
-///
-/// Runs before any expensive key expansion so that malformed signatures are
-/// rejected without forcing SHAKE work.
 pub(crate) fn parse_and_validate_signature<
     const K: usize,
     const L: usize,
@@ -524,10 +418,6 @@ pub(crate) fn parse_and_validate_signature<
     Some(ParsedSignature { c_tilde, z, h })
 }
 
-/// Mathematical half of ML-DSA verification, shared by the plain and
-/// pre-expanded entry points.
-///
-/// `t1_2d_hat` is t1 * 2^D in the NTT domain.
 fn verify_core<
     const K: usize,
     const L: usize,
@@ -543,30 +433,24 @@ fn verify_core<
 ) -> bool {
     let () = Gamma2Check::<GAMMA2>::SUPPORTED;
 
-    // c = SampleInBall(c_tilde)
     let mut c_hat = Poly::zero();
     sample_in_ball(parsed.c_tilde, TAU, &mut c_hat);
 
-    // NTT of c, z
     c_hat.ntt();
 
     parsed.z.ntt();
 
-    // w' = A*z - c * (t1 * 2^d) (in NTT domain)
     let mut w_prime = PolyVecK::zero();
     a_hat.mul_for_verify(&parsed.z, &c_hat, t1_2d_hat, &mut w_prime);
     w_prime.inv_ntt();
     w_prime.caddq();
 
-    // Apply hints to get w'1
     let mut scratch = [[0u8; 192]; K];
     let w1_encoded = encode_hinted::<K, OMEGA, GAMMA2>(&mut w_prime, parsed.h, &mut scratch);
 
-    // c_tilde' = H(mu || w1Encode(w'1))
     let mut c_tilde_prime = [0u8; 64];
     h2(mu, w1_encoded, &mut c_tilde_prime);
 
-    // Verify c_tilde == c_tilde'
     parsed.c_tilde == &c_tilde_prime[..C_TILDE_BYTES]
 }
 
@@ -601,19 +485,14 @@ pub(crate) fn ml_dsa_verify_expanded_with_prefix<
     )
 }
 
-// ---------------------------------------------------------------------------
-// Key generation helpers
-// ---------------------------------------------------------------------------
-
-/// Expand matrix A from seed rho.
 pub fn expand_a<const K: usize, const L: usize>(rho: &[u8; 32]) -> Matrix<K, L> {
     let mut a = Matrix::<K, L>::zero();
     expand_a_into(rho, &mut a.rows);
     a
 }
 
-// Fill the caller's matrix directly. Returning a separate matrix from
-// each dispatch arm can copy up to 56 KiB after expansion.
+// Fills the caller's matrix: returning one from each dispatch arm can copy up to
+// 56 KiB.
 fn expand_a_into<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut MatrixRows<K, L>) {
     #[cfg(all(
         feature = "simd",
@@ -635,10 +514,6 @@ fn expand_a_into<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut MatrixR
     }
 }
 
-/// Expand secret vectors s1, s2 from seed rho'.
-///
-/// The returned vectors are secret and are not wiped on drop; the caller is
-/// responsible for wiping them.
 pub fn expand_s<const K: usize, const L: usize, const ETA: usize>(
     rho_prime: &[u8],
 ) -> (PolyVecL<L>, PolyVecK<K>) {
@@ -675,10 +550,6 @@ pub(crate) fn expand_s_into<const K: usize, const L: usize, const ETA: usize>(
     }
 }
 
-// ---------------------------------------------------------------------------
-// ML-DSA.KeyGen (Algorithm 1)
-// ---------------------------------------------------------------------------
-
 const fn packed_eta_bytes<const ETA: usize>() -> usize {
     let () = EtaCheck::<ETA>::SUPPORTED;
     if ETA == 2 {
@@ -688,11 +559,6 @@ const fn packed_eta_bytes<const ETA: usize>() -> usize {
     }
 }
 
-/// ML-DSA Key Generation (Algorithm 1 - ML-DSA.KeyGen_internal)
-///
-/// Returns (sk, pk) where:
-/// - sk = (rho, K, tr, s1, s2, t0)
-/// - pk = (rho, t1)
 pub fn ml_dsa_keygen<const K: usize, const L: usize, const ETA: usize>(
     xi: &[u8; 32],
 ) -> (Vec<u8>, Vec<u8>) {
@@ -714,8 +580,6 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     // with key bytes already in it.
     assert!(sk.len() == 32 + 32 + 64 + (L + K) * eta_bytes + K * 416 && pk.len() == 32 + K * 320);
 
-    // 1. Expand seed with domain separation: (rho, rho', K) = H(xi || k || l, 128)
-    // Per FIPS 204 Algorithm 1, step 1
     let mut expanded = Zeroizing::new([0u8; 128]);
     h2(xi, &[K as u8, L as u8], &mut *expanded);
 
@@ -727,16 +591,13 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     rho_prime.copy_from_slice(&expanded[32..96]);
     key_k.copy_from_slice(&expanded[96..128]);
 
-    // 2. Sample secret vectors s1, s2
     let mut s1 = Zeroizing::new(PolyVecL::<L>::zero());
     let mut s2 = Zeroizing::new(PolyVecK::<K>::zero());
     expand_s_into::<K, L, ETA>(&*rho_prime, &mut s1, &mut s2);
 
-    // 3-6. Compute the public key, tr = H(pk) and t0
     let mut t0 = Zeroizing::new(PolyVecK::<K>::zero());
     let tr = public_key_into(&rho, &s1, &s2, pk, &mut t0);
 
-    // 7. Pack secret key: sk = rho || K || tr || s1 || s2 || t0
     let (sk_rho, rest) = sk.split_at_mut(32);
     let (sk_key, rest) = rest.split_at_mut(32);
     let (sk_tr, rest) = rest.split_at_mut(64);
@@ -768,7 +629,6 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     }
 }
 
-/// Writes pk = rho || t1, leaves t0 in `t` and returns tr = H(pk).
 fn public_key_into<const K: usize, const L: usize>(
     rho: &[u8; 32],
     s1: &PolyVecL<L>,
@@ -789,9 +649,8 @@ fn public_key_into<const K: usize, const L: usize>(
 
     Matrix::mul_for_inverse(&a.rows, &s1_ntt, t);
     t.inv_ntt();
-    // Add s2 before normalizing. The final inverse multiplication
-    // bounds |t| by Q/2 + 20989 and |s2| <= 11 (imported), so one caddq suffices.
-    // Keep the low bits in the wiped product buffer.
+    // The inverse transform is at most Q/2 + 20989 and |s2| <= 11 even in an
+    // imported key, so one caddq suffices.
     let (pk_rho, pk_t1) = pk.split_at_mut(32);
     pk_rho.copy_from_slice(rho);
     let mut high = Poly::zero();
@@ -811,13 +670,6 @@ fn public_key_into<const K: usize, const L: usize>(
     hash_pk(pk)
 }
 
-// ---------------------------------------------------------------------------
-// ML-DSA.Sign (Algorithm 2)
-// ---------------------------------------------------------------------------
-
-/// ML-DSA Sign (Algorithm 2)
-///
-/// Signs message with secret key, optionally using randomness rnd.
 pub fn ml_dsa_sign<
     const K: usize,
     const L: usize,
@@ -841,9 +693,6 @@ pub fn ml_dsa_sign<
     )
 }
 
-/// ML-DSA.Sign_internal on a caller-supplied mu (FIPS 204 external mu).
-///
-/// Not part of the supported API: exists for ACVP `externalMu` vectors.
 #[doc(hidden)]
 pub fn ml_dsa_sign_mu<
     const K: usize,
@@ -868,14 +717,12 @@ pub fn ml_dsa_sign_mu<
     )
 }
 
-/// Decode the public key hash from a complete signing key header.
-#[allow(clippy::expect_used)] // The compile-time check guarantees a 64-byte field.
+#[allow(clippy::expect_used)]
 pub(crate) fn signing_key_tr<const LEN: usize>(sk: &[u8; LEN]) -> &[u8; 64] {
     const { assert!(LEN >= 128) };
     sk[64..128].try_into().expect("fixed-size tr field")
 }
 
-/// Borrow the encoded fields without unpacking any secret polynomials.
 struct SigningKeyParts<'a> {
     rho: &'a [u8; 32],
     key: &'a [u8; 32],
@@ -945,7 +792,6 @@ pub(crate) fn recover_public_key<const K: usize, const L: usize, const ETA: usiz
     bool::from(valid).then_some(())
 }
 
-// Keep the matrix and the encoded key it came from inseparable at every entry point.
 #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
 pub(crate) struct PreparedSigning<'a, const K: usize, const L: usize, const ETA: usize> {
     parts: SigningKeyParts<'a>,
@@ -956,7 +802,7 @@ pub(crate) struct PreparedSigning<'a, const K: usize, const L: usize, const ETA:
 impl<'a, const K: usize, const L: usize, const ETA: usize> PreparedSigning<'a, K, L, ETA> {
     pub(crate) fn new(sk: &'a [u8]) -> Option<Self> {
         let parts = SigningKeyParts::parse::<K, L, ETA>(sk)?;
-        // Box::new(Matrix::zero()) still builds a full stack temporary at opt-level=z.
+        // Box::new(Matrix::zero()) builds a full stack temporary at opt-level=z.
         let mut rows = Vec::with_capacity(K);
         rows.resize_with(K, PolyVecL::<L>::zero);
         let mut matrix: Box<MatrixRows<K, L>> = rows.into_boxed_slice().try_into().ok()?;
@@ -975,9 +821,6 @@ pub(crate) enum SigningInput<'a, const K: usize, const L: usize, const ETA: usiz
     Prepared(&'a PreparedSigning<'a, K, L, ETA>),
 }
 
-/// After checking the key length, request exactly the encoded signature length from `output`.
-/// A size mismatch or signing failure returns `None` without modifying the buffer.
-/// On acceptance, overwrite every byte, including the hint padding.
 pub(crate) fn sign_internal<
     const K: usize,
     const L: usize,
@@ -1026,7 +869,7 @@ pub(crate) fn sign_internal<
     Some(signature)
 }
 
-// Keep the one-shot matrix (up to 56 KiB) out of the prepared call's stack frame.
+// Out of line to keep the matrix (up to 56 KiB) out of the prepared call's frame.
 #[inline(never)]
 fn with_signing_matrix<const K: usize, const L: usize>(
     rho: &[u8; 32],
@@ -1067,41 +910,23 @@ fn sign_with_matrix<
         unpack_t0(chunk, poly);
     }
 
-    // Compute rho'' = H(K || rnd || mu)
     let mut rho_prime = Zeroizing::new([0u8; 64]);
     crate::hash::h3(sk.key, rnd, mu, &mut *rho_prime);
 
-    // NTT of s1, s2, t0
     s1.ntt();
     s2.ntt();
     t0.ntt();
 
-    // Rejection sampling loop
-    // Use u32 for kappa to avoid overflow with larger L values
     let mut kappa: u32 = 0;
-    // Safety limit for rejection sampling.
-    //
-    // For the ML-DSA parameter sets we target, the expected number of
-    // rejection-sampling iterations is very small (typically 1–2 attempts,
-    // and only rarely more than a handful). Setting MAX_ATTEMPTS to 10,000
-    // therefore gives an extremely conservative upper bound: under normal
-    // operation this limit is never reached, while still providing a hard
-    // cap to prevent an unbounded loop in the presence of malformed inputs,
-    // implementation bugs, or hardware faults. In other words, 10,000 is
-    // chosen to be orders of magnitude larger than any realistic number of
-    // attempts, making the probability of hitting this limit negligibly
-    // small while retaining a clear safety guard.
+    // Valid inputs normally need a few attempts. The limit ends the loop for a
+    // malformed key or after a fault.
     const MAX_ATTEMPTS: u32 = 10000;
-    // z replaces y_hat and ct0 replaces r0 after their last use. Each polynomial
-    // is overwritten before reuse, with one zeroizing owner per dimension.
     let mut l_scratch = Zeroizing::new(PolyVecL::<L>::zero());
     let mut k_scratch = Zeroizing::new(PolyVecK::<K>::zero());
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     let paired = crate::simd::xof::pair_masks(L);
     #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
     let paired = false;
-    // The buffer belongs to this signing call only. Wipe even the unused
-    // second mask when the first attempt succeeds.
     let mut masks = Zeroizing::new(vec![Poly::zero(); if paired { 2 * L } else { L }]);
     let mut w = Zeroizing::new(PolyVecK::<K>::zero());
     let mut w1 = Zeroizing::new(PolyVecK::<K>::zero());
@@ -1114,14 +939,13 @@ fn sign_with_matrix<
 
         let offset = if paired && kappa & 1 != 0 { L } else { 0 };
         if offset == 0 {
-            // Validate every nonce before generating either attempt.
+            // Fails before any mask is generated if the last nonce would overflow.
             mask_nonce::<L>(kappa, masks.len().checked_sub(1)?)?;
             let base = mask_nonce::<L>(kappa, 0)?;
             expand_masks(&rho_prime, base, gamma1_bits, &mut masks);
         }
         let y = &masks[offset..offset + L];
 
-        // w = A * NTT(y)
         let y_hat = &mut *l_scratch;
         for (dst, src) in y_hat.polys.iter_mut().zip(y) {
             dst.coeffs.copy_from_slice(&src.coeffs);
@@ -1132,7 +956,6 @@ fn sign_with_matrix<
         w.inv_ntt();
         w.caddq();
 
-        // Retain HighBits(w) for MakeHint and encode the same values for H.
         for ((src, poly), out) in w
             .polys
             .iter()
@@ -1149,20 +972,17 @@ fn sign_with_matrix<
             pack_w1(poly, GAMMA2, out);
         }
 
-        let mut c_tilde_full = Zeroizing::new([0u8; 64]); // Full hash output
+        let mut c_tilde_full = Zeroizing::new([0u8; 64]);
         h2(mu, &w1_encoded, &mut *c_tilde_full);
         let c_tilde = &c_tilde_full[..C_TILDE_BYTES];
 
-        // c = SampleInBall(c_tilde)
         let mut c_hat = Zeroizing::new(Poly::zero());
         sample_in_ball(c_tilde, TAU, &mut c_hat);
 
-        // z = y + c * s1
         c_hat.ntt();
 
-        // Each forward transform starts with |x| < Q and adds at
-        // most Q per stage. 9Q * 9Q < 2^31 Q, so each Montgomery
-        // product is already in (-Q, Q), the inverse NTT input range.
+        // The forward transforms stay below 9Q and 9Q * 9Q < 2^31 Q, so each
+        // Montgomery product is already in (-Q, Q), the inverse NTT input range.
         let z = &mut *l_scratch;
         for i in 0..L {
             let dst = &mut z.polys[i];
@@ -1175,7 +995,6 @@ fn sign_with_matrix<
             continue;
         }
 
-        // Keep w - c*s2 in w for MakeHint.
         let r0 = &mut *k_scratch;
         for i in 0..K {
             let dst = &mut r0.polys[i];
@@ -1205,7 +1024,6 @@ fn sign_with_matrix<
             continue;
         }
 
-        // Rejected attempts never write to the signature.
         if compute_hints::<K, OMEGA>(&w, &w1, ct0, GAMMA2, hints).is_none() {
             kappa += 1;
             continue;
@@ -1217,14 +1035,7 @@ fn sign_with_matrix<
     }
 }
 
-// ---------------------------------------------------------------------------
-// ML-DSA.Verify (Algorithm 3)
-// ---------------------------------------------------------------------------
-
-/// ML-DSA Verify (Algorithm 3)
-///
-/// Verifies signature on message with public key.
-#[allow(clippy::expect_used)] // infallible: rho slice size guaranteed by pk length check
+#[allow(clippy::expect_used)]
 pub fn ml_dsa_verify<
     const K: usize,
     const L: usize,
@@ -1268,9 +1079,6 @@ pub(crate) fn ml_dsa_verify_with_prefix<
     })
 }
 
-/// ML-DSA.Verify_internal on a caller-supplied mu (FIPS 204 external mu).
-///
-/// Not part of the supported API: exists for ACVP `externalMu` vectors.
 #[doc(hidden)]
 pub fn ml_dsa_verify_mu<
     const K: usize,
@@ -1303,7 +1111,6 @@ fn verify_internal<
     sig: &[u8],
     mu_from_tr: impl FnOnce(&[u8; 64]) -> [u8; 64],
 ) -> bool {
-    // Reject malformed input before hashing the message or expanding the matrix.
     let Some(parsed) =
         parse_and_validate_signature::<K, L, BETA, GAMMA1, OMEGA, C_TILDE_BYTES>(sig)
     else {
@@ -1317,7 +1124,6 @@ fn verify_internal<
     verify_parsed::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(pk, &mu, parsed)
 }
 
-/// Defer matrix expansion until the entire message has been received.
 pub(crate) fn verify_parsed<
     const K: usize,
     const L: usize,
@@ -1367,7 +1173,6 @@ mod tests {
         fn check<const K: usize, const L: usize, const ETA: usize>() {
             let s2_start = 128 + L * packed_eta_bytes::<ETA>();
             let t0_start = s2_start + K * packed_eta_bytes::<ETA>();
-            // 0x00 packs the largest valid coefficient, 0xff one below -eta.
             for (range, fill) in [
                 (128..t0_start, 0x00),
                 (128..s2_start, 0xff),
@@ -1420,7 +1225,6 @@ mod tests {
     #[test]
     fn hinted_encoding_matches_use_hint_at_ties_and_wraps() {
         fn check<const G: i32>() {
-            // Include empty rows, both endpoints and adjacent packing blocks.
             let h = [
                 0, 1, 7, 8, 15, 16, 31, 32, 127, 128, 254, 255, 0, 255, 12, 12, 14,
             ];
@@ -1542,7 +1346,6 @@ mod tests {
         let xi = [42u8; 32];
         let (sk, pk) = ml_dsa_keygen::<4, 4, 2>(&xi);
 
-        // ML-DSA-44: pk = 1312, sk = 2560
         assert_eq!(pk.len(), 1312);
         assert_eq!(sk.len(), 2560);
     }
@@ -1667,8 +1470,6 @@ mod tests {
         }
     }
 
-    /// Verify the fundamental identity: A*s1 = t1*2^d + t0 - s2
-    /// This is critical for the sign/verify relationship to hold.
     #[test]
     fn test_keygen_identity() {
         let xi = [42u8; 32];
@@ -1677,7 +1478,6 @@ mod tests {
         const ETA: usize = 2;
         const D: u32 = 13;
 
-        // 1. Expand seed
         let mut expanded = [0u8; 128];
         h2(&xi, &[], &mut expanded);
         let mut rho = [0u8; 32];
@@ -1685,11 +1485,9 @@ mod tests {
         rho.copy_from_slice(&expanded[0..32]);
         rho_prime.copy_from_slice(&expanded[32..96]);
 
-        // 2. Sample A, s1, s2
         let a = expand_a::<K, L>(&rho);
         let (s1, s2) = expand_s::<K, L, ETA>(&rho_prime);
 
-        // 3. Compute A*s1 + s2 = t
         let mut s1_ntt = s1.clone();
         s1_ntt.ntt();
         let mut t = a.mul_vec(&s1_ntt);
@@ -1698,7 +1496,6 @@ mod tests {
         t.add_assign(&s2);
         t.freeze();
 
-        // 4. Power2Round
         let mut t1 = PolyVecK::<K>::zero();
         let mut t0 = PolyVecK::<K>::zero();
         for i in 0..K {
@@ -1709,7 +1506,6 @@ mod tests {
             }
         }
 
-        // 5. Verify t = t1*2^d + t0
         for i in 0..K {
             for j in 0..N {
                 let reconstructed = t1.polys[i].coeffs[j] * (1 << D) + t0.polys[i].coeffs[j];
@@ -1720,8 +1516,6 @@ mod tests {
             }
         }
 
-        // 6. Compute A*s1 directly and verify = t - s2 = t1*2^d + t0 - s2
-        // First, compute t1*2^d + t0 - s2
         let mut expected = PolyVecK::<K>::zero();
         for i in 0..K {
             for j in 0..N {
@@ -1733,13 +1527,11 @@ mod tests {
         expected.reduce();
         expected.freeze();
 
-        // Now compute A*s1 directly
         let mut as1 = a.mul_vec(&s1_ntt);
         as1.reduce();
         as1.inv_ntt();
         as1.caddq();
 
-        // Compare
         for i in 0..K {
             for j in 0..N {
                 let a = freeze(as1.polys[i].coeffs[j]);
@@ -1786,10 +1578,8 @@ mod tests {
         );
     }
 
-    // For these seeds some coefficient has (A*s1 mod q) + s2 >= q, so t reaches
-    // q before Power2Round unless it is canonicalized after adding s2. Expected digests are SHA3-256 of the raw keys produced by OpenSSL
-    // 3.6.0: `openssl genpkey -algorithm ML-DSA-<n> -pkeyopt hexseed:<xi>`,
-    // then the `priv:` and `pub:` fields of `openssl pkey -text -noout`.
+    // SHA3-256 of the raw keys OpenSSL 3.6.0 generates from these seeds, for which
+    // some coefficient of (A*s1 mod q) + s2 reaches q.
     #[test]
     fn test_keygen_t_boundary_seeds_match_openssl() {
         assert_keygen_digests::<4, 4, 2>(
@@ -1809,9 +1599,7 @@ mod tests {
         );
     }
 
-    // Expected digests are SHA3-256 of the signatures produced by OpenSSL 3.5.9:
-    // `openssl genpkey -algorithm ML-DSA-<n> -pkeyopt hexseed:<xi>`, then
-    // `openssl pkeyutl -sign -rawin -pkeyopt deterministic:1` over the message.
+    // The digests are SHA3-256 of deterministic OpenSSL 3.5.9 signatures.
     fn assert_sign_digest<
         const K: usize,
         const L: usize,
@@ -1834,7 +1622,6 @@ mod tests {
             &SigningInput::Encoded(&sk),
             |tr| hash_message_parts(tr, &[0, 0], message),
             &[0; 32],
-            // Nonzero storage checks that accepted hints include canonical zero padding.
             |len| vec![0xa5; len],
         )
         .unwrap();
@@ -1845,9 +1632,6 @@ mod tests {
         );
     }
 
-    // Signing this input rejects an attempt on ||c*t0||_inf >= gamma2 before it
-    // emits the signature. The bound is unreachable for ML-DSA-65/87, where
-    // tau * 2^12 < gamma2.
     #[test]
     fn test_sign_ct0_rejection_matches_openssl_44() {
         assert_sign_digest::<4, 4, 2, 78, { 1 << 17 }, 95_232, 39, 80, 32>(
@@ -1857,8 +1641,6 @@ mod tests {
         );
     }
 
-    // Signing each of these inputs rejects an attempt with OMEGA + 1 hints before
-    // it emits the signature.
     #[test]
     fn test_sign_hint_count_rejection_matches_openssl_44() {
         assert_sign_digest::<4, 4, 2, 78, { 1 << 17 }, 95_232, 39, 80, 32>(
@@ -1938,8 +1720,6 @@ mod tests {
         const OMEGA: usize,
         const C_TILDE_BYTES: usize,
     >() {
-        // With t1 = 0 the verifier's w' = A*z does not depend on the challenge,
-        // so a signature built for any z passes every check except the z norm.
         let mut pk = vec![0u8; 32 + K * 320];
         pk[..32].fill(0x5a);
         let expanded = expand_verification_key::<K, L>(&pk).unwrap();
@@ -1985,72 +1765,20 @@ mod tests {
         assert_verify_enforces_z_norm_bound::<8, 7, 120, { 1 << 19 }, 261_888, 60, 75, 64>();
     }
 
-    // -----------------------------------------------------------------------
-    // validate_hints tests
-    // -----------------------------------------------------------------------
-
-    /// Use ML-DSA-44 parameters for hint tests: K=4, OMEGA=80.
     const TEST_K: usize = 4;
     const TEST_OMEGA: usize = 80;
-    const TEST_H_LEN: usize = TEST_OMEGA + TEST_K; // 84
+    const TEST_H_LEN: usize = TEST_OMEGA + TEST_K;
 
-    /// Valid encoding with zero hints.
     #[test]
     fn test_validate_hints_empty() {
         let h = [0u8; TEST_H_LEN];
         assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), Some(0));
     }
 
-    /// Valid encoding with one hint in the first polynomial.
     #[test]
     fn test_validate_hints_single_hint() {
         let mut h = [0u8; TEST_H_LEN];
-        h[0] = 42; // hint at position 42 in poly 0
-        h[TEST_OMEGA] = 1; // poly 0 has 1 hint
-        h[TEST_OMEGA + 1] = 1;
-        h[TEST_OMEGA + 2] = 1;
-        h[TEST_OMEGA + 3] = 1;
-        assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), Some(1));
-    }
-
-    /// Valid encoding with hints across multiple polynomials.
-    #[test]
-    fn test_validate_hints_multi_poly() {
-        let mut h = [0u8; TEST_H_LEN];
-        // Poly 0: hints at positions 10, 20
-        h[0] = 10;
-        h[1] = 20;
-        h[TEST_OMEGA] = 2;
-        // Poly 1: hint at position 5
-        h[2] = 5;
-        h[TEST_OMEGA + 1] = 3;
-        // Poly 2: no hints
-        h[TEST_OMEGA + 2] = 3;
-        // Poly 3: hint at position 100
-        h[3] = 100;
-        h[TEST_OMEGA + 3] = 4;
-        assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), Some(4));
-    }
-
-    /// Wrong length (too short).
-    #[test]
-    fn test_validate_hints_wrong_length_short() {
-        let h = [0u8; TEST_H_LEN - 1];
-        assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
-    }
-
-    /// Wrong length (too long).
-    #[test]
-    fn test_validate_hints_wrong_length_long() {
-        let h = [0u8; TEST_H_LEN + 1];
-        assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
-    }
-
-    /// Hint position at maximum valid value (N-1 = 255).
-    #[test]
-    fn test_validate_hints_max_valid_position() {
-        let mut h = [0u8; TEST_H_LEN];
-        h[0] = 255; // N-1, valid
+        h[0] = 42;
         h[TEST_OMEGA] = 1;
         h[TEST_OMEGA + 1] = 1;
         h[TEST_OMEGA + 2] = 1;
@@ -2058,12 +1786,48 @@ mod tests {
         assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), Some(1));
     }
 
-    /// Non-strictly-increasing positions within a polynomial.
+    #[test]
+    fn test_validate_hints_multi_poly() {
+        let mut h = [0u8; TEST_H_LEN];
+        h[0] = 10;
+        h[1] = 20;
+        h[TEST_OMEGA] = 2;
+        h[2] = 5;
+        h[TEST_OMEGA + 1] = 3;
+        h[TEST_OMEGA + 2] = 3;
+        h[3] = 100;
+        h[TEST_OMEGA + 3] = 4;
+        assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), Some(4));
+    }
+
+    #[test]
+    fn test_validate_hints_wrong_length_short() {
+        let h = [0u8; TEST_H_LEN - 1];
+        assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
+    }
+
+    #[test]
+    fn test_validate_hints_wrong_length_long() {
+        let h = [0u8; TEST_H_LEN + 1];
+        assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
+    }
+
+    #[test]
+    fn test_validate_hints_max_valid_position() {
+        let mut h = [0u8; TEST_H_LEN];
+        h[0] = 255;
+        h[TEST_OMEGA] = 1;
+        h[TEST_OMEGA + 1] = 1;
+        h[TEST_OMEGA + 2] = 1;
+        h[TEST_OMEGA + 3] = 1;
+        assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), Some(1));
+    }
+
     #[test]
     fn test_validate_hints_non_increasing() {
         let mut h = [0u8; TEST_H_LEN];
         h[0] = 20;
-        h[1] = 10; // out of order
+        h[1] = 10;
         h[TEST_OMEGA] = 2;
         h[TEST_OMEGA + 1] = 2;
         h[TEST_OMEGA + 2] = 2;
@@ -2071,12 +1835,11 @@ mod tests {
         assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
     }
 
-    /// Duplicate positions (equal, not strictly increasing).
     #[test]
     fn test_validate_hints_duplicate_positions() {
         let mut h = [0u8; TEST_H_LEN];
         h[0] = 10;
-        h[1] = 10; // duplicate
+        h[1] = 10;
         h[TEST_OMEGA] = 2;
         h[TEST_OMEGA + 1] = 2;
         h[TEST_OMEGA + 2] = 2;
@@ -2084,30 +1847,27 @@ mod tests {
         assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
     }
 
-    /// end > OMEGA is invalid.
     #[test]
     fn test_validate_hints_end_exceeds_omega() {
         let mut h = [0u8; TEST_H_LEN];
-        h[TEST_OMEGA] = (TEST_OMEGA + 1) as u8; // end > OMEGA
+        h[TEST_OMEGA] = (TEST_OMEGA + 1) as u8;
         h[TEST_OMEGA + 1] = (TEST_OMEGA + 1) as u8;
         h[TEST_OMEGA + 2] = (TEST_OMEGA + 1) as u8;
         h[TEST_OMEGA + 3] = (TEST_OMEGA + 1) as u8;
         assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
     }
 
-    /// end < start (non-monotonic cumulative counts).
     #[test]
     fn test_validate_hints_end_less_than_start() {
         let mut h = [0u8; TEST_H_LEN];
         h[0] = 5;
-        h[TEST_OMEGA] = 2; // poly 0 ends at 2
-        h[TEST_OMEGA + 1] = 1; // poly 1 ends at 1, but start = 2 → invalid
+        h[TEST_OMEGA] = 2;
+        h[TEST_OMEGA + 1] = 1;
         h[TEST_OMEGA + 2] = 1;
         h[TEST_OMEGA + 3] = 1;
         assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
     }
 
-    /// Non-zero bytes in unused hint slots (malleability).
     #[test]
     fn test_validate_hints_nonzero_unused_slots() {
         let mut h = [0u8; TEST_H_LEN];
@@ -2116,7 +1876,7 @@ mod tests {
         h[TEST_OMEGA + 1] = 1;
         h[TEST_OMEGA + 2] = 1;
         h[TEST_OMEGA + 3] = 1;
-        h[1] = 0xFF; // non-zero in unused slot
+        h[1] = 0xFF;
         assert_eq!(validate_hints::<TEST_K, TEST_OMEGA>(&h), None);
     }
 }

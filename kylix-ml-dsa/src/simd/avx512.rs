@@ -1,4 +1,3 @@
-//! Sixteen butterflies per vector on AVX-512F. The caller already checked AVX2.
 use crate::poly::N;
 
 pub(super) unsafe fn transform<const INV: bool>(p: &mut [i32; N]) {
@@ -21,7 +20,6 @@ fn try_wide<const INV: bool>(p: &mut [i32; N]) -> bool {
     if !super::xof::has_wide() {
         return false;
     }
-    // SAFETY: the OS and CPU support AVX-512F.
     unsafe { wide::run::<INV>(p) }
     true
 }
@@ -84,10 +82,9 @@ mod wide {
         }
     }
 
-    // A register pair holds 32 consecutive coefficients. In layout L the
-    // low register holds the first L of every 2L, the high register the rest.
-    // Convert directly between successive layouts, keeping all four short
-    // stages in registers. Layout 16 is ordinary memory order.
+    // In layout L the low register holds the first L of every 2L coefficients, and
+    // layout 16 is memory order. Converting directly between layouts keeps all
+    // four short stages in registers.
     const fn indices(from: usize, to: usize, half: usize) -> [i32; 16] {
         let mut index = [0; 16];
         let mut i = 0;

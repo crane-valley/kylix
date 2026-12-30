@@ -232,8 +232,8 @@ the two ADRs and in `PLANS.md`:
 - `kem::ml_kem_encaps` and `kem::ml_kem_decaps` return the shared secret as a
   plain `[u8; 32]`, and the `Kem` trait methods return `SharedSecret` by
   value, so the move out of the method can leave an unwiped copy.
-- ML-DSA `mul_vec`, `pointwise_mul` and `Poly::add` return fresh values
-  that callers then wrap in `Zeroizing`.
+- ML-DSA `mul_vec`, `pointwise_mul`, `Poly::add` and `expand_s` return fresh
+  values that callers must wipe or wrap in `Zeroizing`.
 - Registers and stack spills are not wiped: the per-lane word in absorb and
   squeeze, the scratch lanes inside `keccak::Keccak::with_f1600`, vector
   registers spilled by the multi-lane permutation, and the round
@@ -352,6 +352,12 @@ ACVP coverage:
 - SLH-DSA: keyGen and every sigVer group (internal, external pure, external
   pre-hash) for all 12 parameter sets. The repository has no SLH-DSA sigGen
   vectors, so signing is checked against OpenSSL instead.
+
+The ML-DSA fixtures pinned from OpenSSL are SHA3-256 digests of raw bytes. For
+keys, run `openssl genpkey -algorithm ML-DSA-<n> -pkeyopt hexseed:<xi>` and
+decode the hexadecimal `priv:` and `pub:` fields of `openssl pkey -text -noout`.
+For signatures, pass such a key and the message of the test to
+`openssl pkeyutl -sign -rawin -pkeyopt deterministic:1 -inkey <key> -in <message>`.
 
 ACVP test vectors (1.4-30 MB) are kept in the Git repository and omitted from
 ad-hoc Cargo package archives. ACVP tests skip when the crate's `tests/acvp/`

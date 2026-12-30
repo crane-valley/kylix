@@ -1,4 +1,3 @@
-//! Signing-round decomposition and hint masks in coefficient order.
 use crate::poly::{Poly, N};
 use crate::reduce::Q;
 use core::arch::x86_64::*;
@@ -11,7 +10,6 @@ pub(crate) fn encode<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) -> b
         return false;
     }
     assert_eq!(out.len(), if G == 261_888 { 128 } else { 192 });
-    // SAFETY: AVX2 detected, with room for all eight blocks.
     unsafe { encode_avx2::<G>(w, w1, out) };
     true
 }
@@ -20,7 +18,6 @@ pub(crate) fn subtract_low<const G: i32>(w: &mut Poly, product: &mut Poly) -> bo
     if !super::has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 detected. Both arrays contain N coefficients.
     unsafe { subtract_avx2::<G>(w, product) };
     true
 }
@@ -29,12 +26,10 @@ pub(crate) fn hints(w: &Poly, w1: &Poly, ct0: &Poly, gamma2: i32, row: &mut [u32
     if !super::has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 detected. Each output word covers 32 coefficients.
     unsafe { hints_avx2(w, w1, ct0, gamma2, row) };
     true
 }
 
-// Lane-wise equivalent of rounding::decompose for canonical inputs.
 #[inline]
 #[target_feature(enable = "avx2")]
 unsafe fn high(x: __m256i, gamma2: i32) -> __m256i {
@@ -71,8 +66,6 @@ unsafe fn encode_avx2<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) {
             *lane = high(_mm256_loadu_si256(w.coeffs.as_ptr().add(i).cast()), G);
             _mm256_storeu_si256(w1.coeffs.as_mut_ptr().add(i).cast(), *lane);
         }
-        // Each pack operates within 128-bit halves. Restore the order
-        // once, after combining adjacent coefficients into pairs.
         let a = _mm256_madd_epi16(_mm256_packs_epi32(v[0], v[1]), weights);
         let b = _mm256_madd_epi16(_mm256_packs_epi32(v[2], v[3]), weights);
         let pairs = _mm256_packs_epi32(a, b);
@@ -89,7 +82,7 @@ unsafe fn encode_avx2<const G: i32>(w: &Poly, w1: &mut Poly, out: &mut [u8]) {
                 _mm256_permutevar8x32_epi32(groups, _mm256_setr_epi32(0, 4, 1, 5, 2, 6, 3, 7));
             let select = _mm_setr_epi8(0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, -1, -1, -1, -1);
             let packed = _mm256_shuffle_epi8(groups, _mm256_broadcastsi128_si256(select));
-            // Store exactly twelve bytes per half, including the final block.
+            // A 16-byte store would run past the last block.
             for (dst, half) in bytes.chunks_exact_mut(12).zip([
                 _mm256_castsi256_si128(packed),
                 _mm256_extracti128_si256::<1>(packed),
@@ -171,10 +164,8 @@ mod tests {
             assert!(encode::<G>(&w, &mut w1, &mut bytes[1..=len]));
             assert_eq!(bytes, reference);
             assert_eq!(w1.coeffs, expected.coeffs);
-            // Exercise the fallback even when the dispatcher selected VBMI.
             let mut avx2 = Poly::zero();
             let mut fallback = [0xa5; 194];
-            // SAFETY: The test checks AVX2 and the slice holds one encoded polynomial.
             unsafe { encode_avx2::<G>(&w, &mut avx2, &mut fallback[1..=len]) };
             assert_eq!(fallback, reference);
             assert_eq!(avx2.coeffs, expected.coeffs);

@@ -1,25 +1,17 @@
-//! Polynomial arithmetic for ML-DSA
-//!
-//! Polynomials are elements of the ring R_q = Z_q[X] / (X^256 + 1)
-//! where q = 8380417.
-
 use crate::ntt::{inv_ntt, ntt};
 use crate::reduce::{caddq, freeze, montgomery_mul, reduce32, Q};
 use zeroize::Zeroize;
 
-/// Ring dimension N = 256
 pub const N: usize = 256;
 
-/// A polynomial in R_q with 256 coefficients.
 #[derive(Clone)]
 pub struct Poly {
-    /// Coefficients in Z_q
     pub coeffs: [i32; N],
 }
 
 impl Zeroize for Poly {
     fn zeroize(&mut self) {
-        // The slice implementation wipes the entire polynomial with one fence.
+        // The slice form wipes in bulk, the array form coefficient by coefficient.
         self.coeffs.as_mut_slice().zeroize();
     }
 }
@@ -31,19 +23,16 @@ impl Default for Poly {
 }
 
 impl Poly {
-    /// Create a zero polynomial.
     #[inline]
     pub const fn zero() -> Self {
         Self { coeffs: [0; N] }
     }
 
-    /// Create a polynomial from coefficients.
     #[inline]
     pub const fn new(coeffs: [i32; N]) -> Self {
         Self { coeffs }
     }
 
-    /// Reduce all coefficients with |c| < 2^30 to [0, q-1].
     pub fn reduce(&mut self) {
         #[cfg(feature = "simd")]
         if crate::simd::reduce(&mut self.coeffs) {
@@ -54,7 +43,6 @@ impl Poly {
         }
     }
 
-    /// Reduce all coefficients with conditional add.
     pub fn caddq(&mut self) {
         #[cfg(feature = "simd")]
         if crate::simd::caddq(&mut self.coeffs) {
@@ -65,24 +53,20 @@ impl Poly {
         }
     }
 
-    /// Freeze coefficients to canonical [0, q-1] form.
     pub fn freeze(&mut self) {
         for c in &mut self.coeffs {
             *c = freeze(*c);
         }
     }
 
-    /// Forward NTT transform (in place).
     pub fn ntt(&mut self) {
         ntt(&mut self.coeffs);
     }
 
-    /// Inverse NTT transform (in place).
     pub fn inv_ntt(&mut self) {
         inv_ntt(&mut self.coeffs);
     }
 
-    /// Add two polynomials: r = a + b.
     #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let mut r = Self::zero();
@@ -92,14 +76,12 @@ impl Poly {
         r
     }
 
-    /// Add another polynomial in place: self += other.
     pub fn add_assign(&mut self, other: &Self) {
         for i in 0..N {
             self.coeffs[i] += other.coeffs[i];
         }
     }
 
-    /// Subtract two polynomials: r = a - b.
     #[must_use]
     pub fn sub(&self, other: &Self) -> Self {
         let mut r = Self::zero();
@@ -109,15 +91,12 @@ impl Poly {
         r
     }
 
-    /// Subtract another polynomial in place: self -= other.
     pub fn sub_assign(&mut self, other: &Self) {
         for i in 0..N {
             self.coeffs[i] -= other.coeffs[i];
         }
     }
 
-    /// Pointwise multiplication in NTT domain: r = a * b.
-    /// Both inputs must be in NTT form.
     #[must_use]
     pub fn pointwise_mul(&self, other: &Self) -> Self {
         let mut r = Self::zero();
@@ -136,9 +115,7 @@ impl Poly {
         }
     }
 
-    /// Pointwise multiply and accumulate: self += a * b (in NTT domain).
     pub fn pointwise_mul_acc(&mut self, a: &Self, b: &Self) {
-        // Try SIMD optimized path (safe wrapper handles unsafe internally)
         #[cfg(feature = "simd")]
         {
             if crate::simd::pointwise_mul_acc(&mut self.coeffs, &a.coeffs, &b.coeffs) {
@@ -146,47 +123,29 @@ impl Poly {
             }
         }
 
-        // Scalar fallback
         for i in 0..N {
             self.coeffs[i] += montgomery_mul(a.coeffs[i], b.coeffs[i]);
         }
     }
 
-    /// Shift coefficients left by d bits: self = self << d.
     pub fn shift_left(&mut self, d: u32) {
         for c in &mut self.coeffs {
             *c <<= d;
         }
     }
 
-    /// Check if infinity norm is less than bound.
-    /// Returns true if all |coeffs[i]| < bound.
-    ///
-    /// This function is constant-time to prevent timing side-channels
-    /// when checking secret-dependent polynomials.
-    ///
-    /// Handles both reduced coefficients in [0, Q-1] and centered
-    /// coefficients that may be negative.
     pub fn check_norm(&self, bound: i32) -> bool {
         bool::from(self.check_norm_ct(bound))
     }
 
-    /// Check infinity norm of all coefficients (constant-time, returns Choice).
-    ///
-    /// Returns `Choice(1)` if all coefficients have |c| < bound, `Choice(0)` otherwise.
-    /// This keeps the result in `Choice` form so callers can decide when (or whether)
-    /// to convert to `bool` (e.g., via [`check_norm`](Self::check_norm)).
-    ///
-    /// Non-positive bounds always return `Choice(0)` (fail).
     pub(crate) fn check_norm_ct(&self, bound: i32) -> subtle::Choice {
         use subtle::ConstantTimeEq;
         if bound <= 0 {
             return subtle::Choice::from(0u8);
         }
 
-        // Scan every coefficient. For nonnegative reduced representatives above
-        // Q/2 take Q-c, otherwise use the unsigned magnitude (including MIN).
-        // OR the borrow bits before crossing subtle's optimization barrier.
+        // Accepts reduced and centered coefficients: above Q/2 the magnitude is
+        // Q - c. Only the combined borrow bit crosses subtle's barrier.
         let limit = (bound - 1) as u64;
         let mut failures = 0u64;
         for &c in &self.coeffs {
@@ -198,7 +157,6 @@ impl Poly {
         (failures >> 63).ct_eq(&0)
     }
 
-    /// Compute the infinity norm max |coeffs[i]|.
     pub fn norm_inf(&self) -> i32 {
         let mut max = 0;
         for &c in &self.coeffs {
@@ -302,18 +260,14 @@ mod tests {
 
     #[test]
     fn test_poly_check_norm_reduced_form() {
-        // Coefficients in reduced form [0, Q-1] where values > (Q-1)/2
-        // represent negative numbers in centered form.
         let mut p = Poly::zero();
 
-        // Q - 50 represents -50 in centered form, so |c| = 50
         p.coeffs[0] = Q - 50;
         assert!(p.check_norm(51));
         assert!(!p.check_norm(50));
 
-        // Test with failing coefficient in non-first position
         let mut p2 = Poly::zero();
-        p2.coeffs[200] = Q - 1; // represents -1, |c| = 1
+        p2.coeffs[200] = Q - 1;
         assert!(p2.check_norm(2));
         assert!(!p2.check_norm(1));
     }
@@ -321,12 +275,10 @@ mod tests {
     #[test]
     fn test_poly_check_norm_non_positive_bound() {
         let p = Poly::zero();
-        // bound <= 0 should always fail (no coefficient can satisfy |c| < 0)
         assert!(!p.check_norm(0));
         assert!(!p.check_norm(-1));
         assert!(!p.check_norm(i32::MIN));
 
-        // check_norm_ct should agree
         assert!(!bool::from(p.check_norm_ct(0)));
         assert!(!bool::from(p.check_norm_ct(-1)));
     }
@@ -336,7 +288,7 @@ mod tests {
         let mut p = Poly::zero();
         p.coeffs[0] = 50;
         p.coeffs[100] = 200;
-        p.coeffs[200] = Q - 100; // This is -100 in centered form
+        p.coeffs[200] = Q - 100;
 
         let norm = p.norm_inf();
         assert_eq!(norm, 200);

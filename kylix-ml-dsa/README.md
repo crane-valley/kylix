@@ -52,12 +52,53 @@ assert!(MlDsa65::verify(&pk, message, &signature).is_ok());
 
 `Signer::sign` uses the deterministic variant of FIPS 204 (`rnd = 0`, 32 zero bytes), so signing the same message with the same key always yields the same signature. Unlike the hedged (randomized) signing default in FIPS 204, deterministic signing gives up extra protection against fault-injection and some side-channel attacks; hedged signing and context strings are not available in the public API (tracked in PLANS.md).
 
+### Keeping the seed
+
+`keygen` returns only the expanded keys. To store the 32-byte seed instead,
+generate it first and expand it when needed. The seed is wiped on drop and
+cannot be recovered from an expanded signing key.
+
+```rust
+use kylix_ml_dsa::{MlDsa65, Seed};
+
+let seed = Seed::generate(&mut rand::rng());
+let (sk, pk) = MlDsa65::keygen_from_seed(&seed);
+
+let restored = Seed::from_bytes(seed.as_bytes()).unwrap();
+assert_eq!(MlDsa65::keygen_from_seed(&restored).1.as_bytes(), pk.as_bytes());
+assert_eq!(sk.verification_key().unwrap().as_bytes(), pk.as_bytes());
+```
+
+`verification_key` recomputes the public key at about the cost of `keygen`. It
+returns `Error::EncodingError` if the secret vectors, `t0` and `tr` are not
+consistent. It cannot check the signing seed `K`.
+
+### Repeated signing
+
+Prepare a signing key once to reuse its public matrix across signatures:
+
+```rust
+use kylix_ml_dsa::{MlDsa65, Signer};
+
+let (sk, pk) = MlDsa65::keygen(&mut rand::rng()).unwrap();
+let prepared = sk.prepare().unwrap();
+let signature = prepared.sign(b"message").unwrap();
+assert_eq!(signature.as_bytes(), MlDsa65::sign(&sk, b"message").unwrap().as_bytes());
+assert!(MlDsa65::verify(&pk, b"message", &signature).is_ok());
+```
+
+The prepared key borrows the signing key and holds the matrix on the heap (16,
+30 or 56 KiB for ML-DSA-44, 65 or 87). Secret polynomials and masks are unpacked
+or generated again for each signature. `prepare` does not validate the contents
+of an imported signing key.
+
 ### Incremental signing and verification
 
 For ML-DSA-44, ML-DSA-65 and ML-DSA-87, feed the original message bytes to
 `update`. This is pure ML-DSA with the same empty context and deterministic
 signatures as `Signer::sign`. Chunk boundaries and empty chunks have no effect.
 Both contexts borrow their key. Verification also borrows the signature.
+Prepared keys offer the same `signing_context`.
 Memory use is independent of the message size.
 
 ```rust
@@ -83,12 +124,16 @@ authenticates the message. On a read error, drop the context without calling
 Pre-expand the verification key for faster repeated verification with the same public key:
 
 ```rust
+use kylix_ml_dsa::{MlDsa65, Signer};
+
+let (sk, pk) = MlDsa65::keygen(&mut rand::rng()).unwrap();
+
 // One-time expansion (~68 µs)
 let expanded = pk.expand().unwrap();
 
 // Fast verification (~38 µs vs ~101 µs regular)
-// messages_and_signatures: your iterator of (message, signature) pairs
-for (msg, sig) in messages_and_signatures {
+for msg in [b"first", b"other"] {
+    let sig = MlDsa65::sign(&sk, msg).unwrap();
     MlDsa65::verify_expanded(&expanded, msg, &sig).unwrap();
 }
 ```
@@ -98,14 +143,15 @@ Break-even at 2 verifications with the same key.
 ### Serialization
 
 ```rust
-let sk_bytes = sk.as_bytes();
-let pk_bytes = pk.as_bytes();
-let sig_bytes = signature.as_bytes();
+use kylix_ml_dsa::ml_dsa_65::{Signature, SigningKey, VerificationKey};
+use kylix_ml_dsa::{MlDsa65, Signer};
 
-use kylix_ml_dsa::ml_dsa_65::{SigningKey, VerificationKey, Signature};
-let sk = SigningKey::from_bytes(sk_bytes).unwrap();
-let pk = VerificationKey::from_bytes(pk_bytes).unwrap();
-let sig = Signature::from_bytes(sig_bytes).unwrap();
+let (sk, pk) = MlDsa65::keygen(&mut rand::rng()).unwrap();
+let sig = MlDsa65::sign(&sk, b"message").unwrap();
+
+let sk = SigningKey::from_bytes(sk.as_bytes()).unwrap();
+let pk = VerificationKey::from_bytes(pk.as_bytes()).unwrap();
+let sig = Signature::from_bytes(sig.as_bytes()).unwrap();
 ```
 
 ## Parameter Sets

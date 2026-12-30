@@ -1,13 +1,4 @@
-// Skip compilation entirely when no variant features are enabled
-// (e.g., --no-default-features), since all test functions are feature-gated.
 #![cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
-
-//! NIST ACVP (Automated Cryptographic Validation Protocol) tests for ML-DSA.
-//!
-//! These tests use official NIST test vectors from:
-//! https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files
-//!
-//! These tests are skipped when a partial source archive omits the vectors.
 
 use kylix_test_util::acvp::{
     hex_decode, load_json, AcvpFile, ExpectedGroup, KeyGenExpected, SeedRng, SigVerExpected,
@@ -17,13 +8,10 @@ use kylix_test_util::skip_if_no_vectors;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-/// ACVP prompt file structure for KeyGen
 type AcvpKeyGenPromptFile = AcvpFile<KeyGenPromptGroup>;
 
-/// ACVP expected results file structure for KeyGen
 type AcvpKeyGenExpectedFile = AcvpFile<ExpectedGroup<KeyGenExpected>>;
 
-/// KeyGen test group in prompt file
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct KeyGenPromptGroup {
@@ -32,7 +20,6 @@ struct KeyGenPromptGroup {
     tests: Vec<KeyGenPrompt>,
 }
 
-/// KeyGen prompt test case
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct KeyGenPrompt {
@@ -40,13 +27,10 @@ struct KeyGenPrompt {
     seed: String,
 }
 
-/// ACVP prompt file structure for SigVer
 type AcvpSigVerPromptFile = AcvpFile<SigVerPromptGroup>;
 
-/// ACVP expected results file structure for SigVer
 type AcvpSigVerExpectedFile = AcvpFile<ExpectedGroup<SigVerExpected>>;
 
-/// SigVer test group in prompt file
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SigVerPromptGroup {
@@ -60,13 +44,10 @@ struct SigVerPromptGroup {
     tests: Vec<serde_json::Value>,
 }
 
-/// ACVP prompt file structure for SigGen
 type AcvpSigGenPromptFile = AcvpFile<SigGenPromptGroup>;
 
-/// ACVP expected results file structure for SigGen
 type AcvpSigGenExpectedFile = AcvpFile<ExpectedGroup<SigGenExpected>>;
 
-/// SigGen test group in prompt file
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SigGenPromptGroup {
@@ -81,7 +62,6 @@ struct SigGenPromptGroup {
     tests: Vec<serde_json::Value>,
 }
 
-/// Per-case signer input; which fields are present depends on the group.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MessageFields {
@@ -111,7 +91,6 @@ struct SigVerPrompt {
     input: MessageFields,
 }
 
-/// SigGen expected result
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SigGenExpected {
@@ -143,10 +122,6 @@ fn load_siggen_expected_file(path: &str) -> AcvpSigGenExpectedFile {
     load_json(path)
 }
 
-// ============================================================================
-// KeyGen Tests
-// ============================================================================
-
 fn keygen_cases<'a>(
     prompt: &'a KeyGenPromptGroup,
     expected: &'a ExpectedGroup<KeyGenExpected>,
@@ -157,7 +132,6 @@ fn keygen_cases<'a>(
         "KeyGen tgId={}: prompt/expected test count mismatch",
         prompt.tg_id
     );
-    // Check the pinned group size too, so truncating both files cannot pass.
     assert_eq!(
         prompt.tests.len(),
         25,
@@ -332,10 +306,6 @@ mod keygen_87 {
     }
 }
 
-// ============================================================================
-// SigVer Tests
-// ============================================================================
-
 #[cfg(feature = "ml-dsa-44")]
 mod sigver_44 {
     use super::*;
@@ -348,8 +318,6 @@ mod sigver_44 {
         let prompt_file = load_sigver_prompt_file("tests/acvp/sigver_prompt.json");
         let expected_file = load_sigver_expected_file("tests/acvp/sigver_expected.json");
 
-        // Find internal interface test groups with message (not mu)
-        // These match our current implementation which uses raw message input
         let prompt_groups: Vec<_> = prompt_file
             .test_groups
             .iter()
@@ -521,15 +489,6 @@ mod sigver_87 {
     }
 }
 
-// ============================================================================
-// SigGen / SigVer over every ACVP group
-//
-// FIPS 204 reduces every signature interface to Sign_internal/Verify_internal:
-// the external pure and preHash interfaces pass M' (Algorithms 2-5), and the
-// externalMu groups pass mu itself. The harness builds that input per group,
-// so each group in the vector files runs; unknown group shapes panic.
-// ============================================================================
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum GroupKind {
     Internal,
@@ -576,8 +535,6 @@ where
     out
 }
 
-/// Last byte of the DER OID 2.16.840.1.101.3.4.2.x and PH(M) per FIPS 204
-/// Algorithm 4.
 fn pre_hash(hash_alg: &str, msg: &[u8]) -> (u8, Vec<u8>) {
     match hash_alg {
         "SHA2-256" => (0x01, fixed_digest::<sha2::Sha256>(msg)),
@@ -627,10 +584,6 @@ fn internal_input(kind: GroupKind, fields: &MessageFields) -> InternalInput {
     }
 }
 
-/// Drive every ACVP SigGen group for one parameter set.
-///
-/// `expected_groups` / `expected_cases` pin the vector-selection result so a
-/// loader that silently matches nothing (or drops groups) fails the test.
 fn run_acvp_siggen<
     const K: usize,
     const L: usize,
@@ -683,7 +636,6 @@ fn run_acvp_siggen<
                 });
 
             let sk = hex_decode(&prompt.sk);
-            // The deterministic variant of ML-DSA.Sign_internal uses rnd = 0^32.
             let rnd: [u8; 32] = if group.deterministic {
                 [0u8; 32]
             } else {
@@ -792,13 +744,6 @@ fn test_acvp_siggen_ml_dsa_87() {
     );
 }
 
-/// Drive every ACVP SigVer group for one parameter set through plain
-/// verification, and every group with a message through the pre-expanded
-/// entry point as well (it has no external-mu variant).
-///
-/// Pins that ml_dsa_verify_expanded agrees with ml_dsa_verify AND with the
-/// ACVP expected result, including the invalid cases (malformed hints,
-/// non-canonical encodings, out-of-range z).
 fn run_expanded_verify_equivalence<
     const K: usize,
     const L: usize,
@@ -907,8 +852,6 @@ fn run_expanded_verify_equivalence<
                             );
                         }
                         None => {
-                            // A public key the expanded path refuses to parse must also
-                            // be rejected by the plain path.
                             assert!(
                                 !plain,
                                 "{} SigVer tgId={} tcId={}: plain verify accepted a pk the expanded path rejects",

@@ -1,10 +1,3 @@
-//! Fuzz target for ML-DSA verification.
-//!
-//! This fuzzer tests that Verify:
-//! 1. Correctly rejects invalid signatures
-//! 2. Does not panic on malformed inputs
-//! 3. Handles corrupted signatures gracefully
-
 #![no_main]
 
 use arbitrary::Arbitrary;
@@ -23,23 +16,18 @@ struct VerifyInput {
 
 #[derive(Debug, Arbitrary)]
 enum CorruptionType {
-    // Corrupt a single byte at the given position
     CorruptSignature { position: usize, xor_value: u8 },
-    // Corrupt the message
     CorruptMessage { position: usize, xor_value: u8 },
-    // Use a random signature
     RandomSignature { random_sig: Vec<u8> },
 }
 
 fuzz_target!(|input: VerifyInput| {
-    // Limit message size
     if input.message.len() > 10000 {
         return;
     }
 
     match input.variant % 3 {
         0 => {
-            // ML-DSA-44
             use kylix_ml_dsa::params::ml_dsa_44::*;
 
             let (sk, pk) = ml_dsa_keygen::<K, L, ETA>(&input.seed);
@@ -54,7 +42,6 @@ fuzz_target!(|input: VerifyInput| {
 
                 match &input.corruption {
                     None => {
-                        // Valid signature should verify
                         let result =
                             ml_dsa_verify::<K, L, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
                                 &pk, &msg, &sig,
@@ -67,7 +54,6 @@ fuzz_target!(|input: VerifyInput| {
                     }) => {
                         if *position < sig.len() && *xor_value != 0 {
                             sig[*position] ^= xor_value;
-                            // Corrupted signature should fail (most of the time)
                             let _ = ml_dsa_verify::<
                                 K,
                                 L,
@@ -117,7 +103,6 @@ fuzz_target!(|input: VerifyInput| {
             }
         }
         1 => {
-            // ML-DSA-65
             use kylix_ml_dsa::params::ml_dsa_65::*;
 
             let (sk, pk) = ml_dsa_keygen::<K, L, ETA>(&input.seed);
@@ -193,7 +178,6 @@ fuzz_target!(|input: VerifyInput| {
             }
         }
         _ => {
-            // ML-DSA-87
             use kylix_ml_dsa::params::ml_dsa_87::*;
 
             let (sk, pk) = ml_dsa_keygen::<K, L, ETA>(&input.seed);
