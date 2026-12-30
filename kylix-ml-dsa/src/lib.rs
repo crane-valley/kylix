@@ -27,8 +27,12 @@
 //!
 //! assert!(MlDsa65::verify(&pk, message, &signature).is_ok());
 //!
+//! // Reuse the public matrix across signatures made with this key.
+//! let prepared: kylix_ml_dsa::ml_dsa_65::PreparedSigningKey<'_> = sk.prepare().unwrap();
+//! assert_eq!(prepared.sign(message).unwrap().as_bytes(), signature.as_bytes());
+//!
 //! // The chunk boundaries need not match between signing and verification.
-//! let mut signing = sk.signing_context();
+//! let mut signing = prepared.signing_context();
 //! for chunk in message.chunks(5) {
 //!     signing.update(chunk);
 //! }

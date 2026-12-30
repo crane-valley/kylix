@@ -2,6 +2,11 @@
 //!
 //! Implements KeyGen, Sign, Verify per FIPS 204.
 
+#[cfg(all(
+    not(feature = "std"),
+    any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87")
+))]
+use alloc::boxed::Box;
 #[cfg(not(feature = "std"))]
 use alloc::{vec, vec::Vec};
 
@@ -672,6 +677,15 @@ pub(crate) fn expand_s_into<const K: usize, const L: usize, const ETA: usize>(
 // ML-DSA.KeyGen (Algorithm 1)
 // ---------------------------------------------------------------------------
 
+const fn packed_eta_bytes<const ETA: usize>() -> usize {
+    let () = EtaCheck::<ETA>::SUPPORTED;
+    if ETA == 2 {
+        96
+    } else {
+        128
+    }
+}
+
 /// ML-DSA Key Generation (Algorithm 1 - ML-DSA.KeyGen_internal)
 ///
 /// Returns (sk, pk) where:
@@ -680,7 +694,7 @@ pub(crate) fn expand_s_into<const K: usize, const L: usize, const ETA: usize>(
 pub fn ml_dsa_keygen<const K: usize, const L: usize, const ETA: usize>(
     xi: &[u8; 32],
 ) -> (Vec<u8>, Vec<u8>) {
-    let eta_bytes = if ETA == 2 { 96 } else { 128 };
+    let eta_bytes = packed_eta_bytes::<ETA>();
     let mut sk = vec![0u8; 32 + 32 + 64 + (L + K) * eta_bytes + K * 416];
     let mut pk = vec![0u8; 32 + K * 320];
     ml_dsa_keygen_into::<K, L, ETA>(xi, &mut sk, &mut pk);
@@ -692,7 +706,7 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     sk: &mut [u8],
     pk: &mut [u8],
 ) {
-    let eta_bytes = if ETA == 2 { 96 } else { 128 };
+    let eta_bytes = packed_eta_bytes::<ETA>();
 
     // Checked before the first write so a wrong-sized buffer cannot panic
     // with key bytes already in it.
@@ -809,7 +823,7 @@ pub fn ml_dsa_sign<
     rnd: &[u8; 32],
 ) -> Option<Vec<u8>> {
     sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
-        sk,
+        &SigningInput::Encoded(sk),
         |tr| hash_message_parts(tr, &[], message),
         rnd,
         |len| vec![0; len],
@@ -836,7 +850,7 @@ pub fn ml_dsa_sign_mu<
     rnd: &[u8; 32],
 ) -> Option<Vec<u8>> {
     sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
-        sk,
+        &SigningInput::Encoded(sk),
         |_| *mu,
         rnd,
         |len| vec![0; len],
@@ -848,6 +862,76 @@ pub fn ml_dsa_sign_mu<
 pub(crate) fn signing_key_tr<const LEN: usize>(sk: &[u8; LEN]) -> &[u8; 64] {
     const { assert!(LEN >= 128) };
     sk[64..128].try_into().expect("fixed-size tr field")
+}
+
+/// Borrow the encoded fields without unpacking any secret polynomials.
+struct SigningKeyParts<'a> {
+    rho: &'a [u8; 32],
+    key: &'a [u8; 32],
+    tr: &'a [u8; 64],
+    s1: &'a [u8],
+    s2: &'a [u8],
+    t0: &'a [u8],
+}
+
+impl<'a> SigningKeyParts<'a> {
+    fn parse<const K: usize, const L: usize, const ETA: usize>(sk: &'a [u8]) -> Option<Self> {
+        let eta_bytes = packed_eta_bytes::<ETA>();
+        let (header, polys) = sk.split_first_chunk::<128>()?;
+        let (s1, rest) = polys.split_at_checked(L * eta_bytes)?;
+        let (s2, t0) = rest.split_at_checked(K * eta_bytes)?;
+        if t0.len() != K * 416 {
+            return None;
+        }
+        let (rho, rest) = header.split_first_chunk::<32>()?;
+        Some(Self {
+            rho,
+            key: rest.first_chunk()?,
+            tr: signing_key_tr(header),
+            s1,
+            s2,
+            t0,
+        })
+    }
+}
+
+fn unpack_eta_vec<const ETA: usize>(bytes: &[u8], out: &mut [Poly]) {
+    let stride = packed_eta_bytes::<ETA>();
+    debug_assert_eq!(bytes.len(), out.len() * stride);
+    for (chunk, poly) in bytes.chunks_exact(stride).zip(out) {
+        if ETA == 2 {
+            unpack_eta2(chunk, poly);
+        } else {
+            unpack_eta4(chunk, poly);
+        }
+    }
+}
+
+// Keep the matrix and the encoded key it came from inseparable at every entry point.
+#[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+pub(crate) struct PreparedSigning<'a, const K: usize, const L: usize, const ETA: usize> {
+    parts: SigningKeyParts<'a>,
+    matrix: Box<Matrix<K, L>>,
+}
+
+#[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+impl<'a, const K: usize, const L: usize, const ETA: usize> PreparedSigning<'a, K, L, ETA> {
+    pub(crate) fn new(sk: &'a [u8]) -> Option<Self> {
+        let parts = SigningKeyParts::parse::<K, L, ETA>(sk)?;
+        let mut matrix = Box::new(Matrix::zero());
+        expand_a_into(parts.rho, &mut matrix);
+        Some(Self { parts, matrix })
+    }
+
+    pub(crate) fn tr(&self) -> &[u8; 64] {
+        self.parts.tr
+    }
+}
+
+pub(crate) enum SigningInput<'a, const K: usize, const L: usize, const ETA: usize> {
+    Encoded(&'a [u8]),
+    #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+    Prepared(&'a PreparedSigning<'a, K, L, ETA>),
 }
 
 /// After checking the key length, request exactly the encoded signature length from `output`.
@@ -865,81 +949,86 @@ pub(crate) fn sign_internal<
     const C_TILDE_BYTES: usize,
     S: AsMut<[u8]>,
 >(
-    sk: &[u8],
+    input: &SigningInput<'_, K, L, ETA>,
     mu_from_tr: impl FnOnce(&[u8; 64]) -> [u8; 64],
     rnd: &[u8; 32],
     output: impl FnOnce(usize) -> S,
 ) -> Option<S> {
-    let () = EtaCheck::<ETA>::SUPPORTED;
     let () = Gamma1Check::<GAMMA1>::SUPPORTED;
     let () = Gamma2Check::<GAMMA2>::SUPPORTED;
 
-    let eta_bytes = if ETA == 2 { 96 } else { 128 };
-    let expected_sk_len = 32 + 32 + 64 + L * eta_bytes + K * eta_bytes + K * 416;
-
-    if sk.len() != expected_sk_len {
-        return None;
-    }
-
-    let (gamma1_bits, z_bytes, sig_len) = signature_layout::<K, L, GAMMA1, OMEGA, C_TILDE_BYTES>();
+    let decoded;
+    let (parts, matrix) = match input {
+        SigningInput::Encoded(sk) => {
+            decoded = SigningKeyParts::parse::<K, L, ETA>(sk)?;
+            (&decoded, None)
+        }
+        #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+        SigningInput::Prepared(prepared) => (&prepared.parts, Some(prepared.matrix.as_ref())),
+    };
+    let (_, _, sig_len) = signature_layout::<K, L, GAMMA1, OMEGA, C_TILDE_BYTES>();
     let mut signature = output(sig_len);
     let sig = signature.as_mut();
     if sig.len() != sig_len {
         return None;
     }
+    let mu = mu_from_tr(parts.tr);
+    let mut sign = |a: &Matrix<K, L>| {
+        sign_with_matrix::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+            parts, a, &mu, rnd, sig,
+        )
+    };
+    match matrix {
+        Some(a) => sign(a),
+        None => with_signing_matrix(parts.rho, sign),
+    }?;
+    Some(signature)
+}
+
+// Keep the one-shot matrix (up to 56 KiB) out of the prepared call's stack frame.
+#[inline(never)]
+fn with_signing_matrix<const K: usize, const L: usize>(
+    rho: &[u8; 32],
+    sign: impl FnOnce(&Matrix<K, L>) -> Option<()>,
+) -> Option<()> {
+    let mut a = Matrix::zero();
+    expand_a_into(rho, &mut a);
+    sign(&a)
+}
+
+fn sign_with_matrix<
+    const K: usize,
+    const L: usize,
+    const ETA: usize,
+    const BETA: i32,
+    const GAMMA1: i32,
+    const GAMMA2: i32,
+    const TAU: usize,
+    const OMEGA: usize,
+    const C_TILDE_BYTES: usize,
+>(
+    sk: &SigningKeyParts<'_>,
+    a: &Matrix<K, L>,
+    mu: &[u8; 64],
+    rnd: &[u8; 32],
+    sig: &mut [u8],
+) -> Option<()> {
+    let (gamma1_bits, z_bytes, _) = signature_layout::<K, L, GAMMA1, OMEGA, C_TILDE_BYTES>();
     let (challenge, rest) = sig.split_at_mut(C_TILDE_BYTES);
     let (packed, hints) = rest.split_at_mut(L * z_bytes);
 
-    // Parse secret key
-    let rho = &sk[0..32];
-    let key_k = &sk[32..64];
-    let tr = signing_key_tr(sk.first_chunk::<128>()?);
-
-    let s1_start = 128;
-    let s2_start = s1_start + L * eta_bytes;
-    let t0_start = s2_start + K * eta_bytes;
-
-    // Unpack s1
     let mut s1 = Zeroizing::new(PolyVecL::<L>::zero());
-    for i in 0..L {
-        let offset = s1_start + i * eta_bytes;
-        if ETA == 2 {
-            unpack_eta2(&sk[offset..offset + eta_bytes], &mut s1.polys[i]);
-        } else {
-            unpack_eta4(&sk[offset..offset + eta_bytes], &mut s1.polys[i]);
-        }
-    }
-
-    // Unpack s2
     let mut s2 = Zeroizing::new(PolyVecK::<K>::zero());
-    for i in 0..K {
-        let offset = s2_start + i * eta_bytes;
-        if ETA == 2 {
-            unpack_eta2(&sk[offset..offset + eta_bytes], &mut s2.polys[i]);
-        } else {
-            unpack_eta4(&sk[offset..offset + eta_bytes], &mut s2.polys[i]);
-        }
-    }
-
-    // Unpack t0
     let mut t0 = Zeroizing::new(PolyVecK::<K>::zero());
-    for i in 0..K {
-        let offset = t0_start + i * 416;
-        unpack_t0(&sk[offset..offset + 416], &mut t0.polys[i]);
+    unpack_eta_vec::<ETA>(sk.s1, &mut s1.polys);
+    unpack_eta_vec::<ETA>(sk.s2, &mut s2.polys);
+    for (chunk, poly) in sk.t0.chunks_exact(416).zip(&mut t0.polys) {
+        unpack_t0(chunk, poly);
     }
-
-    // Expand A
-    let mut rho_arr = [0u8; 32];
-    rho_arr.copy_from_slice(rho);
-    let mut a = Matrix::<K, L>::zero();
-    expand_a_into(&rho_arr, &mut a);
-
-    let mu = mu_from_tr(tr);
 
     // Compute rho'' = H(K || rnd || mu)
-    // Use h3 directly to avoid heap allocation with secret key material
     let mut rho_prime = Zeroizing::new([0u8; 64]);
-    crate::hash::h3(key_k, rnd, &mu, &mut *rho_prime);
+    crate::hash::h3(sk.key, rnd, mu, &mut *rho_prime);
 
     // NTT of s1, s2, t0
     s1.ntt();
@@ -1020,7 +1109,7 @@ pub(crate) fn sign_internal<
         }
 
         let mut c_tilde_full = Zeroizing::new([0u8; 64]); // Full hash output
-        h2(&mu, &w1_encoded, &mut *c_tilde_full);
+        h2(mu, &w1_encoded, &mut *c_tilde_full);
         let c_tilde = &c_tilde_full[..C_TILDE_BYTES];
 
         // c = SampleInBall(c_tilde)
@@ -1083,7 +1172,7 @@ pub(crate) fn sign_internal<
 
         challenge.copy_from_slice(c_tilde);
         encode_z(z, packed, gamma1_bits);
-        return Some(signature);
+        return Some(());
     }
 }
 
@@ -1436,36 +1525,46 @@ mod tests {
 
     #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
     #[test]
-    fn test_sign_rejects_short_secret_key() {
+    fn test_sign_rejects_incorrect_key_lengths_before_hashing_or_allocating() {
         use test_params::{BETA, C_TILDE_BYTES, ETA, GAMMA1, GAMMA2, K, L, OMEGA, TAU};
 
-        let xi = [42u8; 32];
-        let rnd = [7u8; 32];
-        let message = b"test message";
-        let (sk, _) = ml_dsa_keygen::<K, L, ETA>(&xi);
-        let short_sk = &sk[..sk.len() - 1];
-
-        let sig = ml_dsa_sign::<
-            K,
-            L,
-            ETA,
-            { BETA },
-            { GAMMA1 },
-            { GAMMA2 },
-            { TAU },
-            { OMEGA },
-            { C_TILDE_BYTES },
-        >(short_sk, message, &rnd);
-
-        assert!(sig.is_none());
-        let sig =
-            sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, Vec<u8>>(
-                short_sk,
-                |_| [0; 64],
-                &rnd,
+        let len = test_params::SK_BYTES;
+        let bytes = vec![0; len + 1];
+        for size in [
+            0,
+            127,
+            128,
+            128 + L * packed_eta_bytes::<ETA>(),
+            len - 1,
+            len + 1,
+        ] {
+            let sk = &bytes[..size];
+            assert!(PreparedSigning::<K, L, ETA>::new(sk).is_none());
+            assert!(
+                ml_dsa_sign::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
+                    sk, b"test", &[0; 32],
+                )
+                .is_none()
+            );
+            let sig = sign_internal::<
+                K,
+                L,
+                ETA,
+                BETA,
+                GAMMA1,
+                GAMMA2,
+                TAU,
+                OMEGA,
+                C_TILDE_BYTES,
+                Vec<u8>,
+            >(
+                &SigningInput::Encoded(sk),
+                |_| unreachable!("invalid keys must not hash the message"),
+                &[0; 32],
                 |_| unreachable!("invalid keys must not request signature storage"),
             );
-        assert!(sig.is_none());
+            assert!(sig.is_none());
+        }
     }
 
     #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
@@ -1477,7 +1576,7 @@ mod tests {
         for len in [SIG_BYTES - 1, SIG_BYTES + 1] {
             let mut out = vec![0xa5; len];
             let sig = sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
-                &sk,
+                &SigningInput::Encoded(&sk),
                 |_| unreachable!("invalid storage must be rejected before hashing"),
                 &[0; 32],
                 |requested| {
@@ -1654,7 +1753,7 @@ mod tests {
         xi[..2].copy_from_slice(&xi_prefix);
         let (sk, _) = ml_dsa_keygen::<K, L, ETA>(&xi);
         let sig = sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
-            &sk,
+            &SigningInput::Encoded(&sk),
             |tr| hash_message_parts(tr, &[0, 0], message),
             &[0; 32],
             // Nonzero storage checks that accepted hints include canonical zero padding.
