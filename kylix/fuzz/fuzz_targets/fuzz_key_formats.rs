@@ -9,11 +9,13 @@
 //!
 //! Each file is read both as a private and as a public key. An accepted key must
 //! survive being written and read again, and RustCrypto `pkcs8` must accept the
-//! same DER and find the same fields in it.
+//! same DER and find the same fields in it. A PEM block must give the same result
+//! as the DER that RustCrypto `base64ct` finds in it.
 
 #![no_main]
 
-use kylix_pqc::keys::{Algorithm, PrivateKey, PublicKey};
+use base64ct::{Base64, Encoding};
+use kylix_pqc::keys::{Algorithm, Error, PrivateKey, PublicKey};
 use libfuzzer_sys::fuzz_target;
 use pkcs8::{PrivateKeyInfoRef, SubjectPublicKeyInfoRef};
 
@@ -58,7 +60,9 @@ fn valid_file(algorithm: Algorithm, form: u8) -> Vec<u8> {
     info.extend(identifier);
     info.extend(tlv(OCTET_STRING, &field));
     if form & 8 != 0 {
-        info.extend([0xa0, 0x09, 0x30, 0x07, 0x06, 0x01, 0x2a, 0x31, 0x02, 0x05, 0x00]);
+        info.extend([
+            0xa0, 0x09, 0x30, 0x07, 0x06, 0x01, 0x2a, 0x31, 0x02, 0x05, 0x00,
+        ]);
     }
     if with_public_key {
         let bits = [&[0], key.public_key().as_bytes()].concat();
@@ -87,13 +91,11 @@ fn patched_file(body: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn check_public(file: &[u8]) {
-    let Ok(key) = PublicKey::decode(file) else {
+    let Ok(key) = PublicKey::from_der(file) else {
         return;
     };
     let der = key.to_der();
-    if file.first() == Some(&SEQUENCE) {
-        assert_eq!(der, file, "accepted a second encoding of a public key");
-    }
+    assert_eq!(der, file, "accepted a second encoding of a public key");
     assert_eq!(PublicKey::from_der(&der).as_ref(), Ok(&key));
     assert_eq!(PublicKey::from_pem(&key.to_pem()).as_ref(), Ok(&key));
 
@@ -108,35 +110,41 @@ fn same_key(a: &PrivateKey, b: &PrivateKey) -> bool {
 }
 
 fn check_private(file: &[u8]) {
-    let Ok(key) = PrivateKey::decode(file) else {
+    let Ok(key) = PrivateKey::from_der(file) else {
         return;
     };
     let again = PrivateKey::from_der(&key.to_der()).unwrap();
     assert!(same_key(&key, &again));
-    assert!(same_key(&key, &PrivateKey::from_pem(&key.to_pem()).unwrap()));
+    assert!(same_key(
+        &key,
+        &PrivateKey::from_pem(&key.to_pem()).unwrap()
+    ));
     let expanded = PrivateKey::from_bytes(key.algorithm(), key.as_bytes()).unwrap();
     assert_eq!(expanded.public_key(), key.public_key());
 
-    if file.first() == Some(&SEQUENCE) {
-        let info = PrivateKeyInfoRef::try_from(file).unwrap();
-        assert_eq!(info.algorithm.oid.to_string(), key.algorithm().oid());
-        assert!(info.algorithm.parameters.is_none());
-        if let Some(public) = info.public_key {
-            assert_eq!(public.as_bytes(), Some(key.public_key().as_bytes()));
-        }
-        let field = info.private_key.as_bytes();
-        let expanded = tlv(OCTET_STRING, key.as_bytes());
-        match key.seed() {
-            Some(seed) => assert!(
-                field == tlv(SEED, seed)
-                    || field == tlv(SEQUENCE, &[tlv(OCTET_STRING, seed), expanded].concat())
-            ),
-            None => assert!(
-                field == expanded
-                    || (key.algorithm().seed_size().is_none() && field == key.as_bytes())
-            ),
-        }
+    let info = PrivateKeyInfoRef::try_from(file).unwrap();
+    assert_eq!(info.algorithm.oid.to_string(), key.algorithm().oid());
+    assert!(info.algorithm.parameters.is_none());
+    if let Some(public) = info.public_key {
+        assert_eq!(public.as_bytes(), Some(key.public_key().as_bytes()));
     }
+    let field = info.private_key.as_bytes();
+    let expanded = tlv(OCTET_STRING, key.as_bytes());
+    match key.seed() {
+        Some(seed) => assert!(
+            field == tlv(SEED, seed)
+                || field == tlv(SEQUENCE, &[tlv(OCTET_STRING, seed), expanded].concat())
+        ),
+        None => assert!(
+            field == expanded || (key.algorithm().seed_size().is_none() && field == key.as_bytes())
+        ),
+    }
+}
+
+fn armor(label: &str, body: &[u8]) -> Vec<u8> {
+    let begin = format!("-----BEGIN {label}-----\n");
+    let end = format!("\n-----END {label}-----\n");
+    [begin.as_bytes(), body, end.as_bytes()].concat()
 }
 
 fn check(file: &[u8]) {
@@ -149,12 +157,36 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     match mode % 3 {
-        0 => check(body),
+        0 => {
+            check(body);
+            let _ = PublicKey::decode(body);
+            let _ = PrivateKey::decode(body);
+        }
         1 => {
-            for label in ["PRIVATE KEY", "PUBLIC KEY"] {
-                let begin = format!("-----BEGIN {label}-----\n");
-                let end = format!("\n-----END {label}-----\n");
-                check(&[begin.as_bytes(), body, end.as_bytes()].concat());
+            let symbols: Vec<u8> = body
+                .iter()
+                .copied()
+                .filter(|byte| !b" \t\r\n".contains(byte))
+                .collect();
+            let der = std::str::from_utf8(&symbols)
+                .ok()
+                .and_then(|symbols| Base64::decode_vec(symbols).ok());
+
+            let private = PrivateKey::decode(&armor("PRIVATE KEY", body));
+            let public = PublicKey::decode(&armor("PUBLIC KEY", body));
+            match der {
+                Some(der) => {
+                    check(&der);
+                    assert_eq!(public, PublicKey::from_der(&der));
+                    match (private, PrivateKey::from_der(&der)) {
+                        (Ok(a), Ok(b)) => assert!(same_key(&a, &b)),
+                        (a, b) => assert_eq!(a.err(), b.err()),
+                    }
+                }
+                None => {
+                    assert_eq!(public, Err(Error::InvalidPem));
+                    assert_eq!(private.err(), Some(Error::InvalidPem));
+                }
             }
         }
         _ => {

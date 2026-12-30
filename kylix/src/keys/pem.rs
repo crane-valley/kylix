@@ -13,6 +13,7 @@ const BEGIN: &str = "-----BEGIN ";
 const END: &str = "-----END ";
 const DASHES: &str = "-----";
 const LINE_BYTES: usize = 48;
+const MAX_DECODED_LEN: usize = (4 + 0xffff_usize).next_multiple_of(3);
 
 pub(super) fn is_pem(input: &[u8]) -> bool {
     input.trim_ascii().starts_with(BEGIN.as_bytes())
@@ -50,31 +51,31 @@ pub(super) fn decode(label: &str, text: &[u8]) -> Result<Zeroizing<Vec<u8>>, Err
         .trim_ascii()
         .strip_prefix(BEGIN.as_bytes())
         .ok_or(Error::InvalidPem)?;
-    let label_len = block
-        .windows(DASHES.len())
-        .position(|window| window == DASHES.as_bytes())
+    let header_len = block.iter().position(is_newline).ok_or(Error::InvalidPem)?;
+    let (header, rest) = block.split_at(header_len);
+    let found = header
+        .trim_ascii_end()
+        .strip_suffix(DASHES.as_bytes())
         .ok_or(Error::InvalidPem)?;
-    let (found, rest) = block.split_at(label_len);
     if found != label.as_bytes() {
         return Err(Error::UnexpectedPemLabel);
     }
     let body = rest
-        .strip_prefix(DASHES.as_bytes())
-        .and_then(|rest| rest.strip_suffix(DASHES.as_bytes()))
+        .strip_suffix(DASHES.as_bytes())
         .and_then(|rest| rest.strip_suffix(label.as_bytes()))
         .and_then(|rest| rest.strip_suffix(END.as_bytes()))
+        .filter(|body| body.last().is_some_and(is_newline))
         .ok_or(Error::InvalidPem)?;
-    if ![body.first(), body.last()]
-        .iter()
-        .all(|edge| edge.is_some_and(u8::is_ascii_whitespace))
-    {
-        return Err(Error::InvalidPem);
-    }
     decode_base64(body)
 }
 
+fn is_newline(byte: &u8) -> bool {
+    matches!(byte, b'\r' | b'\n')
+}
+
 fn decode_base64(body: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
-    let mut out = Zeroizing::new(Vec::with_capacity(body.len().div_ceil(4) * 3));
+    let capacity = body.len().div_ceil(4) * 3;
+    let mut out = Zeroizing::new(Vec::with_capacity(capacity.min(MAX_DECODED_LEN)));
     let (mut group, mut symbols, mut padding, mut invalid) = (0u32, 0usize, 0usize, 0i16);
     for byte in body {
         // `subtle` rather than `match`: the compiler may turn a match into range
@@ -97,7 +98,12 @@ fn decode_base64(body: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
         group = group << 6 | u32::from(value as u16 & 0x3f);
         symbols += 1;
         if symbols % 4 == 0 {
-            out.extend_from_slice(&group.to_be_bytes()[1..]);
+            if out.len() == MAX_DECODED_LEN {
+                return Err(Error::InvalidPem);
+            }
+            out.push((group >> 16) as u8);
+            out.push((group >> 8) as u8);
+            out.push(group as u8);
             group = 0;
         }
     }
@@ -108,7 +114,8 @@ fn decode_base64(body: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
             group & 0xf
         }
         (3, 1) => {
-            out.extend_from_slice(&(group >> 2).to_be_bytes()[2..]);
+            out.push((group >> 10) as u8);
+            out.push((group >> 2) as u8);
             group & 0x3
         }
         _ => return Err(Error::InvalidPem),

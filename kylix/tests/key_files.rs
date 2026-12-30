@@ -542,6 +542,7 @@ fn pem_armor_is_strict() {
         pem.replace('\n', "\r\n"),
         format!("\n \t{}\n\n", *pem),
         pem.trim_end().to_owned(),
+        pem.replace("KEY-----\n", "KEY----- \n"),
         armor(&body.concat()),
         armor(&body.concat().replace('A', "A\t \r\n")),
     ] {
@@ -559,6 +560,8 @@ fn pem_armor_is_strict() {
         pem.replace("-----END PRIVATE KEY-----\n", ""),
         pem.replace("END PRIVATE", "END PUBLIC"),
         pem.replace("KEY-----\nM", "KEY-----M"),
+        pem.replace('\n', " "),
+        pem.replacen("KEY-----", "KEY", 1),
         pem.replace("=\n-", "=-"),
         pem.replace("BEGIN PRIVATE", "BEGIN  PRIVATE")
             .replace("BEGIN  ", "begin "),
@@ -568,6 +571,7 @@ fn pem_armor_is_strict() {
         armor(&format!("={symbols}8")),
         armor(&format!("{symbols}\x0c8=")),
         armor(&format!("{symbols}\u{e9}=")),
+        armor(&"A".repeat(0x2_0000)),
     ] {
         assert_eq!(
             PrivateKey::from_pem(&rejected).unwrap_err(),

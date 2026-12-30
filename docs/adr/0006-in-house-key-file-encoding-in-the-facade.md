@@ -78,7 +78,8 @@ of a private key are converted without branches or table lookups.
 The cost is that we maintain a parser of untrusted input. The
 `fuzz_key_formats` target covers it, with RustCrypto `pkcs8` as a second
 opinion: whatever Kylix accepts must also be accepted there with the same
-fields. The fuzz crate is the only place that depends on it.
+fields. PEM bodies are compared with `base64ct` in both directions. The fuzz
+crate is the only place that depends on them.
 
 ### Write the seed, read everything
 
@@ -96,10 +97,11 @@ recomputing `t0` and `tr` for ML-DSA.
 
 A version 1 file must hold a public key and a version 0 file must not, as RFC
 5958 says. OpenSSL 4.1.0 ignores a public key that does not match. Kylix
-rejects it. PKCS#8 attributes are checked for their outer structure, not
-interpreted, and not kept when the key is written again.
+rejects it. PKCS#8 attributes are checked for their outer structure only, as in
+RustCrypto: malformed contents of an attribute are not an error.
+Attributes are not kept when the key is written again.
 
-Not canonical DER, bytes after any structure, algorithm parameters (even
+Otherwise, not canonical DER, bytes after any structure, algorithm parameters (even
 NULL), text around a PEM block, and more than one PEM block are errors. OpenSSL
 is more lenient about trailing data and surrounding text.
 

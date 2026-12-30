@@ -8,7 +8,8 @@ SubjectPublicKeyInfo and PKCS#8 key files.
 - **fuzz_key_formats**: Reads raw bytes, arbitrary text inside a PEM block, and patched
   valid files of all 18 parameter sets, each as a private and as a public key. An accepted
   key must survive being written and read again. RustCrypto `pkcs8` must accept the same
-  DER and find the same fields in it.
+  DER and find the same fields in it, and a PEM block must give the same result as the DER
+  that `base64ct` finds in it.
 
 ## Running
 

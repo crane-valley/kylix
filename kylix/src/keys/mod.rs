@@ -168,17 +168,6 @@ impl PublicKey {
     pub fn to_pem(&self) -> String {
         pem::encode(pem::PUBLIC_KEY, &self.to_der())
     }
-
-    fn require(&self, expected: Algorithm) -> Result<(), Error> {
-        if self.algorithm == expected {
-            Ok(())
-        } else {
-            Err(Error::WrongAlgorithm {
-                expected,
-                actual: self.algorithm,
-            })
-        }
-    }
 }
 
 /// A private key of any parameter set with its public key, wiped on drop.
@@ -279,6 +268,7 @@ impl PrivateKey {
     }
 
     fn from_private_field(algorithm: Algorithm, field: &[u8]) -> Result<Self, Error> {
+        algorithm.backend()?;
         if algorithm.seed_size().is_none() {
             return Self::from_bytes(algorithm, field);
         }

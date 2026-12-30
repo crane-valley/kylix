@@ -124,26 +124,10 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
-#[cfg(all(
-    feature = "keys",
-    any(
-        feature = "ml-kem",
-        feature = "ml-dsa",
-        feature = "slh-dsa",
-        feature = "slh-dsa-sha2"
-    )
-))]
+#[cfg(feature = "keys")]
 extern crate alloc;
 
-#[cfg(all(
-    feature = "keys",
-    any(
-        feature = "ml-kem",
-        feature = "ml-dsa",
-        feature = "slh-dsa",
-        feature = "slh-dsa-sha2"
-    )
-))]
+#[cfg(feature = "keys")]
 pub mod keys;
 
 pub use kylix_core::{Error, Result};

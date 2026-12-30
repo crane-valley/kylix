@@ -1,3 +1,13 @@
+#![cfg_attr(
+    not(any(
+        feature = "ml-kem",
+        feature = "ml-dsa",
+        feature = "slh-dsa",
+        feature = "slh-dsa-sha2"
+    )),
+    allow(unused)
+)]
+
 use alloc::vec::Vec;
 
 use rand_core::CryptoRng;
@@ -27,6 +37,17 @@ pub(super) trait Backend {
     }
 }
 
+fn require(key: &PublicKey, expected: Algorithm) -> Result<(), Error> {
+    if key.algorithm() == expected {
+        Ok(())
+    } else {
+        Err(Error::WrongAlgorithm {
+            expected,
+            actual: key.algorithm(),
+        })
+    }
+}
+
 macro_rules! conversions {
     ($marker:ident, $private:ty, $private_size:expr, $public:ty, $public_size:expr) => {
         const _: () = assert!(
@@ -38,7 +59,7 @@ macro_rules! conversions {
             type Error = Error;
 
             fn try_from(key: &PrivateKey) -> Result<Self, Error> {
-                key.public_key().require(Algorithm::$marker)?;
+                require(key.public_key(), Algorithm::$marker)?;
                 // Cloned out of a wiped temporary: `map_err` would move the key and
                 // leave its first stack copy behind (seen with panic=unwind).
                 match &Self::from_bytes(key.as_bytes()) {
@@ -60,7 +81,7 @@ macro_rules! conversions {
             type Error = Error;
 
             fn try_from(key: &PublicKey) -> Result<Self, Error> {
-                key.require(Algorithm::$marker)?;
+                require(key, Algorithm::$marker)?;
                 Self::from_bytes(key.as_bytes()).map_err(|_| Error::InvalidKey(Algorithm::$marker))
             }
         }
