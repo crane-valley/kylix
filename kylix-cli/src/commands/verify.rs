@@ -60,13 +60,13 @@ pub(crate) fn cmd_verify(
     }
 
     let sig_data = fs::read_to_string(signature).context("Failed to read signature file")?;
-    let sig_bytes = decode_input(
+    let signature = decode_input(
         &sig_data,
         "signature",
         InputFormat::artifact(format),
         &[algo.output_label()],
-    )?
-    .bytes;
+    )?;
+    let sig_bytes = signature.bytes;
 
     if verbose {
         eprintln!("Signature size: {} bytes", sig_bytes.len());
@@ -92,8 +92,16 @@ pub(crate) fn cmd_verify(
         ($module:ident, $scheme:ident) => {{
             let pk = slh_dsa::$module::VerificationKey::from_bytes(&pk_bytes)
                 .map_err(|e| anyhow::anyhow!("Invalid verification key: {:?}", e))?;
-            let sig = slh_dsa::$module::Signature::from_bytes(&sig_bytes)
-                .map_err(|e| anyhow::anyhow!("Invalid signature: {:?}", e))?;
+            let sig = slh_dsa::$module::Signature::from_bytes(&sig_bytes).map_err(|_| {
+                signature.hex_hint.explain(anyhow::anyhow!(
+                    "Signature size {} bytes does not match algorithm {} (expected {} bytes). \
+                     Check that --algo names the parameter set the signature was made with and \
+                     that the signature file is complete.",
+                    sig_bytes.len(),
+                    algo,
+                    algo.info().output_size
+                ))
+            })?;
             let message = fs::read(input).context("Failed to read input file")?;
             (
                 slh_dsa::$scheme::verify(&pk, &message, &sig),

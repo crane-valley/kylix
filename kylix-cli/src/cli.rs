@@ -313,6 +313,14 @@ impl std::fmt::Display for Algorithm {
 
 pub(crate) const KEY_ENCODING_HINT: &str = "If the key file is in a different encoding than the one selected, set --format or --key-format to match it.";
 
+fn ambiguous_slh_dsa_key(size: usize, level: u16) -> anyhow::Error {
+    anyhow::anyhow!(
+        "SLH-DSA key detected ({size} bytes) but small vs fast variant is ambiguous. \
+         Pass the algorithm the key was generated for: --algo slh-dsa-shake-{level}s or \
+         --algo slh-dsa-shake-{level}f (only SHAKE sets are supported)."
+    )
+}
+
 /// Algorithm metadata for size detection and display.
 pub struct AlgorithmInfo {
     pub pub_key_size: usize,
@@ -454,24 +462,9 @@ impl Algorithm {
             MlDsa44::SIGNING_KEY_SIZE => Ok(Algorithm::MlDsa44),
             MlDsa65::SIGNING_KEY_SIZE => Ok(Algorithm::MlDsa65),
             MlDsa87::SIGNING_KEY_SIZE => Ok(Algorithm::MlDsa87),
-            SlhDsaShake128f::SIGNING_KEY_SIZE => bail!(
-                "SLH-DSA key detected ({} bytes) but small vs fast variant is ambiguous. \
-                 Please specify the algorithm explicitly with --algo \
-                 (e.g. --algo slh-dsa-shake-128s or slh-dsa-shake-128f).",
-                size
-            ),
-            SlhDsaShake192f::SIGNING_KEY_SIZE => bail!(
-                "SLH-DSA key detected ({} bytes) but small vs fast variant is ambiguous. \
-                 Please specify the algorithm explicitly with --algo \
-                 (e.g. --algo slh-dsa-shake-192s or slh-dsa-shake-192f).",
-                size
-            ),
-            SlhDsaShake256f::SIGNING_KEY_SIZE => bail!(
-                "SLH-DSA key detected ({} bytes) but small vs fast variant is ambiguous. \
-                 Please specify the algorithm explicitly with --algo \
-                 (e.g. --algo slh-dsa-shake-256s or slh-dsa-shake-256f).",
-                size
-            ),
+            SlhDsaShake128f::SIGNING_KEY_SIZE => Err(ambiguous_slh_dsa_key(size, 128)),
+            SlhDsaShake192f::SIGNING_KEY_SIZE => Err(ambiguous_slh_dsa_key(size, 192)),
+            SlhDsaShake256f::SIGNING_KEY_SIZE => Err(ambiguous_slh_dsa_key(size, 256)),
             _ => bail!(
                 "Unknown signing key size: {} bytes. Expected ML-DSA (2560/4032/4896) or SLH-DSA (64/96/128). {}",
                 size,
@@ -487,24 +480,9 @@ impl Algorithm {
             MlDsa44::VERIFICATION_KEY_SIZE => Ok(Algorithm::MlDsa44),
             MlDsa65::VERIFICATION_KEY_SIZE => Ok(Algorithm::MlDsa65),
             MlDsa87::VERIFICATION_KEY_SIZE => Ok(Algorithm::MlDsa87),
-            SlhDsaShake128f::VERIFICATION_KEY_SIZE => bail!(
-                "SLH-DSA key detected ({} bytes) but small vs fast variant is ambiguous. \
-                 Please specify the algorithm explicitly with --algo \
-                 (e.g. --algo slh-dsa-shake-128s or slh-dsa-shake-128f).",
-                size
-            ),
-            SlhDsaShake192f::VERIFICATION_KEY_SIZE => bail!(
-                "SLH-DSA key detected ({} bytes) but small vs fast variant is ambiguous. \
-                 Please specify the algorithm explicitly with --algo \
-                 (e.g. --algo slh-dsa-shake-192s or slh-dsa-shake-192f).",
-                size
-            ),
-            SlhDsaShake256f::VERIFICATION_KEY_SIZE => bail!(
-                "SLH-DSA key detected ({} bytes) but small vs fast variant is ambiguous. \
-                 Please specify the algorithm explicitly with --algo \
-                 (e.g. --algo slh-dsa-shake-256s or slh-dsa-shake-256f).",
-                size
-            ),
+            SlhDsaShake128f::VERIFICATION_KEY_SIZE => Err(ambiguous_slh_dsa_key(size, 128)),
+            SlhDsaShake192f::VERIFICATION_KEY_SIZE => Err(ambiguous_slh_dsa_key(size, 192)),
+            SlhDsaShake256f::VERIFICATION_KEY_SIZE => Err(ambiguous_slh_dsa_key(size, 256)),
             _ => bail!(
                 "Unknown verification key size: {} bytes. Expected ML-DSA (1312/1952/2592) or SLH-DSA (32/48/64). {}",
                 size,

@@ -91,10 +91,15 @@ echo "hello" > document.txt
 kylix sign --key dsa.sec -i document.txt -o document.sig
 kylix verify --pub dsa.pub -i document.txt -s document.sig
 
-# SLH-DSA requires --algo to distinguish -s/-f variants
+# SLH-DSA requires --algo: the set given to keygen
 kylix sign --key slh.sec --algo slh-dsa-shake-128f -i document.txt -o document.slh.sig
 kylix verify --pub slh.pub --algo slh-dsa-shake-128f -i document.txt -s document.slh.sig
 ```
+
+SLH-DSA key files do not record the parameter set, and the `-s` and `-f`
+sets of one security level have keys of the same size. `sign` checks each
+SLH-DSA signature with the public key stored in the signing key. If they do
+not match, it exits with code 1 and writes no signature.
 
 ML-DSA and SLH-DSA use the pure signature interface defined in FIPS 204
 and FIPS 205 with an empty context string.

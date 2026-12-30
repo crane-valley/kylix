@@ -71,6 +71,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **SLH-DSA parameter-set mix-up**: `kylix sign` now verifies each new
+  SLH-DSA signature with the public key stored in the signing key before
+  writing it. A key of another parameter set with the same key size (`-s`
+  and `-f`, or SHA2 and SHAKE) now fails with exit code 1 and writes no
+  signature. Previously the command exited 0 with a signature that could not
+  be verified. `kylix verify` names both sizes when the length of an SLH-DSA
+  signature does not fit `--algo`, and the error for a missing `--algo` asks
+  for the set the key was generated for.
 - **Input file protection**: Reject signature and ciphertext outputs that refer to an input file, including hard links and symbolic links.
 - **Benchmark selection**: Clarify that `bench` runs ML-KEM and ML-DSA by default and requires `--algo` for SLH-DSA.
 - **Hex-as-base64 key diagnostics**: A hex-encoded key passed with explicit `--format base64` or `--key-format base64` now fails with a message stating that the input looks like hex and which flag to change; key size errors also mention `--format` / `--key-format`.

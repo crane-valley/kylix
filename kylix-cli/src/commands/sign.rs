@@ -124,6 +124,19 @@ pub(crate) fn cmd_sign(
                 .context("Failed to read input file")?;
             let sig = slh_dsa::$scheme::sign(&sk, &message)
                 .map_err(|e| anyhow::anyhow!("Signing failed: {:?}", e))?;
+            // Parameter sets of one security level have equal key sizes and the key bytes do not
+            // name the set. A key of another set signs without an error, but its stored public
+            // key rejects the result.
+            slh_dsa::$scheme::verify(&sk.verification_key(), &message, &sig).map_err(|_| {
+                anyhow::anyhow!(
+                    "The signing key does not match {}: the new signature does not verify with \
+                     the public key stored in the signing key. No signature was written. \
+                     SLH-DSA parameter sets of the same security level have keys of the same \
+                     size, so check that --algo names the set the key was generated for (only \
+                     SHAKE sets are supported) and that the key file is intact.",
+                    algo
+                )
+            })?;
             (sig.as_bytes().to_vec(), message.len() as u64)
         }};
     }

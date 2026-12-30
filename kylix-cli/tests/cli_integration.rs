@@ -512,6 +512,13 @@ mod sign_verify_roundtrip {
 mod slh_dsa_roundtrip {
     use super::*;
 
+    fn ambiguous_128() -> impl Predicate<str> {
+        predicate::str::contains("ambiguous")
+            .and(predicate::str::contains("the key was generated for"))
+            .and(predicate::str::contains("--algo slh-dsa-shake-128s"))
+            .and(predicate::str::contains("--algo slh-dsa-shake-128f"))
+    }
+
     /// Helper function to test SLH-DSA sign/verify roundtrip.
     /// SLH-DSA requires explicit --algo since s/f variants share key sizes.
     fn test_slh_dsa_roundtrip(algo: &str, message: &[u8]) {
@@ -590,7 +597,7 @@ mod slh_dsa_roundtrip {
             .arg(&sig_path)
             .assert()
             .failure()
-            .stderr(predicate::str::contains("ambiguous").and(predicate::str::contains("--algo")));
+            .stderr(ambiguous_128());
     }
 
     #[test]
@@ -632,7 +639,179 @@ mod slh_dsa_roundtrip {
             .arg(&sig_path)
             .assert()
             .failure()
-            .stderr(predicate::str::contains("ambiguous").and(predicate::str::contains("--algo")));
+            .stderr(ambiguous_128());
+    }
+}
+
+mod slh_dsa_parameter_mismatch {
+    use super::*;
+    use std::path::Path;
+
+    const MISMATCH: &str = "The signing key does not match";
+
+    fn setup() -> TempDir {
+        let tmp = TempDir::new().unwrap();
+        fs::write(tmp.path().join("msg"), b"message").unwrap();
+        tmp
+    }
+
+    fn keygen(dir: &Path, algo: &str) {
+        kylix()
+            .args(["keygen", "-a", algo, "-o"])
+            .arg(dir.join("key"))
+            .assert()
+            .success();
+    }
+
+    fn sign(dir: &Path, algo: &str, extra: &[&str]) -> Command {
+        let mut cmd = kylix();
+        cmd.args(["sign", "--algo", algo])
+            .args(extra)
+            .arg("--key")
+            .arg(dir.join("key.sec"))
+            .arg("-i")
+            .arg(dir.join("msg"))
+            .arg("-o")
+            .arg(dir.join("sig"));
+        cmd
+    }
+
+    fn verify(dir: &Path, algo: &str) -> Command {
+        let mut cmd = kylix();
+        cmd.args(["verify", "--algo", algo, "--pub"])
+            .arg(dir.join("key.pub"))
+            .arg("-i")
+            .arg(dir.join("msg"))
+            .arg("-s")
+            .arg(dir.join("sig"));
+        cmd
+    }
+
+    fn assert_refused(mut sign: Command, parameter_set: &str) {
+        sign.assert()
+            .code(1)
+            .stdout(predicate::str::is_empty())
+            .stderr(
+                predicate::str::contains(format!("{MISMATCH} {parameter_set}"))
+                    .and(predicate::str::contains("--algo")),
+            );
+    }
+
+    fn test_swap(generated: &str, algo: &str, parameter_set: &str) {
+        let tmp = setup();
+        keygen(tmp.path(), generated);
+        assert_refused(sign(tmp.path(), algo, &[]), parameter_set);
+        assert!(!tmp.path().join("sig").exists());
+    }
+
+    #[test]
+    fn small_128_key_is_refused_for_the_fast_set() {
+        test_swap(
+            "slh-dsa-shake-128s",
+            "slh-dsa-shake-128f",
+            "SLH-DSA-SHAKE-128f",
+        );
+    }
+
+    #[test]
+    fn fast_128_key_is_refused_for_the_small_set() {
+        test_swap(
+            "slh-dsa-shake-128f",
+            "slh-dsa-shake-128s",
+            "SLH-DSA-SHAKE-128s",
+        );
+    }
+
+    #[test]
+    fn small_192_key_is_refused_for_the_fast_set() {
+        test_swap(
+            "slh-dsa-shake-192s",
+            "slh-dsa-shake-192f",
+            "SLH-DSA-SHAKE-192f",
+        );
+    }
+
+    #[test]
+    fn small_256_key_is_refused_for_the_fast_set() {
+        test_swap(
+            "slh-dsa-shake-256s",
+            "slh-dsa-shake-256f",
+            "SLH-DSA-SHAKE-256f",
+        );
+    }
+
+    #[test]
+    fn sha2_key_is_refused_for_the_shake_set() {
+        let vector = acvp_pure_signatures::acvp_vector("keyGen", "SLH-DSA-SHA2-128f");
+        let tmp = setup();
+        fs::write(
+            tmp.path().join("key.sec"),
+            acvp_pure_signatures::hex_field(&vector, "sk"),
+        )
+        .unwrap();
+        assert_refused(
+            sign(tmp.path(), "slh-dsa-shake-128f", &[]),
+            "SLH-DSA-SHAKE-128f",
+        );
+        assert!(!tmp.path().join("sig").exists());
+    }
+
+    #[test]
+    fn refusal_keeps_an_existing_output_in_every_format() {
+        let tmp = setup();
+        let dir = tmp.path();
+        keygen(dir, "slh-dsa-shake-128s");
+        fs::write(dir.join("sig"), b"keep this output").unwrap();
+        for format in ["hex", "base64", "pem"] {
+            assert_refused(
+                sign(
+                    dir,
+                    "slh-dsa-shake-128f",
+                    &["--key-format", "hex", "-f", format],
+                ),
+                "SLH-DSA-SHAKE-128f",
+            );
+            assert_eq!(fs::read(dir.join("sig")).unwrap(), b"keep this output");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refusal_writes_nothing_to_a_stdout_output() {
+        let tmp = setup();
+        keygen(tmp.path(), "slh-dsa-shake-128s");
+        let mut cmd = kylix();
+        cmd.args(["sign", "--algo", "slh-dsa-shake-128f", "--key"])
+            .arg(tmp.path().join("key.sec"))
+            .arg("-i")
+            .arg(tmp.path().join("msg"))
+            .args(["-o", "/dev/stdout"]);
+        assert_refused(cmd, "SLH-DSA-SHAKE-128f");
+    }
+
+    #[test]
+    fn verify_reports_a_signature_size_of_another_set() {
+        let tmp = setup();
+        let dir = tmp.path();
+        keygen(dir, "slh-dsa-shake-128f");
+        sign(dir, "slh-dsa-shake-128f", &[]).assert().success();
+
+        verify(dir, "slh-dsa-shake-128s")
+            .assert()
+            .code(1)
+            .stdout(predicate::str::is_empty())
+            .stderr(
+                predicate::str::contains(
+                    "Signature size 17088 bytes does not match algorithm SLH-DSA-SHAKE-128s \
+                     (expected 7856 bytes)",
+                )
+                .and(predicate::str::contains("--algo")),
+            );
+        verify(dir, "slh-dsa-shake-128s")
+            .args(["--key-format", "hex", "-f", "base64"])
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains("The signature looks like hex"));
     }
 }
 
@@ -1494,7 +1673,7 @@ mod acvp_pure_signatures {
 
     const ACVP_VECTORS: &str = include_str!("fixtures/acvp_pure_empty_context.json");
 
-    fn acvp_vector(mode: &str, parameter_set: &str) -> serde_json::Value {
+    pub(super) fn acvp_vector(mode: &str, parameter_set: &str) -> serde_json::Value {
         let doc: serde_json::Value = serde_json::from_str(ACVP_VECTORS).unwrap();
         doc["vectors"]
             .as_array()
@@ -1505,7 +1684,7 @@ mod acvp_pure_signatures {
             .clone()
     }
 
-    fn hex_field<'a>(vector: &'a serde_json::Value, name: &str) -> &'a str {
+    pub(super) fn hex_field<'a>(vector: &'a serde_json::Value, name: &str) -> &'a str {
         vector[name].as_str().unwrap()
     }
 
@@ -2677,13 +2856,11 @@ mod format_confusion {
     fn test_hex_looking_base64_key_is_accepted() {
         let tmp = TempDir::new().unwrap();
         fs::write(tmp.path().join("msg"), b"message").unwrap();
-        // 96 zero bytes, the size of an SLH-DSA-192 secret key, are 128 'A's in base64.
-        fs::write(tmp.path().join("key.sec"), "A".repeat(128)).unwrap();
+        // 4032 zero bytes, the size of an ML-DSA-65 secret key, are 5376 'A's in base64.
+        fs::write(tmp.path().join("key.sec"), "A".repeat(5376)).unwrap();
 
         for flag in ["--key-format", "--format"] {
-            sign(tmp.path(), "slh-dsa-shake-192f", flag)
-                .assert()
-                .success();
+            sign(tmp.path(), "ml-dsa-65", flag).assert().success();
         }
     }
 
