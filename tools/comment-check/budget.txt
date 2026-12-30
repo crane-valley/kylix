@@ -69,29 +69,19 @@ kylix-ml-kem/src/simd/avx2.rs
 kylix-ml-kem/src/simd/neon.rs
   comment 5
 kylix-ml-kem/src/simd/shake.rs
-  doc 14
-  comment 34
+  comment 11
 kylix-ml-kem/src/simd/shake/bulk.rs
-  doc 1
-  comment 15
+  comment 8
 kylix-ml-kem/src/simd/shake/bulk/rank2.rs
-  doc 3
-  comment 12
+  comment 8
 kylix-ml-kem/src/simd/shake/mixed.rs
-  doc 3
-  comment 26
-kylix-ml-kem/src/simd/shake/rows.rs
-  doc 2
-  comment 2
+  comment 8
 kylix-ml-kem/src/simd/shake/single.rs
-  doc 2
-  comment 7
+  comment 4
 kylix-ml-kem/src/simd/shake/wide.rs
-  doc 2
-  comment 20
+  comment 2
 kylix-ml-kem/src/simd/shake/wide/encaps.rs
-  doc 4
-  comment 6
+  comment 5
 kylix-ml-kem/src/types.rs
   comment 7
 kylix-slh-dsa/fuzz/fuzz_targets/fuzz_verify_bytes.rs

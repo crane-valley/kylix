@@ -25,7 +25,7 @@ kylix-core provides:
 ├── Reduction macros   → used by kylix-ml-kem (i16/q=3329), kylix-ml-dsa (i32/q=8380417)
 ├── NTT macros         → used by kylix-ml-kem, kylix-ml-dsa
 ├── SIMD dispatch      → used by kylix-ml-kem, kylix-ml-dsa
-└── Multi-lane Keccak  → used by kylix-ml-dsa, kylix-slh-dsa
+└── Multi-lane Keccak  → used by kylix-ml-kem, kylix-ml-dsa, kylix-slh-dsa
 ```
 
 ## Workspace Layout
@@ -123,10 +123,9 @@ The generated function returns `bool` indicating whether SIMD was used. Scalar f
 
 Multi-lane Keccak also has AVX-512F and AVX-512VL backends, compiled with Rust
 1.89 or newer, and NEON backends with and without the AArch64 SHA-3 extension.
-Single word-aligned hashes on x86-64 use AVX-512VL together with AVX2 and
-AVX-512F, or else BMI1 and BMI2. These x86-64 features are detected like AVX2.
-`kylix_core::lanes` also detects SHA-3 at run time with `std`. The SHA-3 code
-in ML-KEM needs the `sha3` target feature at compile time.
+On x86-64, H, G and J of ML-KEM and word-aligned single hashes of ML-DSA use
+AVX-512VL together with AVX2 and AVX-512F, or else BMI1 and BMI2. These x86-64
+features are detected like AVX2. SHA-3 is also detected at run time with `std`.
 
 ### Parallelism by Coefficient Width
 
@@ -203,11 +202,12 @@ Hashes that absorb secret material run on wipeable state:
   `kylix_core::hash`. Its Keccak state is its only storage and is wiped after
   finalization and on drop
   (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). With `simd` and a
-  supported CPU, ML-DSA secret and mask expansion (on x86-64 also its
-  word-aligned SHAKE256 hashes) and batched SLH-DSA PRF, F and FORS H calls
-  use `kylix_core::lanes::State` instead, which is also wiped on drop
-  (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). ML-DSA matrix
-  expansion runs there too, although its input is public. Other hashes over
+  supported CPU, ML-KEM noise and J, ML-DSA secret and mask expansion (on
+  x86-64 also G of ML-KEM and the word-aligned SHAKE256 hashes of ML-DSA) and
+  batched SLH-DSA PRF, F and FORS H calls use `kylix_core::lanes::State`
+  instead, which is also wiped on drop
+  (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). Matrix expansion in
+  both crates runs there too, although its input is public. Other hashes over
   public inputs (for example SLH-DSA H in XMSS trees, T_l and H_msg) stay on
   the `shake`, `sha3` and `sha2` crates.
 - In the SLH-DSA SHA2 sets, PRF (SK.seed) and the HMAC PRF_msg (SK.prf) run on

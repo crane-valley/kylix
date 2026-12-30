@@ -1,16 +1,14 @@
-//! Four-lane Keccak for matrix and noise sampling and single-stream ML-KEM hashes.
-
-use super::{absorb_seed, has_vl, permute, read_word, reject, wide, Poly, N, XOF_BLOCK_BYTES};
+use super::{
+    absorb_seed, has_vl, read_word, reject, single, wide, Poly, Sponges, N, WIDTH, XOF_BLOCK_BYTES,
+};
 use core::arch::x86_64::*;
-use zeroize::Zeroizing;
 
 #[inline]
 fn available() -> bool {
     crate::simd::has_avx2() && has_vl()
 }
 
-/// Sample the eight full matrix lanes, then share the ninth stream with
-/// the six or seven eta=2 noise streams of ML-KEM-768.
+// The ninth matrix stream shares its batches with the noise streams.
 #[inline]
 pub(crate) fn sample_768<const K: usize>(
     rho: &[u8; 32],
@@ -24,8 +22,7 @@ pub(crate) fn sample_768<const K: usize>(
         return None;
     }
     let mut matrix = core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
-    // SAFETY: AVX2 checked here. The wide backend checks AVX-512F/VL
-    // before writing anything and returns zero on older CPUs or compilers.
+    // SAFETY: `available` checked AVX2.
     unsafe {
         if wide::matrix_batches(rho, transpose, &mut matrix) != 8 {
             return None;
@@ -35,9 +32,8 @@ pub(crate) fn sample_768<const K: usize>(
     Some(matrix)
 }
 
-// SAFETY: requires AVX2. Lane 0 is always the public SHAKE128 stream for
-// A[2][2] (also the final entry of A^T). Lanes 1..3 start fresh SHAKE256
-// streams each time. Keccak never mixes the four independent lanes.
+// Lane 0 is the public SHAKE128 stream of A[2][2]. Lanes 1 to 3 start new secret
+// SHAKE256 streams for every batch and must never reach rejection sampling.
 #[target_feature(enable = "avx2")]
 unsafe fn tail_and_noise(
     rho: &[u8; 32],
@@ -47,7 +43,7 @@ unsafe fn tail_and_noise(
     second: &mut [Poly],
     last: Option<&mut Poly>,
 ) {
-    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
+    let mut state = Sponges::<WIDTH>::new();
     absorb_seed(&mut state, rho);
     state[4] = _mm256_set1_epi64x(0x1f0202);
     state[20] = _mm256_set1_epi64x(i64::MIN);
@@ -70,12 +66,10 @@ unsafe fn tail_and_noise(
             *word = _mm256_blend_epi32::<0xfc>(*word, _mm256_setzero_si256());
         }
         state[16] = _mm256_blend_epi32::<0xfc>(state[16], _mm256_set1_epi64x(i64::MIN));
-        permute(&mut state);
+        state.permute();
         let mut noise = [polys.next(), polys.next(), polys.next()];
         let mut block = [0; XOF_BLOCK_BYTES];
         for (i, words) in state[..16].chunks_exact(4).enumerate() {
-            // Transpose four 64-bit words at once. Only lane zero goes
-            // into public rejection sampling. Decode noise in registers.
             let lo = _mm256_unpacklo_epi64(words[0], words[1]);
             let hi = _mm256_unpackhi_epi64(words[0], words[1]);
             let lo2 = _mm256_unpacklo_epi64(words[2], words[3]);
@@ -98,10 +92,8 @@ unsafe fn tail_and_noise(
         }
         reject(&block, tail, &mut filled);
     }
-    // Three 168-byte blocks give at most 336 samples. Continue only if
-    // rejection on the public lane left the polynomial incomplete.
     while filled < N {
-        permute(&mut state);
+        state.permute();
         let mut block = [0; XOF_BLOCK_BYTES];
         for (dst, &word) in block.chunks_exact_mut(8).zip(state.iter()) {
             dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());
@@ -110,8 +102,8 @@ unsafe fn tail_and_noise(
     }
 }
 
-// Each nibble contributes popcount(bits 0..2) - popcount(bits 2..4).
-// PSHUFB selects within a register, without secret-indexed memory loads.
+// Each nibble maps to popcount(low two bits) - popcount(high two bits). PSHUFB
+// selects within a register, so no address depends on the secret nibble.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn cbd2(bytes: __m256i, dst: &mut [i16]) {
     let table = _mm256_broadcastsi128_si256(_mm_setr_epi8(
@@ -133,73 +125,12 @@ pub(super) unsafe fn cbd2(bytes: __m256i, dst: &mut [i16]) {
     }
 }
 
-// The prepared key already holds the public matrix, so there is no
-// matrix work to batch with J. Use the same single-stream backend as G.
 pub(crate) fn try_j(z: &[u8; 32], c: &[u8], out: &mut [u8; 32]) -> bool {
-    if c.len() % 8 != 0 || !available() {
-        return false;
-    }
-    // SAFETY: available() checked AVX2 and the input ends on a word boundary.
-    unsafe { j(z, c, out) };
-    true
-}
-
-#[target_feature(enable = "avx2")]
-unsafe fn j(z: &[u8; 32], c: &[u8], out: &mut [u8; 32]) {
-    const RATE_WORDS: usize = 136 / 8;
-    debug_assert_eq!(c.len() % 8, 0);
-    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
-    let mut pos = 0;
-    for src in z.chunks_exact(8).chain(c.chunks_exact(8)) {
-        let word = _mm256_set1_epi64x(read_word(src) as i64);
-        state[pos] = _mm256_xor_si256(state[pos], word);
-        pos += 1;
-        if pos == RATE_WORDS {
-            permute(&mut state);
-            pos = 0;
-        }
-    }
-    state[pos] = _mm256_xor_si256(state[pos], _mm256_set1_epi64x(0x1f));
-    state[RATE_WORDS - 1] = _mm256_xor_si256(state[RATE_WORDS - 1], _mm256_set1_epi64x(i64::MIN));
-    permute(&mut state);
-    for (dst, &word) in out.chunks_exact_mut(8).zip(state.iter()) {
-        dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());
-    }
+    single::hash::<136>([z, c], 0x1f, out)
 }
 
 pub(crate) fn try_g(a: &[u8], b: &[u8], out: &mut [u8; 64]) -> bool {
-    if a.len() != 32 || !matches!(b.len(), 1 | 32) || !available() {
-        return false;
-    }
-    // SAFETY: AVX2 and both ML-KEM input lengths checked above.
-    unsafe { g(a, b, out) };
-    true
-}
-
-// Both inputs fit in one SHA3-512 rate block. As for H(ek), only use
-// this single-sponge layout when VL rotates and ternary logic are available.
-// The AVX2 entry point lets us test the same padding without AVX-512.
-#[target_feature(enable = "avx2")]
-unsafe fn g(a: &[u8], b: &[u8], out: &mut [u8; 64]) {
-    debug_assert_eq!(a.len(), 32);
-    debug_assert!(matches!(b.len(), 1 | 32));
-    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
-    for (word, bytes) in state.iter_mut().zip(a.chunks_exact(8)) {
-        *word = _mm256_set1_epi64x(read_word(bytes) as i64);
-    }
-    if b.len() == 1 {
-        state[4] = _mm256_set1_epi64x(0x0600 | i64::from(b[0]));
-        state[8] = _mm256_set1_epi64x(i64::MIN);
-    } else {
-        for (word, bytes) in state[4..].iter_mut().zip(b.chunks_exact(8)) {
-            *word = _mm256_set1_epi64x(read_word(bytes) as i64);
-        }
-        state[8] = _mm256_set1_epi64x(i64::MIN | 0x06);
-    }
-    permute(&mut state);
-    for (dst, &word) in out.chunks_exact_mut(8).zip(state.iter()) {
-        dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());
-    }
+    single::hash::<72>([a, b], 0x06, out)
 }
 
 #[cfg(test)]
@@ -208,6 +139,7 @@ mod tests {
     use crate::hash::{prf, Xof};
     use crate::poly::poly_cbd;
     use crate::sample::sample_ntt_from_seed;
+    use kylix_core::lanes::Engine;
 
     #[test]
     fn tail_and_noise_match_independent_sponges() {
@@ -217,7 +149,6 @@ mod tests {
         for byte in [0, 114, 255] {
             let rho = [byte; 32];
             if byte == 114 {
-                // This seed needs a fourth block after the three noise batches.
                 let mut xof = Xof::new(&rho, 2, 2);
                 let mut block = [0; XOF_BLOCK_BYTES];
                 let mut n = 0;
@@ -235,8 +166,6 @@ mod tests {
                     let mut second = first.clone();
                     let mut last = encrypt.then(Poly::new);
                     let mut tail = Poly::new();
-                    // SAFETY: AVX2 checked above. Exercise the same lane schedule
-                    // even on test hosts where production uses the fallback.
                     unsafe {
                         tail_and_noise(
                             &rho,
@@ -312,47 +241,43 @@ mod tests {
 
             let mut out = [0xa5; 32];
             let dispatched = try_j(&z, &c[..len], &mut out);
-            assert_eq!(dispatched, len % 8 == 0 && available());
+            assert_eq!(dispatched, single::available());
             assert_eq!(out, if dispatched { expected } else { [0xa5; 32] });
+            if let Some(engine) = Engine::<4>::detect() {
+                let mut out = [0; 32];
+                single::sponge::<4, 136>(engine, [&z, &c[..len]], 0x1f, &mut out);
+                assert_eq!(out, expected);
+            }
             let mut via_dispatch = [0; 32];
             crate::hash::hash_j(&z, &c[..len], &mut via_dispatch);
             assert_eq!(via_dispatch, expected);
-
-            if len % 8 == 0 && crate::simd::has_avx2() {
-                let mut out = [0; 32];
-                // Exercise the word schedule even on AVX2-only test hosts.
-                // SAFETY: AVX2 and the input shape were checked above.
-                unsafe { j(&z, &c[..len], &mut out) };
-                assert_eq!(out, expected);
-            }
         }
     }
 
     #[test]
     fn g_matches_sha3_512_for_both_input_shapes() {
         use sha3::{Digest, Sha3_512};
-        if !crate::simd::has_avx2() {
-            return;
-        }
-        let a = core::array::from_fn::<_, 32, _>(|i| (13 * i) as u8);
-        let mut guarded = [0x5a; 64];
-        for (left, right) in [(31, 1), (32, 0), (32, 2), (32, 31)] {
-            assert!(!try_g(&a[..left], &a[..right], &mut guarded));
+        let a = core::array::from_fn::<_, 80, _>(|i| (13 * i) as u8);
+        for len in [31, 80] {
+            let mut guarded = [0x5a; 64];
+            assert!(!try_g(&a[..len], &a[..1], &mut guarded));
             assert_eq!(guarded, [0x5a; 64]);
         }
+        let a = &a[..32];
         for b in [&[2u8][..], &[3], &[4], &[0xab; 32]] {
             let mut out = [0; 64];
-            // SAFETY: AVX2 checked above and input sizes match ML-KEM.
-            unsafe { g(&a, b, &mut out) };
             let expected: [u8; 64] = Sha3_512::new()
                 .chain_update(a)
                 .chain_update(b)
                 .finalize()
                 .into();
-            assert_eq!(out, expected);
-            assert_eq!(try_g(&a, b, &mut guarded), available());
-            if available() {
-                assert_eq!(guarded, expected);
+            assert_eq!(try_g(a, b, &mut out), single::available());
+            if single::available() {
+                assert_eq!(out, expected);
+            }
+            if let Some(engine) = Engine::<4>::detect() {
+                single::sponge::<4, 72>(engine, [a, b], 0x06, &mut out);
+                assert_eq!(out, expected);
             }
         }
     }

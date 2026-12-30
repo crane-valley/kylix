@@ -1,11 +1,9 @@
-//! ML-KEM-512 has six rate blocks for H(ek) and J(z || c). While those
-//! hashes advance in lanes 0 and 1, lanes 2 and 3 each squeeze three
-//! SHAKE128 blocks for one entry of a row of A^T. Repeat for the second row.
+// H(ek) in lane 0 and J(z || c) in lane 1 both take six blocks. Lanes 2 and 3
+// sample the two rows of A^T meanwhile, three blocks each.
 
-use super::super::{pair_words, permute, read_word, wide, Poly, N};
+use super::super::{pair_words, read_word, wide, Poly, Sponges, N, WIDTH};
 use super::{sample, RATE};
 use core::arch::x86_64::*;
-use zeroize::Zeroizing;
 
 const EK_BYTES: usize = 2 * 384 + 32;
 const CT_BYTES: usize = 32 * (2 * 10 + 4);
@@ -24,13 +22,12 @@ pub(super) fn prepare<const K: usize>(
     let mut matrix: [[Poly; K]; K] =
         core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
     let polys = matrix.as_flattened_mut().try_into().ok()?;
-    // SAFETY: AVX2 covers the four-lane state and default rejection sampler.
-    // packed_rejection checks any additional features before returning a function.
+    // SAFETY: AVX2 was checked above, and `packed_rejection` checks the features
+    // of the function that it returns.
     let h = unsafe { hash_and_matrix(key, rejection, polys, reject) };
     Some((h, matrix))
 }
 
-// SAFETY: requires AVX2 and the CPU features of the supplied rejection sampler.
 #[target_feature(enable = "avx2")]
 unsafe fn hash_and_matrix(
     ek: &[u8; EK_BYTES],
@@ -39,9 +36,9 @@ unsafe fn hash_and_matrix(
     reject: wide::Reject,
 ) -> [u8; 32] {
     let rho = &ek[EK_BYTES - 32..];
-    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
-    // Lane 1 is discarded during encapsulation. Feed it the public key then
-    // so both modes have the same word schedule without staging z || c.
+    let mut state = Sponges::<WIDTH>::new();
+    // Encapsulation discards lane 1 and feeds it the public key, so that both
+    // modes share one schedule without copying z || c to a buffer.
     let (prefix, body) = match &rejection {
         Some((z, c, _)) => (z.as_slice(), c.as_slice()),
         None => ek.split_at(32),
@@ -50,7 +47,6 @@ unsafe fn hash_and_matrix(
         .chunks_exact(8)
         .zip(prefix.chunks_exact(8).chain(body.chunks_exact(8)));
     for (row, polys) in out.chunks_exact_mut(2).enumerate() {
-        // Preserve both hash lanes. A^T absorbs rho || row || column.
         for (word, src) in state.iter_mut().zip(rho.chunks_exact(8)) {
             *word = _mm256_blend_epi32::<0xf0>(*word, _mm256_set1_epi64x(read_word(src) as i64));
         }
@@ -68,23 +64,22 @@ unsafe fn hash_and_matrix(
                 *word = _mm256_xor_si256(*word, pair_words(read_word(h), read_word(j)));
             }
             if block == EK_BYTES / RATE {
-                // Both 800-byte inputs end at word 15, with distinct suffixes.
                 state[15] = _mm256_xor_si256(state[15], pair_words(0x06, 0x1f));
                 state[16] = _mm256_xor_si256(state[16], pair_words(1 << 63, 1 << 63));
             }
-            permute(&mut state);
+            state.permute();
             sample(&state, polys, &mut counts, reject);
         }
 
-        // A public stream may need more output. Copy only the matrix lanes
-        // so extra squeezes neither advance H/J nor duplicate secret state.
+        // Copy only the public matrix lanes, so that extra blocks neither advance
+        // H and J nor duplicate their secret state.
         if counts != [N; 2] {
-            let mut extra = [_mm256_setzero_si256(); 25];
+            let mut extra = Sponges::<WIDTH>::new();
             for (dst, &word) in extra.iter_mut().zip(state.iter()) {
                 *dst = _mm256_blend_epi32::<0xf0>(_mm256_setzero_si256(), word);
             }
             while counts != [N; 2] {
-                permute(&mut extra);
+                extra.permute();
                 sample(&extra, polys, &mut counts, reject);
             }
         }
@@ -143,13 +138,11 @@ mod tests {
         if !crate::simd::has_avx2() {
             return;
         }
-        // Exercise the same lane schedule on AVX2-only test hosts.
         let reject = wide::packed_rejection().unwrap_or(super::super::reject);
         let z = core::array::from_fn(|i| (i * 5 + 7) as u8);
         let c = core::array::from_fn(|i| (i * 31 + 1) as u8);
         let mut expected_j = [0; 32];
         hash_j(&z, &c, &mut expected_j);
-        // Force a fourth block in each public lane, in each of the two rows.
         for (byte, row, col) in [(13, 0, 0), (39, 0, 1), (2, 1, 0), (44, 1, 1)] {
             let rho = [byte; 32];
             let mut xof = Xof::new(&rho, col, row);
@@ -165,7 +158,6 @@ mod tests {
             let mut j = [0; 32];
             for rejection in [None, Some((&z, &c, &mut j))] {
                 let mut polys: [Poly; 4] = core::array::from_fn(|_| Poly::new());
-                // SAFETY: AVX2 and any additional packed sampler features checked above.
                 let h = unsafe { hash_and_matrix(&ek, rejection, &mut polys, reject) };
                 assert_eq!(h, expected_h);
                 for (i, poly) in polys.iter().enumerate() {

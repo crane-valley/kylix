@@ -1,6 +1,3 @@
-//! Eight independent SHAKE streams for x86-64. Older compilers retain
-//! the four-stream AVX2 implementation.
-
 use super::Poly;
 
 mod encaps;
@@ -34,7 +31,7 @@ pub(super) unsafe fn matrix_batches<const K: usize>(
     if K * K < 8 || !super::has_vl() {
         return 0;
     }
-    // SAFETY: the parent has checked AVX2, and we checked AVX-512F/VL.
+    // SAFETY: the caller checked AVX2, and `has_vl` checked AVX-512F and VL.
     unsafe { backend::matrix(rho, transpose, out) }
 }
 
@@ -49,11 +46,9 @@ pub(super) unsafe fn try_noise(
     if !(5..=9).contains(&count) || !super::has_vl() {
         return false;
     }
-    // SAFETY: the parent has checked AVX2, and we checked AVX-512F/VL.
+    // SAFETY: the caller checked AVX2, and `has_vl` checked AVX-512F and VL.
     unsafe {
         if count == 9 {
-            // One full eight-lane batch, then one short SHAKE256 stream.
-            // With a different slice layout fall back before writing any output.
             let Some(tail) = last else {
                 return false;
             };
@@ -66,13 +61,10 @@ pub(super) unsafe fn try_noise(
     true
 }
 
-// The four public matrix streams of ML-KEM-512 also benefit from packed
-// rejection, even though their permutations use only 256-bit vectors.
 pub(super) type Reject = unsafe fn(&[u8; super::XOF_BLOCK_BYTES], &mut Poly, &mut usize);
 
 #[rustversion::since(1.89)]
 pub(super) fn packed_rejection() -> Option<Reject> {
-    // The caller checks AVX2. Select the other features once per matrix.
     if super::has_vl() && backend::packed_available() {
         Some(backend::reject_packed)
     } else {
@@ -87,46 +79,10 @@ pub(super) fn packed_rejection() -> Option<Reject> {
 
 #[rustversion::since(1.89)]
 mod backend {
-    use super::super::{mixed, read_word, reject, Poly, N, RC, XOF_BLOCK_BYTES};
+    use super::super::{mixed, read_word, reject, Poly, Sponges, N, XOF_BLOCK_BYTES};
     use core::arch::x86_64::*;
-    use zeroize::Zeroizing;
 
     pub(super) type State = [__m512i; 25];
-
-    #[target_feature(enable = "avx512f")]
-    pub(super) unsafe fn permute(a: &mut State) {
-        for rc in RC {
-            let mut c = [a[0]; 5];
-            for i in 0..5 {
-                let p = _mm512_ternarylogic_epi64::<0x96>(a[i], a[i + 5], a[i + 10]);
-                c[i] = _mm512_ternarylogic_epi64::<0x96>(p, a[i + 15], a[i + 20]);
-            }
-            for i in 0..5 {
-                let d = _mm512_xor_si512(c[(i + 4) % 5], _mm512_rol_epi64::<1>(c[(i + 1) % 5]));
-                for row in a.chunks_exact_mut(5) {
-                    row[i] = _mm512_xor_si512(row[i], d);
-                }
-            }
-            macro_rules! cycle {
-                ($($dest:literal => $shift:literal),*) => {{
-                    let mut t = a[1];
-                    $(t = core::mem::replace(&mut a[$dest], _mm512_rol_epi64::<$shift>(t));)*
-                    a[1] = _mm512_rol_epi64::<44>(t);
-                }};
-            }
-            rho_pi!(cycle);
-            for row in a.chunks_exact_mut(5) {
-                let (x, y) = (row[0], row[1]);
-                // Chi(a,b,c) = a XOR ((NOT b) AND c).
-                for i in 0..3 {
-                    row[i] = _mm512_ternarylogic_epi64::<0xd2>(row[i], row[i + 1], row[i + 2]);
-                }
-                row[3] = _mm512_ternarylogic_epi64::<0xd2>(row[3], row[4], x);
-                row[4] = _mm512_ternarylogic_epi64::<0xd2>(row[4], x, y);
-            }
-            a[0] = _mm512_xor_si512(a[0], _mm512_set1_epi64(rc as i64));
-        }
-    }
 
     #[target_feature(enable = "avx512f")]
     pub(super) unsafe fn absorb(
@@ -142,9 +98,6 @@ mod backend {
         state[last_word] = _mm512_set1_epi64(i64::MIN);
     }
 
-    // Transpose eight words from each of eight sponges at a time. The
-    // first shuffle groups lanes modulo four, the second separates them.
-    // SAFETY: inline only inside AVX-512F functions, with eight state words.
     #[inline(always)]
     unsafe fn transpose(a: &[__m512i], mut store: impl FnMut(usize, __m512i)) {
         for odd in 0..2 {
@@ -173,7 +126,6 @@ mod backend {
             transpose(&state[pos / 8..][..8], |lane, value| {
                 let dst = blocks[lane].as_mut_ptr().add(pos);
                 if XOF_BLOCK_BYTES - pos == 40 {
-                    // SHAKE128 has five words left after the first two groups.
                     _mm512_mask_storeu_epi64(dst.cast(), 0x1f, value);
                 } else {
                     _mm512_storeu_si512(dst.cast(), value);
@@ -182,8 +134,6 @@ mod backend {
         }
     }
 
-    // Compact the accepted public 12-bit samples directly into a vector.
-    // The last store is masked to avoid writing past coefficient 255.
     #[target_feature(enable = "avx2,avx512f,avx512vl,avx512bw,avx512vbmi2,popcnt")]
     pub(super) unsafe fn reject_packed(
         block: &[u8; XOF_BLOCK_BYTES],
@@ -235,7 +185,7 @@ mod backend {
     ) -> usize {
         let mut base = 0;
         while base + 8 <= K * K {
-            let mut state = [_mm512_setzero_si512(); 25];
+            let mut state = Sponges::<8>::new();
             let suffixes = core::array::from_fn(|i| {
                 let r = ((base + i) / K) as u8;
                 let c = ((base + i) % K) as u8;
@@ -245,18 +195,14 @@ mod backend {
             absorb(&mut state, rho, suffixes, 20);
             let mut counts = [0; 8];
             let packed = packed_available();
-            // Rejection depends only on the public seed. Each lane keeps its
-            // own count if it needs another SHAKE128 block.
             while counts.iter().any(|&n| n < N) {
-                permute(&mut state);
+                state.permute();
                 let mut blocks = [[0; XOF_BLOCK_BYTES]; 8];
                 extract(&state, &mut blocks);
                 for (i, n) in counts.iter_mut().enumerate() {
                     if *n < N {
                         let poly = &mut out[(base + i) / K][(base + i) % K];
                         if packed {
-                            // SAFETY: dispatch checked AVX2 and AVX-512F/VL.
-                            // packed_available also checked BW, VBMI2 and POPCNT.
                             reject_packed(&blocks[i], poly, n);
                         } else {
                             reject(&blocks[i], poly, n);
@@ -276,11 +222,10 @@ mod backend {
         second: &mut [Poly],
         last: Option<&mut Poly>,
     ) {
-        let mut state = Zeroizing::new([_mm512_setzero_si512(); 25]);
+        let mut state = Sponges::<8>::new();
         let suffixes = core::array::from_fn(|i| 0x1f00 | i as u64);
         absorb(&mut state, seed, suffixes, 16);
-        permute(&mut state);
-        // Decode two 64-byte chunks directly into the destination polynomials.
+        state.permute();
         let mut last = last;
         for (i, words) in state[..16].chunks_exact(8).enumerate() {
             transpose(words, |lane, value| {
@@ -321,7 +266,6 @@ mod backend {
                 let mut got = Poly::new();
                 let (mut n, mut count) = (start, start);
                 crate::sample::sample_block(&block, &mut expected, &mut n);
-                // SAFETY: all CPU features required by reject_packed were checked.
                 unsafe { reject_packed(&block, &mut got, &mut count) };
                 assert_eq!(count, n);
                 assert_eq!(got.coeffs[..count], expected.coeffs[..n]);

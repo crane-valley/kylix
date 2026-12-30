@@ -1,6 +1,5 @@
-//! Four independent AVX2 sponges. Only public matrix lanes reach rejection sampling.
 use super::{
-    absorb_seed, mixed, reject, rows::permute, wide, Poly, State, Word, N, XOF_BLOCK_BYTES,
+    absorb_seed, mixed, reject, wide, Poly, Sponges, State, Word, N, WIDTH, XOF_BLOCK_BYTES,
 };
 use core::arch::x86_64::*;
 
@@ -18,8 +17,8 @@ unsafe fn transpose(words: &[Word], mut emit: impl FnMut(usize, Word)) {
     emit(3, _mm256_permute2x128_si256::<0x31>(b, d));
 }
 
-// The first 4 - P lanes are reserved for hashes. Never stage those lanes
-// in a public buffer, including the final eight bytes of the SHAKE128 rate.
+// The first 4 - P lanes hold hashes, which may be secret. They must not reach
+// the unwiped block buffers.
 #[inline(always)]
 unsafe fn sample<const P: usize>(
     state: &State,
@@ -64,7 +63,7 @@ pub(super) unsafe fn matrix<const K: usize>(
     out: &mut [Poly],
 ) {
     for (group, polys) in out.chunks_exact_mut(4).enumerate() {
-        let mut state = [_mm256_setzero_si256(); 25];
+        let mut state = Sponges::<WIDTH>::new();
         absorb_seed(&mut state, rho);
         let mut suffix = [0; 4];
         for (lane, value) in suffix.iter_mut().enumerate() {
@@ -77,7 +76,7 @@ pub(super) unsafe fn matrix<const K: usize>(
         state[20] = _mm256_set1_epi64x(i64::MIN);
         let mut counts = [0; 4];
         while counts.iter().any(|&n| n < N) {
-            permute(&mut state);
+            state.permute();
             sample(&state, polys, &mut counts, reject);
         }
     }
@@ -94,8 +93,8 @@ pub(super) unsafe fn noise(state: &State, mut dst: [Option<&mut Poly>; 4]) {
     }
 }
 
-// H(ek) occupies lane zero. Decapsulation also needs J(z || c) in
-// lane one. Both consume exactly twelve 136-byte blocks for ML-KEM-1024.
+// H(ek) in lane 0 and J(z || c) in lane 1 both take twelve blocks, so matrix
+// sampling in the other lanes adds no permutation.
 const EK_BYTES: usize = 4 * 384 + 32;
 const CT_BYTES: usize = 32 * (4 * 11 + 5);
 const J_BYTES: usize = 32 + CT_BYTES;
@@ -109,7 +108,7 @@ pub(crate) fn prepare_encaps<const K: usize>(ek: &[u8]) -> Option<([u8; 32], [[P
         return super::wide::prepare_encaps(ek);
     }
     let key = ek.try_into().ok()?;
-    // SAFETY: AVX2 detected above. Three public lanes accompany H.
+    // SAFETY: AVX2 was checked above.
     Some(unsafe { prepare::<K, 3>(key, None) })
 }
 
@@ -127,7 +126,7 @@ pub(crate) fn prepare_decaps<const K: usize>(
     }
     let key = ek.try_into().ok()?;
     let ct = c.try_into().ok()?;
-    // SAFETY: AVX2 detected above. Only lanes two and three are public.
+    // SAFETY: AVX2 was checked above.
     Some(unsafe { prepare::<K, 2>(key, Some((z, ct, j))) })
 }
 
@@ -139,7 +138,6 @@ unsafe fn prepare<const K: usize, const P: usize>(
     rejection: Option<Rejection<'_>>,
 ) -> ([u8; 32], [[Poly; K]; K]) {
     use super::{pair_words, read_word, single, xor};
-    use zeroize::Zeroizing;
 
     assert!(K == 4 && P == if rejection.is_some() { 2 } else { 3 });
     let Some(rho) = ek.last_chunk::<32>() else {
@@ -149,10 +147,9 @@ unsafe fn prepare<const K: usize, const P: usize>(
     let polys = a.as_flattened_mut();
     let mut h = [0; 32];
     {
-        let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
+        let mut state = Sponges::<WIDTH>::new();
         for group in 0..4 {
             let base = group * P;
-            // Preserve the low hash lanes while starting P new public A^T streams.
             let mut suffix = [0; 4];
             for (i, value) in suffix[4 - P..].iter_mut().enumerate() {
                 let index = base + i;
@@ -196,18 +193,16 @@ unsafe fn prepare<const K: usize, const P: usize>(
                     let pad = 1 << 63;
                     state[16] = xor(state[16], pair_words(pad, if P == 2 { pad } else { 0 }));
                 }
-                permute(&mut state);
+                state.permute();
                 sample(&state, &mut polys[base..base + P], &mut counts, reject);
             }
-            // A public stream may need more than three blocks. Restart just
-            // that polynomial without duplicating or advancing the secret sponge.
+            // A fourth block would advance the hashes too, so restart only the
+            // polynomial that needs it.
             for (i, n) in counts.into_iter().enumerate() {
                 if n < N {
                     let index = base + i;
                     let (row, col) = ((index / 4) as u8, (index % 4) as u8);
-                    if single::available() {
-                        single::sample(rho, col, row, &mut polys[index]);
-                    } else {
+                    if !single::sample(rho, col, row, &mut polys[index]) {
                         polys[index] = crate::sample::sample_ntt_from_seed(rho, col, row);
                     }
                 }
@@ -242,7 +237,6 @@ mod tests {
             let rho = [0x37; 32];
             let mut a: [[Poly; K]; K] =
                 core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
-            // SAFETY: the caller checked AVX2. Only complete batches are consumed.
             unsafe { matrix::<K>(&rho, false, 0, a.as_flattened_mut()) };
             for (i, poly) in a.as_flattened().iter().enumerate() {
                 if i < K * K / 4 * 4 {
@@ -273,7 +267,6 @@ mod tests {
         for count in 1..=4 {
             let mut polys: [Poly; 4] = core::array::from_fn(|_| Poly::new());
             let mut dst = polys[..count].iter_mut();
-            // SAFETY: AVX2 checked above. Each active lane owns a distinct polynomial.
             unsafe {
                 noise(
                     &words.map(|w| super::super::pack(w)),
@@ -299,9 +292,6 @@ mod tests {
         let c = core::array::from_fn(|i| (i * 31 + 1) as u8);
         let mut expected_j = [0; 32];
         hash_j(&z, &c, &mut expected_j);
-        // Entry two with rho = [1; 32] needs another public block before
-        // the other hash groups finish. Entries nine and eleven exercise
-        // the last mixed batch on encapsulation.
         for (byte, index) in [(1, 2), (94, 9), (19, 11)] {
             let rho = [byte; 32];
             let mut xof = Xof::new(&rho, index % 4, index / 4);
@@ -314,7 +304,6 @@ mod tests {
             ek[EK_BYTES - 32..].copy_from_slice(&rho);
             let expected_h: [u8; 32] = Sha3_256::digest(ek).into();
             let mut j = [0; 32];
-            // SAFETY: AVX2 checked above. Exercise both layouts even on VL hardware.
             let (enc, dec) = unsafe {
                 (
                     prepare::<4, 3>(&ek, None),

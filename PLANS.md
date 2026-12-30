@@ -30,7 +30,6 @@ packaging, or audit readiness are deferred unless the project direction changes.
 
 | Component | Priority | Notes |
 |-----------|----------|-------|
-| Shared Keccak Engine | HIGH | SLH-DSA-SHAKE and ML-DSA run on `kylix_core::lanes`. Remaining: move the private ML-KEM permutation bodies onto it where that costs no speed (see docs/adr/0005). |
 | Fuzz Targets for Error/Validation Paths | LOW | Remaining: untrusted signing-key bytes for ML-DSA/SLH-DSA signing, and SLH-DSA parameter sets other than SHAKE-128f/SHA2-128f. (The untrusted-input targets ML-KEM `fuzz_encaps`/`fuzz_decaps` and ML-DSA/SLH-DSA `fuzz_verify_bytes` are in place, with per-target `-max_len` in CI.) |
 | k_pke Internal Validation | HIGH | Prevent short-input panics in internal encryption/decryption helpers. Good defense-in-depth with limited implementation cost. |
 | SIMD NTT (WASM) | LOW | ML-DSA pointwise mul done; NTT not yet WASM-optimized. ML-KEM has no WASM SIMD. |
