@@ -266,9 +266,9 @@ All types provide:
 
 ML-KEM and ML-DSA also have a `Seed` type, one per crate and shared by all
 parameter sets. `keygen_from_seed` expands it. Every private key type can
-return its public key. ML-KEM checks the embedded key against its hash,
-ML-DSA recomputes the key from the secret vectors, and SLH-DSA copies the
-stored key without checking it.
+return its public key. ML-KEM checks the hash and the coefficients of the
+embedded key, ML-DSA recomputes the key from the secret vectors, and SLH-DSA
+copies the stored key without checking it.
 
 The facade adds `keys::PublicKey` and `keys::PrivateKey`, which hold a key of
 any parameter set on the heap together with its `Algorithm`. They read and
