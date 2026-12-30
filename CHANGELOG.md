@@ -43,7 +43,12 @@ previously published 0.4.x crates have since been removed from crates.io.
   key. This path requires the `simd` feature and Rust 1.89 or newer.
 - Speed up SLH-DSA SHAKE verification by absorbing short, whole-lane inputs
   directly into the wipeable hash state.
-- Reuse the public SHA-256 seed block across SLH-DSA SHA2 WOTS+ chains.
+- Reuse the public SHA-256 seed block across SLH-DSA SHA2 WOTS+ chains
+  and within each FORS signing tree. Serial and parallel signing share
+  the same FORS code and borrow the fields of the encoded signing key.
+  The new `HashSuite::fors_hash` default is independent of `wots_hash`.
+  Both use the `SeededHash` trait, also exported under its original name
+  `WotsHash` in the SLH-DSA crate and the facade.
   PRF retains its wipeable compression routine and F keeps its accelerated
   backend and existing zeroization limits (ADR 0002).
 - Update RustCrypto dependencies, zeroize, Rayon and dudect-bencher. Pin

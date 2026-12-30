@@ -81,18 +81,18 @@ kylix-slh-dsa/src/
 ├── params.rs
 ├── sign.rs             # slh_keygen / slh_sign / slh_verify
 ├── wots.rs             # WOTS+ one-time signatures
-├── fors.rs             # FORS few-time signatures
+├── fors.rs             # FORS signing and recovery, optional Rayon tree iteration
 ├── xmss.rs             # XMSS subtrees
 ├── hypertree.rs        # Hypertree (HT) over XMSS layers
 ├── address.rs          # ADRS structure
 ├── hash.rs             # HashSuite trait
 ├── hash_shake.rs       # SHAKE instantiation
 ├── hash_sha2.rs        # SHA2 instantiation
-├── utils.rs            # base_2b, WOTS+ checksum
-└── parallel.rs         # rayon FORS signing (feature = "parallel")
+└── utils.rs            # base_2b, WOTS+ checksum
 ```
 
-No SLH-DSA SIMD module exists; its speedup path is the `parallel` feature.
+The `parallel` feature distributes FORS trees across Rayon workers.
+Both modes use the same tree implementation and disjoint signature slices.
 
 ## SIMD Optimization
 
@@ -199,12 +199,14 @@ Hashes that absorb secret material run on wipeable state:
   finalization and on drop, and whose compression wipes its message schedule
   and working variables after every block. F uses `sha2::block_api::compress256` inside
   a wiped wrapper (`docs/adr/0002-wipe-secret-sha2-state-in-slh-dsa.md`).
-  WOTS+ shares only the SHA-256 state after the zero-padded public seed block
-  across its chains. From that public state each PRF call uses a fresh
+  Each WOTS+ operation and each FORS signing tree reuse only the SHA-256
+  state after the zero-padded public seed block. Each PRF call uses a fresh
   in-crate hasher that wipes the compression scratch. Each F call uses a
   fresh accelerated wrapper with the F-specific limitations described below.
-  The default `HashSuite::wots_hash` delegates to the original functions for
-  SHAKE and downstream hash suites.
+  The defaults for `HashSuite::wots_hash` and `HashSuite::fors_hash` delegate
+  independently to F and PRF for SHAKE and downstream hash suites.
+  SLH-DSA signing borrows all four key fields. Unrevealed leaf secrets are
+  scoped to one leaf in a `Zeroizing` buffer.
 - The ML-KEM helpers that produce secrets (CBD noise, message encoding and
   decoding, m' from K-PKE.Decrypt, the shared secret) write into caller-owned
   zeroizing destinations.

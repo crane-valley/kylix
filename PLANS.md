@@ -125,7 +125,8 @@ targets row) are tracked in the sections above, not here.
 ### Performance
 
 - SLH-DSA hypertree parallelism: the `parallel` feature only parallelizes FORS (1.06-1.39x)
-- SHA2 midstate caching for SLH-DSA
+- Evaluate public seed reuse in SLH-DSA SHA2 tree hashes (H). WOTS+ and
+  FORS signing already reuse the public SHA-256 prefix for F and PRF.
 - ML-KEM SIMD lane utilization in basemul
 - Validate-at-import key types: `from_bytes` checks only the length today, so ML-KEM encaps checks the encapsulation-key coefficients and decaps checks the embedded H(ek) and ek coefficients on every call. Validating keys at import would let these per-call checks be dropped
 
