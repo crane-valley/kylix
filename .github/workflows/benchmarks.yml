@@ -29,10 +29,17 @@ jobs:
         include:
           - platform: x86_64-linux
             os: ubuntu-latest
+            pairs: 4
+            recheck_all: false
           - platform: arm64-linux
             os: ubuntu-24.04-arm
+            pairs: 4
+            recheck_all: false
+          # Drift on these runners hid an 18% slowdown from the first pass.
           - platform: arm64-macos
             os: macos-latest
+            pairs: 2
+            recheck_all: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -117,7 +124,8 @@ jobs:
           CANDIDATE_SHA: ${{ steps.select.outputs.candidate }}
           BENCH_FILTER: ${{ steps.select.outputs.filter }}
           PLATFORM: ${{ matrix.platform }}
-          PAIRS: '4'
+          PAIRS: ${{ matrix.pairs }}
+          RECHECK_ALL: ${{ matrix.recheck_all }}
           FULL: 'false'
           RECHECK_MINUTES: '60'
         run: python3 -B cli/.github/scripts/compare_benchmarks.py
@@ -138,12 +146,13 @@ jobs:
           python3 -B - <<'PY'
           import csv
 
-          LIMIT_PCT = 5
+          LIMIT_PCT = 3
           with open("results.csv", newline="") as results:
               slow = [f"{row['benchmark']} {float(row['recheck_pct']):+.1f}%"
                       for row in csv.DictReader(results)
-                      if row["status"] == "Repeated slowdown"
-                      and float(row["recheck_pct"]) >= LIMIT_PCT]
+                      if row["low_pct"] and float(row["low_pct"]) >= LIMIT_PCT
+                      and not row["status"].startswith(("Control", "Check"))]
           if slow:
-              raise SystemExit(f"::error::Slower than the base in both passes: {', '.join(slow)}")
+              raise SystemExit(f"::error::The whole recheck interval is at least {LIMIT_PCT}% "
+                               f"slower than the base: {', '.join(slow)}")
           PY
