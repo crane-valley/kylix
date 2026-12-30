@@ -34,6 +34,8 @@ See [SECURITY.md](SECURITY.md) for security policy and vulnerability reporting.
     - SLH-DSA-SHA2-128s/128f (Security Level 1)
     - SLH-DSA-SHA2-192s/192f (Security Level 3)
     - SLH-DSA-SHA2-256s/256f (Security Level 5)
+- Standard key files with the `keys` feature: SubjectPublicKeyInfo and PKCS#8,
+  as DER or PEM, interoperable with OpenSSL
 - `no_std` compatible for embedded systems
 - Constant-time coding for secret-dependent operations (best-effort, not
   formally verified; see [ARCHITECTURE.md](ARCHITECTURE.md#constant-time-operations))
@@ -77,9 +79,15 @@ kylix-pqc = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>
 
 The facade's default features are `std`, `simd`, `ml-kem`, `ml-dsa` and
 `slh-dsa`. `simd` enables the SIMD backends of all three families; with
-`default-features = false`, add `simd` back to keep them.
+`default-features = false`, add `simd` back to keep them. `keys` is off by
+default. For `no_std`, disable the default features and enable only the
+algorithms you need. The algorithm crates also have a flag per parameter set.
 
 ## Usage
+
+For general use, take `MlKem768` for key encapsulation and `MlDsa65` for
+signatures. `SlhDsaShake128f` rests on hash functions alone, at the cost of much
+larger signatures.
 
 ### ML-KEM (Key Encapsulation)
 
@@ -158,6 +166,38 @@ fn main() -> kylix_pqc::Result<()> {
     Ok(())
 }
 ```
+
+### Key Files
+
+With the `keys` feature, `kylix_pqc::keys` reads and writes the formats of
+RFC 9935, RFC 9881 and RFC 9909. A file names its own parameter set.
+
+```rust
+use kylix_pqc::keys::{Algorithm, Error, PrivateKey};
+use kylix_pqc::ml_dsa::ml_dsa_65;
+
+fn main() -> Result<(), Error> {
+    let key = PrivateKey::generate(Algorithm::MlDsa65, &mut rand::rng())?;
+    let pem = key.to_pem(); // wiped on drop
+
+    // Accepts PEM or DER of any enabled parameter set
+    let key = PrivateKey::decode(pem.as_bytes())?;
+    println!("{}", key.algorithm()); // ML-DSA-65
+    println!("{}", key.public_key().to_pem());
+
+    // Use the key with the typed API
+    let signing_key = ml_dsa_65::SigningKey::try_from(&key)?;
+    let _context = signing_key.signing_context();
+
+    Ok(())
+}
+```
+
+ML-KEM and ML-DSA keys are written as their seed when it is known.
+[Key files](kylix/docs/key-files.md) describes the API, the errors, what is
+checked when a key is read, and what cannot be.
+
+### Deterministic Signing
 
 The `Signer::sign` implementations for ML-DSA and SLH-DSA sign deterministically (`rnd` set to 32 zero bytes in ML-DSA; `opt_rand = PK.seed` in SLH-DSA), so signing the same message with the same key always yields the same signature. Both FIPS 204 and FIPS 205 make hedged (randomized) signing the default, and deterministic signing gives up the extra protection hedging provides against fault-injection and some side-channel attacks; hedged signing and context strings are not exposed by the public API (tracked in [PLANS.md](PLANS.md)).
 

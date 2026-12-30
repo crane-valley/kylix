@@ -11,6 +11,7 @@ keywords.workspace = true
 description = "Post-quantum cryptography library implementing NIST FIPS standards"
 readme = "../README.md"
 publish = false
+exclude = ["tests/"]
 
 [features]
 default = ["std", "simd", "ml-kem", "ml-dsa", "slh-dsa"]
@@ -36,12 +37,16 @@ slh-dsa-sha2 = [
     "kylix-slh-dsa/slh-dsa-sha2-256s",
     "kylix-slh-dsa/slh-dsa-sha2-256f",
 ]
+keys = ["dep:rand_core", "dep:subtle", "dep:zeroize"]
 
 [dependencies]
 kylix-core.workspace = true
 kylix-ml-kem = { workspace = true, optional = true }
 kylix-ml-dsa = { workspace = true, optional = true }
 kylix-slh-dsa = { workspace = true, optional = true }
+rand_core = { workspace = true, optional = true }
+subtle = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 
 [package.metadata.docs.rs]
 all-features = true

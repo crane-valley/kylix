@@ -9,6 +9,7 @@ members = [
     "kylix-test-util",
 ]
 exclude = [
+    "kylix/fuzz",
     "kylix-ml-kem/fuzz",
     "kylix-ml-dsa/fuzz",
     "kylix-slh-dsa/fuzz",
