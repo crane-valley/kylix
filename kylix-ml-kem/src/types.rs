@@ -1,14 +1,3 @@
-//! Key type wrapper macros for ML-KEM.
-//!
-//! This module provides macros to generate the key type wrappers
-//! (DecapsulationKey, EncapsulationKey, Ciphertext, SharedSecret)
-//! and the whole variant module (marker type, `Kem` impl, tests)
-//! for each ML-KEM variant.
-
-/// Generate ML-KEM key types for a specific parameter set.
-///
-/// Creates DecapsulationKey, EncapsulationKey, Ciphertext, and SharedSecret
-/// types with the appropriate sizes and implementations.
 macro_rules! define_kem_types {
     (
         dk_size: $dk_size:expr,
@@ -16,7 +5,6 @@ macro_rules! define_kem_types {
         ct_size: $ct_size:expr,
         ss_size: $ss_size:expr
     ) => {
-        /// Decapsulation key (secret key).
         #[derive(Clone)]
         pub struct DecapsulationKey {
             bytes: [u8; $dk_size],
@@ -30,8 +18,7 @@ macro_rules! define_kem_types {
             }
         }
 
-        // Slice zeroization uses zeroize's bulk wipe with an optimization
-        // barrier instead of a volatile write for every key byte.
+        // The slice form wipes in bulk, the array form byte by byte.
         impl Zeroize for DecapsulationKey {
             fn zeroize(&mut self) {
                 self.bytes.as_mut_slice().zeroize();
@@ -45,7 +32,6 @@ macro_rules! define_kem_types {
             as_bytes: &[u8]
         );
 
-        /// Encapsulation key (public key).
         #[derive(Clone)]
         pub struct EncapsulationKey {
             bytes: [u8; $ek_size],
@@ -58,7 +44,6 @@ macro_rules! define_kem_types {
             as_bytes: &[u8]
         );
 
-        /// Ciphertext.
         #[derive(Clone)]
         pub struct Ciphertext {
             bytes: [u8; $ct_size],
@@ -71,7 +56,6 @@ macro_rules! define_kem_types {
             as_bytes: &[u8]
         );
 
-        /// Shared secret.
         #[derive(Clone, Zeroize, ZeroizeOnDrop)]
         pub struct SharedSecret {
             bytes: [u8; $ss_size],
@@ -87,16 +71,6 @@ macro_rules! define_kem_types {
 
 pub(crate) use define_kem_types;
 
-/// Generate a complete ML-KEM variant module for a specific parameter set.
-///
-/// Emits the key types (via [`define_kem_types`]), the algorithm marker struct,
-/// its [`Kem`](kylix_core::Kem) implementation, and the shared variant test set.
-/// The invoking module must import its parameter set (`use
-/// crate::params::ml_kem_NNN::*;`) before the invocation.
-///
-/// The `*_size` arguments are the expected sizes asserted by the generated
-/// tests; the implementation itself always reads the parameter constants, so a
-/// mismatch between the two is a test failure rather than silent drift.
 macro_rules! define_ml_kem_variant {
     (
         variant_doc: { $(#[$variant_doc:meta])* },
@@ -123,11 +97,9 @@ macro_rules! define_ml_kem_variant {
             ss_size: SHARED_SECRET_SIZE
         }
 
-        // Kept out of line, and owning every local that needs a wipe, so that
-        // `keygen` can hand its own return slot to this call. Inlined, or with
-        // a wiped local alive across the call in `keygen`, the pair lands in a
-        // stack temporary that is moved out and left unwiped (seen in release
-        // asm, panic=abort and panic=unwind).
+        // Out of line, and owning every wiped local: inlined, or with a wiped
+        // local alive in `keygen`, the pair is built in a stack temporary that
+        // is moved out and left unwiped (seen in release asm).
         #[inline(never)]
         fn generate_keypair(
             rng: &mut impl CryptoRng,
@@ -140,7 +112,7 @@ macro_rules! define_ml_kem_variant {
             let mut dk = DecapsulationKey { bytes: [0u8; DECAPSULATION_KEY_SIZE] };
             let mut ek = [0u8; ENCAPSULATION_KEY_SIZE];
             ml_kem_keygen_into::<K, ETA1>(&d, &z, &mut dk.bytes, &mut ek);
-            // Copy into the return value so Drop still wipes the local key buffer.
+            // Copied, not moved, so that Drop still wipes the local key.
             (
                 DecapsulationKey { bytes: dk.bytes },
                 EncapsulationKey { bytes: ek },
@@ -160,46 +132,27 @@ macro_rules! define_ml_kem_variant {
             )
         }
 
-        /// A checked public key and its expanded public matrix.
-        /// Encapsulation recomputes the public key hash on each call.
-        /// Created by [`EncapsulationKey::prepare`].
         pub struct PreparedEncapsulationKey<'a>(PreparedEk<'a, K>);
 
-        /// A checked, borrowed secret key and the public matrix for re-encryption.
-        /// Created by [`DecapsulationKey::prepare`].
         pub struct PreparedDecapsulationKey<'a>(PreparedDk<'a, K>);
 
         impl EncapsulationKey {
-            /// Check this key once and expand the public matrix for repeated encapsulations.
-            ///
-            /// Returns an encoding error for out-of-range coefficients. The matrix
-            /// occupies 2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024, respectively.
             pub fn prepare(&self) -> Result<PreparedEncapsulationKey<'_>> {
                 PreparedEk::new(self.as_bytes()).map(PreparedEncapsulationKey)
             }
         }
 
         impl DecapsulationKey {
-            /// Check the embedded public key and hash once for repeated decapsulations.
-            ///
-            /// Returns an encoding error on a hash mismatch or out-of-range public
-            /// coefficients. The original key stays borrowed. Only the public matrix
-            /// is expanded (2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024).
             pub fn prepare(&self) -> Result<PreparedDecapsulationKey<'_>> {
                 PreparedDk::new(self.as_bytes()).map(PreparedDecapsulationKey)
             }
 
-            /// Get the embedded encapsulation key after the hash check of FIPS 203
-            /// section 7.3 and the modulus check of section 7.2.
-            ///
-            /// The secret vector and the implicit rejection value `z` are not checked.
             pub fn encapsulation_key(&self) -> Result<EncapsulationKey> {
                 embedded_ek::<K>(self.as_bytes()).and_then(EncapsulationKey::from_bytes)
             }
         }
 
         impl PreparedEncapsulationKey<'_> {
-            /// Encapsulate with fresh randomness and the prepared public matrix.
             pub fn encaps(&self, rng: &mut impl CryptoRng) -> Result<(Ciphertext, SharedSecret)> {
                 Ok(encapsulate(rng, |m, c, ss| {
                     self.0.encaps_into::<ETA1, ETA2, DU, DV>(m, c, ss);
@@ -208,7 +161,6 @@ macro_rules! define_ml_kem_variant {
         }
 
         impl PreparedDecapsulationKey<'_> {
-            /// Decapsulate a ciphertext with the usual implicit rejection.
             pub fn decaps(&self, ct: &Ciphertext) -> Result<SharedSecret> {
                 let mut ss = SharedSecret { bytes: [0u8; SHARED_SECRET_SIZE] };
                 self.0.decaps_into::<ETA1, ETA2, DU, DV>(ct.as_bytes(), &mut ss.bytes)?;
@@ -216,8 +168,7 @@ macro_rules! define_ml_kem_variant {
             }
         }
 
-        // Returning the pair from an out-of-line helper avoids an additional
-        // tuple copy in the MSVC release build. Wipe the local secret independently.
+        // Out of line: inlined, the MSVC release build copies the pair once more.
         #[inline(never)]
         fn encapsulate(
             rng: &mut impl CryptoRng,
@@ -236,7 +187,6 @@ macro_rules! define_ml_kem_variant {
         pub struct $variant_name;
 
         impl $variant_name {
-            /// Expand a seed into its key pair, as `Kem::keygen` does with a fresh one.
             pub fn keygen_from_seed(seed: &Seed) -> (DecapsulationKey, EncapsulationKey) {
                 expand_seed(seed)
             }
@@ -422,12 +372,10 @@ macro_rules! define_ml_kem_variant {
                 let (dk, ek) = $variant_name::keygen(&mut rng()).unwrap();
                 let (ct, ss_sender) = $variant_name::encaps(&ek, &mut rng()).unwrap();
 
-                // Corrupt ciphertext
                 let mut ct_bytes = ct.as_bytes().to_vec();
                 ct_bytes[0] ^= 0xFF;
                 let ct_bad = Ciphertext::from_bytes(&ct_bytes).unwrap();
 
-                // Decaps should succeed but return different key
                 let ss_bad = $variant_name::decaps(&dk, &ct_bad).unwrap();
                 assert_ne!(ss_sender.as_ref(), ss_bad.as_ref());
             }

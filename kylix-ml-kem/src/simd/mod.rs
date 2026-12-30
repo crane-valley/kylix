@@ -1,32 +1,9 @@
-//! SIMD optimizations for ML-KEM
-//!
-//! This module provides platform-specific SIMD implementations for
-//! performance-critical operations while maintaining constant-time properties.
-//!
-//! # Supported Platforms
-//!
-//! - **x86_64**: AVX2 arithmetic, BMI1/2 single sponges, and AVX2 or
-//!   AVX-512F/VL batched sponges (AVX-512 requires Rust 1.89+)
-//! - **aarch64**: NEON (128-bit, 8x i16)
-//!
-//! # Key Advantage
-//!
-//! ML-KEM uses 16-bit coefficients (i16), allowing 16 parallel operations
-//! per AVX2 instruction (vs 8 for ML-DSA's 32-bit coefficients).
-//!
-//! # Safety
-//!
-//! This module contains unsafe code for SIMD intrinsics. All functions
-//! are marked with appropriate `#[target_feature]` attributes and safety
-//! documentation.
-
 #![allow(unsafe_code)]
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use crate::params::common::N;
 use crate::poly::Poly;
 
-// Platform-specific implementations
 #[cfg(target_arch = "x86_64")]
 mod avx2;
 
@@ -37,7 +14,6 @@ mod neon;
 pub(crate) fn decode_12(bytes: &[u8; 384], poly: &mut Poly) -> bool {
     #[cfg(target_arch = "x86_64")]
     if has_avx2() {
-        // SAFETY: AVX2 was detected above.
         unsafe { avx2::decode_12(bytes, &mut poly.coeffs) };
         return true;
     }
@@ -61,14 +37,12 @@ pub(crate) fn max_12(bytes: &[u8]) -> Option<u16> {
     }
     #[cfg(target_arch = "x86_64")]
     if bytes.len() % 24 == 0 && has_avx2() {
-        // SAFETY: AVX2 and complete groups checked above.
         return Some(unsafe { avx2::max_12(bytes) });
     }
     let _ = bytes;
     None
 }
 
-// Generate has_avx2() / has_neon() detection functions
 kylix_core::define_has_avx2!();
 
 kylix_core::define_simd_dispatch! {
@@ -77,13 +51,11 @@ kylix_core::define_simd_dispatch! {
     neon: neon::encode_12(&poly.coeffs, bytes)
 }
 
-/// Decode coefficients in (-q, q) when AVX2 is available.
 #[cfg(target_arch = "x86_64")]
 pub(crate) fn decode_message(poly: &Poly, m: &mut [u8; 32]) -> bool {
     if !has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 was detected above.
     unsafe { avx2::decode_message(&poly.coeffs, m) };
     true
 }
@@ -93,18 +65,15 @@ pub(crate) fn expand_message(m: &[u8; 32], poly: &mut Poly) -> bool {
     if !has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 was detected above.
     unsafe { avx2::expand_message(m, &mut poly.coeffs) };
     true
 }
 
 #[cfg(target_arch = "x86_64")]
-/// Compress coefficients in (-q, q), as required by poly_compress.
 pub(crate) fn compress_10(poly: &Poly, bytes: &mut [u8; 320]) -> bool {
     if !has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 was detected above.
     unsafe { avx2::compress_10(&poly.coeffs, bytes) };
     true
 }
@@ -114,18 +83,15 @@ pub(crate) fn decompress_10(bytes: &[u8; 320], poly: &mut Poly) -> bool {
     if !has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 was detected above.
     unsafe { avx2::decompress_10(bytes, &mut poly.coeffs) };
     true
 }
 
 #[cfg(target_arch = "x86_64")]
-/// Compress coefficients in (-q, q), as required by poly_compress.
 pub(crate) fn compress_11(poly: &Poly, bytes: &mut [u8; 352]) -> bool {
     if !has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 was detected above.
     unsafe { avx2::compress_11(&poly.coeffs, bytes) };
     true
 }
@@ -135,7 +101,6 @@ pub(crate) fn decompress_11(bytes: &[u8; 352], poly: &mut Poly) -> bool {
     if !has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 was detected above.
     unsafe { avx2::decompress_11(bytes, &mut poly.coeffs) };
     true
 }
@@ -158,7 +123,6 @@ kylix_core::define_simd_dispatch! {
     neon: neon::to_mont(&mut poly.coeffs)
 }
 
-// NTT dispatch
 kylix_core::define_simd_dispatch! {
     pub fn ntt(poly: &mut Poly) -> bool;
     avx2: avx2::ntt_avx2(&mut poly.coeffs),
@@ -171,7 +135,6 @@ kylix_core::define_simd_dispatch! {
     neon: neon::inv_ntt_neon(&mut poly.coeffs)
 }
 
-// Basemul accumulate dispatch
 kylix_core::define_simd_dispatch! {
     pub fn poly_basemul_acc(r: &mut [i16; N], a: &[i16; N], b: &[i16; N]) -> bool;
     avx2: avx2::poly_basemul_acc_avx2(r, a, b),
@@ -209,7 +172,6 @@ pub(crate) fn sample_matrix<const K: usize>(
         all(target_arch = "aarch64", target_feature = "neon")
     ))]
     {
-        // SAFETY: AVX2 checked above or NEON enabled at compile time.
         unsafe {
             shake::matrix(rho, transpose, out);
         }
@@ -243,8 +205,6 @@ kylix_core::define_simd_dispatch! {
     neon: shake::decapsulation_hashes(ek, z, c, h, j)
 }
 
-// One copy of the twiddle per coefficient lets a shuffle select either
-// half of each short butterfly without changing the coefficient layout.
 #[cfg(any(
     target_arch = "x86_64",
     all(target_arch = "aarch64", target_feature = "neon")

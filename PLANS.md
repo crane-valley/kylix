@@ -153,4 +153,3 @@ targets row) are tracked in the sections above, not here.
 ### Cleanup
 
 - Remaining `#[allow(dead_code)]` in kylix-ml-kem (`hash.rs` squeeze, `params` constants, `poly_add_assign`)
-- Pre-existing non-ASCII characters in ml-kem `encode.rs` / `polyvec.rs` comments

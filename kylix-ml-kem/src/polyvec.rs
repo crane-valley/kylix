@@ -1,19 +1,10 @@
-//! Polynomial vector operations for ML-KEM.
-//!
-//! This module provides the `PolyVec` type representing a vector of K polynomials,
-//! along with arithmetic operations, NTT transforms, and serialization.
-
 use crate::encode::{poly_from_bytes_into, poly_to_bytes};
 use crate::ntt::ntt;
 use crate::poly::{poly_add, poly_basemul_acc, poly_decompress, poly_reduce_full, Poly};
 use zeroize::{Zeroize, Zeroizing};
 
-/// A vector of K polynomials.
-///
-/// Used to represent vectors s, e, r and u in ML-KEM.
 #[derive(Clone)]
 pub struct PolyVec<const K: usize> {
-    /// The K polynomials in the vector.
     pub polys: [Poly; K],
 }
 
@@ -32,29 +23,24 @@ impl<const K: usize> Zeroize for PolyVec<K> {
 }
 
 impl<const K: usize> PolyVec<K> {
-    /// Create a new zero polynomial vector.
     pub fn new() -> Self {
         Self {
             polys: core::array::from_fn(|_| Poly::new()),
         }
     }
 
-    /// Apply forward NTT to all polynomials in the vector.
     pub fn ntt(&mut self) {
         for poly in &mut self.polys {
             ntt(poly);
         }
     }
 
-    /// Reduce all coefficients to canonical form [0, q-1].
     pub fn reduce_full(&mut self) {
         for poly in &mut self.polys {
             poly_reduce_full(poly);
         }
     }
 
-    /// Add two polynomial vectors element-wise.
-    // Not called from production paths; exercised by this module's unit tests.
     #[allow(dead_code)]
     pub fn add(&self, other: &Self) -> Self {
         let mut result = Self::new();
@@ -64,7 +50,6 @@ impl<const K: usize> PolyVec<K> {
         result
     }
 
-    /// Overwrite the destination with one row of a matrix-vector product in the NTT domain.
     pub(crate) fn row_product_into(&self, row: &[Poly; K], out: &mut Poly) {
         out.coeffs.fill(0);
         for (a, b) in row.iter().zip(&self.polys) {
@@ -72,13 +57,7 @@ impl<const K: usize> PolyVec<K> {
         }
     }
 
-    /// Overwrite the destination with the inner product of two NTT-domain
-    /// vectors. Decode public t or secret s one polynomial at a time into
-    /// the same wipeable buffer.
-    ///
-    /// # Panics
-    /// Panics if the encoded vector is not exactly K × 384 bytes.
-    #[allow(clippy::expect_used)] // The length check guarantees K complete polynomials.
+    #[allow(clippy::expect_used)]
     pub(crate) fn encoded_product_into(&self, mut encoded: &[u8], out: &mut Poly) {
         assert_eq!(encoded.len(), K * 384, "wrong encoded key vector length");
         let mut decoded = Zeroizing::new(Poly::new());
@@ -91,20 +70,12 @@ impl<const K: usize> PolyVec<K> {
         }
     }
 
-    /// Encode the polynomial vector to bytes (d=12, uncompressed).
-    ///
-    /// Each polynomial is encoded as 384 bytes, total K*384 bytes.
     pub fn to_bytes(&self, bytes: &mut [u8]) {
         for i in 0..K {
             poly_to_bytes(&self.polys[i], &mut bytes[i * 384..(i + 1) * 384]);
         }
     }
 
-    /// Decompress bytes to a polynomial vector.
-    ///
-    /// # Arguments
-    /// * `bytes` - Compressed bytes
-    /// * `du` - Compression parameter (10 or 11)
     pub fn decompress(bytes: &[u8], du: usize) -> Self {
         let mut result = Self::new();
         let bytes_per_poly = 32 * du;
@@ -181,12 +152,10 @@ mod tests {
         let mut pv: PolyVec<2> = PolyVec::new();
         for poly in pv.polys.iter_mut() {
             for (j, c) in poly.coeffs.iter_mut().enumerate() {
-                // Use values that compress well
                 *c = ((j as i16) * 13) % (Q as i16);
             }
         }
 
-        // Test with du=10
         let mut compressed = [0u8; 2 * 320];
         for (poly, dest) in pv.polys.iter().zip(compressed.chunks_exact_mut(320)) {
             poly_compress(poly, 10, dest);
@@ -194,13 +163,11 @@ mod tests {
 
         let decompressed: PolyVec<2> = PolyVec::decompress(&compressed, 10);
 
-        // Compression is lossy, but should be close
         for i in 0..2 {
             for j in 0..N {
                 let orig = pv.polys[i].coeffs[j];
                 let recov = decompressed.polys[i].coeffs[j];
                 let diff = (orig - recov).abs();
-                // Maximum error for d=10 compression is about q/2^10 ≈ 3.25
                 assert!(
                     diff < 5 || (Q as i16 - diff) < 5,
                     "Coefficient error too large: orig={}, recov={}, diff={}",

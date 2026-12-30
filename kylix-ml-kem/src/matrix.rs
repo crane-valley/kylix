@@ -1,24 +1,8 @@
-//! Matrix operations for ML-KEM.
-//!
-//! This module samples the public matrix A and its transpose.
-
 #![allow(clippy::needless_range_loop)]
 
 use crate::poly::Poly;
 use crate::sample::sample_ntt_from_seed;
 
-/// Sample the K x K matrix A from seed rho.
-///
-/// Each entry `A[i][j]` is sampled from `XOF(rho || j || i)` in the NTT domain.
-/// Note: FIPS 203 uses column-major indexing, so the XOF is initialized
-/// with (j, i) not (i, j).
-///
-/// # Arguments
-/// * `rho` - 32-byte public seed
-/// * `transpose` - If true, sample A^T instead of A
-///
-/// # Returns
-/// K x K matrix of polynomials in NTT domain
 pub fn sample_matrix<const K: usize>(rho: &[u8; 32], transpose: bool) -> [[Poly; K]; K] {
     let mut a: [[Poly; K]; K] = core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
 
@@ -30,13 +14,10 @@ pub fn sample_matrix<const K: usize>(rho: &[u8; 32], transpose: bool) -> [[Poly;
     for i in 0..K {
         for j in 0..K {
             if transpose {
-                // A^T[i][j] = A[j][i], so sample with (j, i)
                 a[i][j] = sample_ntt_from_seed(rho, j as u8, i as u8);
             } else {
-                // A[i][j] sampled from XOF(rho || j || i)
                 a[i][j] = sample_ntt_from_seed(rho, i as u8, j as u8);
             }
-            // Coefficients are already in normal form [0, q-1] from sample_ntt
         }
     }
 
@@ -90,7 +71,6 @@ mod tests {
         let rho = [0x42u8; 32];
         let a: [[Poly; 2]; 2] = sample_matrix(&rho, false);
 
-        // Coefficients should be in range [0, q-1] after rejection sampling
         for i in 0..2 {
             for j in 0..2 {
                 for k in 0..256 {
@@ -113,7 +93,6 @@ mod tests {
         let a: [[Poly; 2]; 2] = sample_matrix(&rho, false);
         let at: [[Poly; 2]; 2] = sample_matrix(&rho, true);
 
-        // A^T[i][j] should equal A[j][i]
         for i in 0..2 {
             for j in 0..2 {
                 for k in 0..256 {

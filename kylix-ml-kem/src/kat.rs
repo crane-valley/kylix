@@ -1,16 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-//! Structural and self-consistency tests for ML-KEM.
-//!
-//! These are not NIST known-answer vectors: they check key and ciphertext
-//! sizes, the dk layout, round trips, implicit rejection and determinism.
-//! Conformance against official NIST ACVP vectors is in `tests/acvp_tests.rs`.
 
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 
 use crate::kem::{ml_kem_decaps, ml_kem_encaps, ml_kem_keygen};
 
-/// Helper to decode hex string to bytes
 fn hex_decode(hex: &str) -> Vec<u8> {
     (0..hex.len())
         .step_by(2)
@@ -18,15 +12,12 @@ fn hex_decode(hex: &str) -> Vec<u8> {
         .collect()
 }
 
-/// ML-KEM-512 structural tests
 mod ml_kem_512_kat {
     use super::*;
 
     #[test]
     fn test_kat_keygen_1() {
-        // Seed d (32 bytes) - for K-PKE keygen
         let d = hex_decode("7c9935a0b07694aa0c6d10e4db6b1add2fd81a25ccb148032dcd739936737f2d");
-        // Seed z (32 bytes) - implicit rejection key
         let z = hex_decode("28ce7e0b2bfb8a7b8e2b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b");
 
         let d_arr: [u8; 32] = d.try_into().unwrap();
@@ -34,14 +25,11 @@ mod ml_kem_512_kat {
 
         let (dk, ek) = ml_kem_keygen::<2, 3>(&d_arr, &z_arr);
 
-        // Verify key sizes
         assert_eq!(ek.len(), 800, "ML-KEM-512 ek should be 800 bytes");
         assert_eq!(dk.len(), 1632, "ML-KEM-512 dk should be 1632 bytes");
 
-        // Verify dk contains z at the end
         assert_eq!(&dk[dk.len() - 32..], &z_arr[..], "dk should end with z");
 
-        // Verify dk contains ek
         let ek_in_dk = &dk[768..768 + 800];
         assert_eq!(ek_in_dk, &ek[..], "dk should contain ek");
     }
@@ -69,12 +57,10 @@ mod ml_kem_512_kat {
         let (dk, ek) = ml_kem_keygen::<2, 3>(&d.try_into().unwrap(), &z.try_into().unwrap());
         let (mut c, ss_enc) = ml_kem_encaps::<2, 3, 2, 10, 4>(&ek, &m.try_into().unwrap()).unwrap();
 
-        // Corrupt the ciphertext
         c[0] ^= 0xFF;
 
         let ss_dec = ml_kem_decaps::<2, 3, 2, 10, 4>(&dk, &c).unwrap();
 
-        // Implicit rejection: decaps should NOT produce the same shared secret
         assert_ne!(
             ss_enc, ss_dec,
             "Corrupted ciphertext should produce different shared secret"
@@ -82,7 +68,6 @@ mod ml_kem_512_kat {
     }
 }
 
-/// ML-KEM-768 structural tests
 mod ml_kem_768_kat {
     use super::*;
 
@@ -99,12 +84,6 @@ mod ml_kem_768_kat {
         assert_eq!(ek.len(), 1184, "ML-KEM-768 ek should be 1184 bytes");
         assert_eq!(dk.len(), 2400, "ML-KEM-768 dk should be 2400 bytes");
 
-        // Verify dk structure: dk_pke || ek || H(ek) || z
-        // dk_pke = 3 * 384 = 1152 bytes
-        // ek = 1184 bytes
-        // H(ek) = 32 bytes
-        // z = 32 bytes
-        // Total = 1152 + 1184 + 32 + 32 = 2400 bytes
         assert_eq!(&dk[dk.len() - 32..], &z_arr[..], "dk should end with z");
 
         let ek_in_dk = &dk[1152..1152 + 1184];
@@ -134,7 +113,6 @@ mod ml_kem_768_kat {
         let (dk, ek) = ml_kem_keygen::<3, 2>(&d.try_into().unwrap(), &z.try_into().unwrap());
         let (mut c, ss_enc) = ml_kem_encaps::<3, 2, 2, 10, 4>(&ek, &m.try_into().unwrap()).unwrap();
 
-        // Corrupt multiple bytes of the ciphertext
         for byte in c.iter_mut().take(8) {
             *byte ^= 0xFF;
         }
@@ -148,7 +126,6 @@ mod ml_kem_768_kat {
     }
 }
 
-/// ML-KEM-1024 structural tests
 mod ml_kem_1024_kat {
     use super::*;
 
@@ -165,12 +142,6 @@ mod ml_kem_1024_kat {
         assert_eq!(ek.len(), 1568, "ML-KEM-1024 ek should be 1568 bytes");
         assert_eq!(dk.len(), 3168, "ML-KEM-1024 dk should be 3168 bytes");
 
-        // Verify dk structure: dk_pke || ek || H(ek) || z
-        // dk_pke = 4 * 384 = 1536 bytes
-        // ek = 1568 bytes
-        // H(ek) = 32 bytes
-        // z = 32 bytes
-        // Total = 1536 + 1568 + 32 + 32 = 3168 bytes
         assert_eq!(&dk[dk.len() - 32..], &z_arr[..], "dk should end with z");
 
         let ek_in_dk = &dk[1536..1536 + 1568];
@@ -200,7 +171,6 @@ mod ml_kem_1024_kat {
         let (dk, ek) = ml_kem_keygen::<4, 2>(&d.try_into().unwrap(), &z.try_into().unwrap());
         let (mut c, ss_enc) = ml_kem_encaps::<4, 2, 2, 11, 5>(&ek, &m.try_into().unwrap()).unwrap();
 
-        // Corrupt the ciphertext
         c[100] ^= 0x01;
 
         let ss_dec = ml_kem_decaps::<4, 2, 2, 11, 5>(&dk, &c).unwrap();
@@ -212,7 +182,6 @@ mod ml_kem_1024_kat {
     }
 }
 
-/// Cross-validation tests: verify determinism across multiple runs
 mod determinism_tests {
     use super::*;
 
@@ -295,7 +264,6 @@ mod determinism_tests {
     }
 }
 
-/// Edge case tests
 mod edge_cases {
     use super::*;
 
@@ -348,10 +316,8 @@ mod edge_cases {
         let (dk1, ek1) = ml_kem_keygen::<2, 3>(&d, &z1);
         let (dk2, ek2) = ml_kem_keygen::<2, 3>(&d, &z2);
 
-        // Same d means same ek (ek only depends on d, not z)
         assert_eq!(ek1, ek2, "Same d should produce same ek");
 
-        // But dk should differ (dk includes z)
         assert_ne!(dk1, dk2, "Different z should produce different dk");
     }
 
@@ -361,7 +327,6 @@ mod edge_cases {
         let z = [0x42u8; 32];
         let (dk, ek) = ml_kem_keygen::<2, 3>(&d, &z);
 
-        // Multiple encapsulations with different messages
         for i in 0u8..5 {
             let m = [i; 32];
             let (c, ss_enc) = ml_kem_encaps::<2, 3, 2, 10, 4>(&ek, &m).unwrap();

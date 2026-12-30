@@ -1,18 +1,9 @@
-// Skip compilation entirely when no variant features are enabled
-// (e.g., --no-default-features), since all test functions are feature-gated.
 #![cfg(any(
     feature = "ml-kem-512",
     feature = "ml-kem-768",
     feature = "ml-kem-1024"
 ))]
 
-//! Property-based tests for ML-KEM using proptest.
-//!
-//! These tests verify fundamental cryptographic properties:
-//! - Basic properties: roundtrip (encaps/decaps), key sizes, ciphertext size
-//! - Determinism: same seed produces same keys
-
-// Encapsulation randomness has the same shape as a keygen seed.
 use kylix_test_util::proptest_util::arb_seed;
 use kylix_test_util::proptest_util::arb_seed as arb_randomness;
 use proptest::prelude::*;
@@ -30,7 +21,6 @@ macro_rules! ml_kem_proptest {
             proptest! {
                 #![proptest_config(ProptestConfig::with_cases($cases))]
 
-                /// Basic properties: roundtrip encaps/decaps, key sizes, ciphertext size.
                 #[test]
                 fn basic_properties(seed in arb_seed(), enc_rand in arb_randomness()) {
                     let mut keygen_rng = StdRng::from_seed(seed);
@@ -48,7 +38,6 @@ macro_rules! ml_kem_proptest {
                     prop_assert_eq!(ss_sender.as_ref(), ss_receiver.as_ref());
                 }
 
-                /// Determinism: same seed produces same keys.
                 #[test]
                 fn determinism(seed in arb_seed()) {
                     let mut rng1 = StdRng::from_seed(seed);

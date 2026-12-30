@@ -18,6 +18,20 @@ This directory contains fuzz targets for testing ML-KEM operations using `cargo-
 - **fuzz_roundtrip**: keygen -> encaps -> decaps with arbitrary seeds; checks shared-secret
   agreement and determinism
 
+## Input Format
+
+Selector bits 0-1 pick the parameter set. Lengths and offsets are `u16`, little-endian.
+
+- **fuzz_encaps**: `selector || m (32) || ek (rest)`. Bit 2 resizes `ek` to the expected length
+  and reduces every coefficient modulo q. Without it, random bytes almost never pass the modulus
+  check and encryption is rarely reached.
+- **fuzz_decaps**: `selector || body`, with the mode in bits 2-3
+  - 0, raw: `dk_len || dk || ct (rest)`
+  - 1, structured key: `dk_pke || ek || z || ct (rest)`. The target inserts H(ek), and bit 4
+    reduces the ek coefficients modulo q.
+  - 2 and 3, fixed key: `ct (rest)`, or with bit 4 `offset || patch`, of which at most 64 patch
+    bytes are XORed into the reference ciphertext
+
 ## Requirements
 
 - Rust nightly toolchain

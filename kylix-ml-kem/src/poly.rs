@@ -1,11 +1,3 @@
-//! Polynomial operations for ML-KEM.
-//!
-//! This module provides the `Poly` struct representing polynomials in the ring
-//! R_q = Z_q\[X\]/(X^256 + 1), along with arithmetic operations, compression,
-//! and sampling functions as specified in FIPS 203.
-//!
-//! All operations are designed to be constant-time where necessary for security.
-
 #![allow(clippy::needless_range_loop)]
 #![allow(clippy::manual_range_contains)]
 
@@ -15,15 +7,8 @@ use crate::reduce::{barrett_reduce, barrett_reduce_full, caddq};
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
 use zeroize::Zeroize;
 
-/// A polynomial in R_q = Z_q\[X\]/(X^256 + 1).
-///
-/// Coefficients are stored as `i16` values. Depending on the context:
-/// - Standard form: coefficients in [0, q-1]
-/// - NTT form: coefficients represent evaluations at roots of unity
-/// - Montgomery form: coefficients multiplied by R = 2^16 mod q
 #[derive(Clone)]
 pub struct Poly {
-    /// 256 coefficients of the polynomial.
     pub coeffs: [i16; N],
 }
 
@@ -40,28 +25,20 @@ impl Default for Poly {
 }
 
 impl Poly {
-    /// Create a new zero polynomial.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Create a polynomial from a coefficient array.
     pub fn from_coeffs(coeffs: [i16; N]) -> Self {
         Self { coeffs }
     }
 }
 
 impl Poly {
-    /// Constant-time conditional selection.
-    ///
-    /// Returns `a` if `choice` is 1, `b` if `choice` is 0.
-    /// This operation is constant-time with respect to `choice`.
+    // Unlike subtle, this returns `a` when `choice` is 1.
     pub fn conditional_select(a: &Self, b: &Self, choice: Choice) -> Self {
         let mut r = Poly::default();
         for i in 0..N {
-            // subtle's conditional_select returns first arg if choice=0, second if choice=1
-            // We want: return a if choice=1, b if choice=0
-            // So we swap the arguments
             r.coeffs[i] = i16::conditional_select(&b.coeffs[i], &a.coeffs[i], choice);
         }
         r
@@ -78,18 +55,6 @@ impl ConstantTimeEq for Poly {
     }
 }
 
-// ============================================================================
-// Polynomial Arithmetic
-// ============================================================================
-
-/// Add two polynomials coefficient-wise.
-///
-/// # Arguments
-/// * `a` - First polynomial
-/// * `b` - Second polynomial
-///
-/// # Returns
-/// Sum polynomial (coefficients may exceed q, use `poly_reduce` if needed)
 pub fn poly_add(a: &Poly, b: &Poly) -> Poly {
     let mut r = Poly::default();
     for i in 0..N {
@@ -98,22 +63,12 @@ pub fn poly_add(a: &Poly, b: &Poly) -> Poly {
     r
 }
 
-/// Add polynomial `b` to `a` in place.
 pub fn poly_add_assign(a: &mut Poly, b: &Poly) {
     for i in 0..N {
         a.coeffs[i] += b.coeffs[i];
     }
 }
 
-/// Subtract two polynomials coefficient-wise.
-///
-/// # Arguments
-/// * `a` - First polynomial
-/// * `b` - Second polynomial
-///
-/// # Returns
-/// Difference polynomial a - b
-// Not called from production paths; exercised by this module's unit tests.
 #[allow(dead_code)]
 pub fn poly_sub(a: &Poly, b: &Poly) -> Poly {
     let mut r = Poly::default();
@@ -123,8 +78,6 @@ pub fn poly_sub(a: &Poly, b: &Poly) -> Poly {
     r
 }
 
-/// Subtract polynomial `b` from `a` in place.
-// Currently unused; kept as part of the complete FIPS 203 primitive set.
 #[allow(dead_code)]
 pub fn poly_sub_assign(a: &mut Poly, b: &Poly) {
     for i in 0..N {
@@ -132,32 +85,17 @@ pub fn poly_sub_assign(a: &mut Poly, b: &Poly) {
     }
 }
 
-/// Multiply two polynomials in NTT domain (point-wise multiplication).
-///
-/// Both inputs must already be in NTT domain. The result is also in NTT domain.
-/// This performs base multiplication for each pair of coefficients.
-///
-/// # Arguments
-/// * `a` - First polynomial in NTT domain
-/// * `b` - Second polynomial in NTT domain
-///
-/// # Returns
-/// Product polynomial in NTT domain
-// Not called from production paths; exercised by this module's unit tests.
 #[allow(dead_code)]
 pub fn poly_basemul(a: &Poly, b: &Poly) -> Poly {
     let mut r = Poly::default();
-    // 64 pairs of basemuls, each pair using +zeta and -zeta
     for i in 0..64 {
         let zeta = ZETAS[64 + i];
-        // First basemul with +zeta
         basemul(
             &mut r.coeffs[4 * i..4 * i + 2],
             &a.coeffs[4 * i..4 * i + 2],
             &b.coeffs[4 * i..4 * i + 2],
             zeta,
         );
-        // Second basemul with -zeta
         basemul(
             &mut r.coeffs[4 * i + 2..4 * i + 4],
             &a.coeffs[4 * i + 2..4 * i + 4],
@@ -168,7 +106,6 @@ pub fn poly_basemul(a: &Poly, b: &Poly) -> Poly {
     r
 }
 
-/// Accumulate product into result: r += a * b (in NTT domain).
 pub fn poly_basemul_acc(r: &mut Poly, a: &Poly, b: &Poly) {
     #[cfg(feature = "simd")]
     {
@@ -176,16 +113,13 @@ pub fn poly_basemul_acc(r: &mut Poly, a: &Poly, b: &Poly) {
             return;
         }
     }
-    // Scalar fallback
     poly_basemul_acc_scalar(r, a, b);
 }
 
-/// Scalar implementation of polynomial basemul accumulate.
 pub(crate) fn poly_basemul_acc_scalar(r: &mut Poly, a: &Poly, b: &Poly) {
     for i in 0..64 {
         let zeta = ZETAS[64 + i];
         let mut tmp = [0i16; 2];
-        // First basemul with +zeta
         basemul(
             &mut tmp,
             &a.coeffs[4 * i..4 * i + 2],
@@ -194,7 +128,6 @@ pub(crate) fn poly_basemul_acc_scalar(r: &mut Poly, a: &Poly, b: &Poly) {
         );
         r.coeffs[4 * i] = r.coeffs[4 * i].wrapping_add(tmp[0]);
         r.coeffs[4 * i + 1] = r.coeffs[4 * i + 1].wrapping_add(tmp[1]);
-        // Second basemul with -zeta
         basemul(
             &mut tmp,
             &a.coeffs[4 * i + 2..4 * i + 4],
@@ -206,7 +139,6 @@ pub(crate) fn poly_basemul_acc_scalar(r: &mut Poly, a: &Poly, b: &Poly) {
     }
 }
 
-/// Reduce all coefficients of a polynomial using Barrett reduction.
 pub fn poly_reduce(poly: &mut Poly) {
     #[cfg(feature = "simd")]
     if crate::simd::reduce(poly) {
@@ -217,7 +149,6 @@ pub fn poly_reduce(poly: &mut Poly) {
     }
 }
 
-/// Reduce all coefficients to canonical form [0, q-1].
 pub fn poly_reduce_full(poly: &mut Poly) {
     #[cfg(feature = "simd")]
     if crate::simd::reduce_full(poly) {
@@ -228,10 +159,6 @@ pub fn poly_reduce_full(poly: &mut Poly) {
     }
 }
 
-/// Convert polynomial to Montgomery form.
-///
-/// Should be called on polynomials sampled in NTT domain before multiplying
-/// with other Montgomery-form polynomials.
 pub fn poly_to_mont(poly: &mut Poly) {
     #[cfg(feature = "simd")]
     if crate::simd::to_mont(poly) {
@@ -243,67 +170,32 @@ pub fn poly_to_mont(poly: &mut Poly) {
     }
 }
 
-// ============================================================================
-// Compression and Decompression (FIPS 203 Algorithms 4-5)
-// ============================================================================
-
-/// `m = ceil(2^35 / q)`; `m * q - 2^35 = 2492 < 2^12`, so `(v * m) >> 35`
-/// equals `floor(v / q)` for every `v < 2^23`.
+// `v / q` can compile to a variable-latency divide, which leaks the secret
+// dividend (KyberSlash). With this ceil(2^35 / q), (v * m) >> 35 equals v / q
+// for every v < 2^23.
 const DIV_Q_MUL: u64 = 10_321_340;
 const DIV_Q_SHIFT: u32 = 35;
 
-/// `floor(v / q)` for `v < 2^23` without a division instruction.
-///
-/// `v / q` compiles to a variable-latency hardware divide at some opt-levels
-/// (e.g. `z` and `0`), which leaks the secret dividend (KyberSlash).
 #[inline]
 const fn div_q(v: u32) -> u32 {
     ((v as u64 * DIV_Q_MUL) >> DIV_Q_SHIFT) as u32
 }
 
-/// Compress a single coefficient (constant-time).
-///
-/// Computes round(2^d / q * x) mod 2^d, mapping [0, q-1] to [0, 2^d - 1].
-///
-/// # Arguments
-/// * `x` - Coefficient in (-q, q); negative values are taken mod q
-/// * `d` - Number of bits for compression (at most 11)
-///
-/// # Returns
-/// Compressed value in [0, 2^d - 1]
 #[inline]
 pub fn compress(x: i16, d: u32) -> u16 {
+    // Needs x in (-q, q) and d <= 11 to keep the dividend below 2^23.
     let x = caddq(x) as u32;
-    // round(x * 2^d / q) = floor((x * 2^d + (q - 1) / 2) / q) because q is odd.
     let quotient = div_q((x << d) + Q as u32 / 2);
     (quotient & ((1 << d) - 1)) as u16
 }
 
-/// Decompress a single coefficient.
-///
-/// Computes round(q / 2^d * y), mapping [0, 2^d - 1] to approximately [0, q-1].
-///
-/// # Arguments
-/// * `y` - Compressed value in [0, 2^d - 1]
-/// * `d` - Number of bits used in compression
-///
-/// # Returns
-/// Decompressed coefficient (approximately original value)
 #[inline]
 pub fn decompress(y: u16, d: u32) -> i16 {
-    // Compute round((y * q) / 2^d)
-    // = floor((y * q + 2^(d-1)) / 2^d)
     let y = y as u32;
     let result = ((y * (Q as u32)) + (1 << (d - 1))) >> d;
     result as i16
 }
 
-/// Compress a polynomial and write to output buffer.
-///
-/// # Arguments
-/// * `poly` - Polynomial to compress (coefficients in (-q, q))
-/// * `d` - Number of bits per coefficient
-/// * `out` - Output buffer (must have sufficient space)
 pub fn poly_compress(poly: &Poly, d: u32, out: &mut [u8]) {
     match d {
         4 => poly_compress_4(poly, out),
@@ -317,14 +209,6 @@ pub fn poly_compress(poly: &Poly, d: u32, out: &mut [u8]) {
     }
 }
 
-/// Decompress bytes into a polynomial.
-///
-/// # Arguments
-/// * `bytes` - Compressed bytes
-/// * `d` - Number of bits per coefficient
-///
-/// # Returns
-/// Decompressed polynomial
 pub fn poly_decompress(bytes: &[u8], d: u32) -> Poly {
     match d {
         4 => poly_decompress_4(bytes),
@@ -338,7 +222,6 @@ pub fn poly_decompress(bytes: &[u8], d: u32) -> Poly {
     }
 }
 
-// Compression with d=4 (128 bytes for 256 coefficients)
 fn poly_compress_4(poly: &Poly, out: &mut [u8]) {
     for i in 0..128 {
         let t0 = compress(poly.coeffs[2 * i], 4) as u8;
@@ -356,14 +239,12 @@ fn poly_decompress_4(bytes: &[u8]) -> Poly {
     poly
 }
 
-// Compression with d=5 (160 bytes for 256 coefficients)
 fn poly_compress_5(poly: &Poly, out: &mut [u8]) {
     for i in 0..32 {
         let mut t = [0u8; 8];
         for j in 0..8 {
             t[j] = compress(poly.coeffs[8 * i + j], 5) as u8;
         }
-        // Pack 8 5-bit values into 5 bytes
         out[5 * i] = t[0] | (t[1] << 5);
         out[5 * i + 1] = (t[1] >> 3) | (t[2] << 2) | (t[3] << 7);
         out[5 * i + 2] = (t[3] >> 1) | (t[4] << 4);
@@ -375,7 +256,6 @@ fn poly_compress_5(poly: &Poly, out: &mut [u8]) {
 fn poly_decompress_5(bytes: &[u8]) -> Poly {
     let mut poly = Poly::default();
     for i in 0..32 {
-        // Unpack 5 bytes into 8 5-bit values
         let b = &bytes[5 * i..5 * i + 5];
         poly.coeffs[8 * i] = decompress((b[0] & 0x1F) as u16, 5);
         poly.coeffs[8 * i + 1] = decompress(((b[0] >> 5) | ((b[1] & 0x03) << 3)) as u16, 5);
@@ -389,7 +269,6 @@ fn poly_decompress_5(bytes: &[u8]) -> Poly {
     poly
 }
 
-// Compression with d=10 (320 bytes for 256 coefficients)
 fn poly_compress_10(poly: &Poly, out: &mut [u8]) {
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     if let Some(dst) = out.first_chunk_mut::<320>() {
@@ -402,7 +281,6 @@ fn poly_compress_10(poly: &Poly, out: &mut [u8]) {
         for j in 0..4 {
             t[j] = compress(poly.coeffs[4 * i + j], 10);
         }
-        // Pack 4 10-bit values into 5 bytes
         out[5 * i] = t[0] as u8;
         out[5 * i + 1] = ((t[0] >> 8) | (t[1] << 2)) as u8;
         out[5 * i + 2] = ((t[1] >> 6) | (t[2] << 4)) as u8;
@@ -429,7 +307,6 @@ fn poly_decompress_10(bytes: &[u8]) -> Poly {
     poly
 }
 
-// Compression with d=11 (352 bytes for 256 coefficients)
 fn poly_compress_11(poly: &Poly, out: &mut [u8]) {
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     if let Some(dst) = out.first_chunk_mut::<352>() {
@@ -442,7 +319,6 @@ fn poly_compress_11(poly: &Poly, out: &mut [u8]) {
         for j in 0..8 {
             t[j] = compress(poly.coeffs[8 * i + j], 11);
         }
-        // Pack 8 11-bit values into 11 bytes
         out[11 * i] = t[0] as u8;
         out[11 * i + 1] = ((t[0] >> 8) | (t[1] << 3)) as u8;
         out[11 * i + 2] = ((t[1] >> 5) | (t[2] << 6)) as u8;
@@ -485,21 +361,6 @@ fn poly_decompress_11(bytes: &[u8]) -> Poly {
     poly
 }
 
-// ============================================================================
-// CBD Sampling (FIPS 203 Algorithm 8)
-// ============================================================================
-
-/// Sample a polynomial from the Centered Binomial Distribution.
-///
-/// Each coefficient is the difference of two sums of eta random bits.
-/// Result is in range [-eta, eta].
-///
-/// # Arguments
-/// * `eta` - CBD parameter (2 or 3)
-/// * `bytes` - Random bytes (64*eta bytes required)
-///
-/// # Returns
-/// Sampled polynomial
 pub fn poly_cbd(eta: usize, bytes: &[u8], poly: &mut Poly) {
     match eta {
         2 => poly_cbd2(poly, bytes),
@@ -508,39 +369,28 @@ pub fn poly_cbd(eta: usize, bytes: &[u8], poly: &mut Poly) {
     }
 }
 
-/// CBD with eta=2: each coefficient uses 4 bits (2+2).
-///
-/// 256 coefficients * 4 bits = 1024 bits = 128 bytes required.
 fn poly_cbd2(poly: &mut Poly, bytes: &[u8]) {
     for i in 0..128 {
         let t = bytes[i] as u32;
 
-        // Count bits in each pair
         let d = (t & 0x55) + ((t >> 1) & 0x55);
 
-        // First coefficient: bits 0-3
         let a = (d & 0x3) as i16;
         let b = ((d >> 2) & 0x3) as i16;
         poly.coeffs[2 * i] = a - b;
 
-        // Second coefficient: bits 4-7
         let a = ((d >> 4) & 0x3) as i16;
         let b = ((d >> 6) & 0x3) as i16;
         poly.coeffs[2 * i + 1] = a - b;
     }
 }
 
-/// CBD with eta=3: each coefficient uses 6 bits (3+3).
-///
-/// 256 coefficients * 6 bits = 1536 bits = 192 bytes required.
 fn poly_cbd3(poly: &mut Poly, bytes: &[u8]) {
     for i in 0..64 {
-        // Read 3 bytes = 24 bits for 4 coefficients
         let t = (bytes[3 * i] as u32)
             | ((bytes[3 * i + 1] as u32) << 8)
             | ((bytes[3 * i + 2] as u32) << 16);
 
-        // Count bits in each triple using magic constant 0x249249
         let d = (t & 0x249249) + ((t >> 1) & 0x249249) + ((t >> 2) & 0x249249);
 
         for j in 0..4 {
@@ -661,12 +511,10 @@ mod tests {
 
     #[test]
     fn test_compress_decompress_roundtrip_d4() {
-        // Test values not too close to q (boundary causes wrap-around)
         for x in (0..(Q as i16 - 200)).step_by(100) {
             let compressed = compress(x, 4);
             let decompressed = decompress(compressed, 4);
 
-            // Error should be at most ceil(q / 2^(d+1))
             let max_error = ((Q as i32) + (1 << 5) - 1) / (1 << 5);
             let error = ((x as i32) - (decompressed as i32)).abs();
 
@@ -714,7 +562,6 @@ mod tests {
     fn test_poly_compress_decompress_d4() {
         let mut poly = Poly::default();
         for i in 0..N {
-            // Use values in middle range to avoid boundary issues
             poly.coeffs[i] = ((i * 13) % (Q as usize - 400)) as i16;
         }
 
@@ -723,7 +570,7 @@ mod tests {
         let decompressed = poly_decompress(&compressed, 4);
 
         for i in 0..N {
-            let max_error = ((Q as i32) + 31) / 32; // ceil(q/32)
+            let max_error = ((Q as i32) + 31) / 32;
             let error = ((poly.coeffs[i] as i32) - (decompressed.coeffs[i] as i32)).abs();
             assert!(
                 error <= max_error,
@@ -818,7 +665,6 @@ mod tests {
 
     #[test]
     fn test_cbd2_range() {
-        // Test with various byte patterns
         let bytes: [u8; 128] = core::array::from_fn(|i| (i * 37) as u8);
         let poly = poly_cbd(2, &bytes);
 
@@ -852,8 +698,6 @@ mod tests {
         let bytes = [0xFFu8; 128];
         let poly = poly_cbd(2, &bytes);
 
-        // With all bits = 1: each group of 2 bits sums to 2
-        // So a = 2, b = 2, coefficient = 0
         for i in 0..N {
             assert_eq!(
                 poly.coeffs[i], 0,

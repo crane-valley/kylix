@@ -1,10 +1,3 @@
-//! Fuzz target for ML-KEM encapsulation with attacker-controlled keys.
-//!
-//! Input layout: `selector (1) || m (32) || ek (rest, any length)`.
-//! Selector bits 0-1 pick the parameter set. Bit 2 resizes `ek` to the
-//! expected length and reduces every coefficient modulo q; random bytes almost
-//! never pass the modulus check, so without it encryption is rarely reached.
-
 #![no_main]
 
 use kylix_ml_kem::kem::ml_kem_encaps;

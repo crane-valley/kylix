@@ -1,16 +1,3 @@
-//! Fuzz target for ML-KEM decapsulation with attacker-controlled inputs.
-//!
-//! Input layout: `selector (1) || body`. Selector bits 0-1 pick the parameter
-//! set, bits 2-3 the mode:
-//! - 0, raw: `dk_len (u16 LE) || dk (dk_len bytes) || ct (rest)`, any lengths.
-//! - 1, structured dk: `dk_pke || ek || z || ct (rest)`; the target inserts
-//!   H(ek) so the dk passes the hash check and arbitrary dk_pke contents reach
-//!   decryption. Bit 4 reduces the ek coefficients modulo q.
-//! - 2/3, fixed key: `ct (rest)`, or with bit 4 `offset (u16 LE) || patch`
-//!   (at most `PATCH_MAX` bytes used) XORed into the reference ciphertext.
-//!   The reference ciphertext must yield the reference shared secret and no
-//!   other ciphertext may; a patched ciphertext must yield J(z || ct).
-
 #![no_main]
 
 use std::sync::OnceLock;
@@ -24,10 +11,8 @@ use shake::Shake256;
 
 const Q: u16 = 3329;
 
-// A valid ciphertext other than the reference re-encrypts a different m, so
-// it agrees with the reference in only about 1/256 of its bytes; one that
-// differs in at most PATCH_MAX bytes is therefore invalid and must take
-// implicit rejection. An unbounded patch could reach any valid ciphertext.
+// Another valid ciphertext matches the reference in only about 1/256 of its bytes,
+// so a patch this short is not expected to produce one.
 const PATCH_MAX: usize = 64;
 
 struct Fixed {
@@ -169,8 +154,6 @@ macro_rules! run {
                 if ct == fixed.ct {
                     assert_eq!(ss, fixed.ss, "reference ciphertext not accepted");
                 } else {
-                    // Matching the reference secret would need a G collision
-                    // (valid ct) or a J preimage (implicit rejection).
                     assert_ne!(ss, fixed.ss, "other ciphertext gave reference secret");
                     if $flag {
                         let expected = hash_j(&dk[dk_size - 32..], &ct);
