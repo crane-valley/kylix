@@ -72,14 +72,18 @@ impl<const K: usize> PolyVec<K> {
         }
     }
 
-    /// Compute the NTT inner product with a 12-bit encoded key vector.
-    /// Only the current polynomial of the secret key needs to be decoded.
-    pub fn encoded_product_into(&self, encoded: &[u8], out: &mut Poly) {
+    /// Compute the NTT inner product with public t or secret s, decoding
+    /// one polynomial at a time into the same wipeable buffer.
+    #[allow(clippy::expect_used)] // The length check guarantees K complete polynomials.
+    pub fn encoded_product_into(&self, mut encoded: &[u8], out: &mut Poly) {
+        assert_eq!(encoded.len(), K * 384, "wrong encoded key vector length");
         let mut decoded = Zeroizing::new(Poly::new());
         out.coeffs.fill(0);
-        for i in 0..K {
-            poly_from_bytes_into(&encoded[i * 384..(i + 1) * 384], &mut decoded);
-            poly_basemul_acc(out, &decoded, &self.polys[i]);
+        for rhs in &self.polys {
+            let (poly, rest) = encoded.split_first_chunk().expect("complete polynomial");
+            poly_from_bytes_into(poly, &mut decoded);
+            poly_basemul_acc(out, &decoded, rhs);
+            encoded = rest;
         }
     }
 
@@ -158,11 +162,11 @@ mod tests {
             }
         }
 
-        let mut bytes = [0u8; 3 * 384];
-        pv.to_bytes(&mut bytes);
+        let mut bytes = [[0u8; 384]; 3];
+        pv.to_bytes(bytes.as_flattened_mut());
 
         let mut recovered = Poly::new();
-        for (original, encoded) in pv.polys.iter().zip(bytes.chunks_exact(384)) {
+        for (original, encoded) in pv.polys.iter().zip(&bytes) {
             poly_from_bytes_into(encoded, &mut recovered);
             assert_eq!(original.coeffs, recovered.coeffs);
         }
@@ -210,6 +214,18 @@ mod tests {
         let mut out = Poly::from_coeffs([17; N]);
         PolyVec::<2>::new().row_product_into(&row, &mut out);
         assert_eq!(out.coeffs, [0; N]);
+    }
+
+    #[test]
+    #[should_panic(expected = "wrong encoded key vector length")]
+    fn encoded_product_rejects_a_truncated_vector() {
+        PolyVec::<2>::new().encoded_product_into(&[0; 2 * 384 - 1], &mut Poly::new());
+    }
+
+    #[test]
+    #[should_panic(expected = "wrong encoded key vector length")]
+    fn encoded_product_rejects_an_unused_suffix() {
+        PolyVec::<2>::new().encoded_product_into(&[0; 2 * 384 + 1], &mut Poly::new());
     }
 
     #[test]

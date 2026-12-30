@@ -182,7 +182,7 @@ fn encrypt<
     matrix: Option<&Matrix<K>>,
     m: &[u8; 32],
     r: &[u8; 32],
-    c: CiphertextMut<'_>,
+    c: CiphertextMut<'_, K, DU, DV>,
 ) {
     match matrix {
         Some(a) => encrypt_prepared::<K, ETA1, ETA2, DU, DV>(ek, m, r, c, a),
@@ -211,7 +211,7 @@ fn encaps_core<
     shared_secret.copy_from_slice(k);
 
     // 3. c = K-PKE.Encrypt(ek, m, r)
-    encrypt::<K, ETA1, ETA2, DU, DV>(ek, matrix, m, r, CiphertextMut::split::<K, DU, DV>(c));
+    encrypt::<K, ETA1, ETA2, DU, DV>(ek, matrix, m, r, CiphertextMut::split(c));
 }
 
 /// ML-KEM Decapsulation (FIPS 203 Algorithm 18).
@@ -360,11 +360,8 @@ struct Reencrypted<const K: usize, const DU: usize, const DV: usize> {
 }
 
 impl<const K: usize, const DU: usize, const DV: usize> Reencrypted<K, DU, DV> {
-    fn destination(&mut self) -> CiphertextMut<'_> {
-        CiphertextMut {
-            c1: self.c1.as_flattened_mut().as_flattened_mut(),
-            c2: self.c2.as_flattened_mut(),
-        }
+    fn destination(&mut self) -> CiphertextMut<'_, K, DU, DV> {
+        CiphertextMut::from_parts(&mut self.c1, &mut self.c2)
     }
 
     fn matches(&self, c: &[u8]) -> Choice {
@@ -376,11 +373,16 @@ impl<const K: usize, const DU: usize, const DV: usize> Reencrypted<K, DU, DV> {
     }
 }
 
+impl<const K: usize, const DU: usize, const DV: usize> Zeroize for Reencrypted<K, DU, DV> {
+    fn zeroize(&mut self) {
+        self.c1.as_flattened_mut().as_flattened_mut().zeroize();
+        self.c2.as_flattened_mut().zeroize();
+    }
+}
+
 impl<const K: usize, const DU: usize, const DV: usize> Drop for Reencrypted<K, DU, DV> {
     fn drop(&mut self) {
-        let dest = self.destination();
-        dest.c1.zeroize();
-        dest.c2.zeroize();
+        self.zeroize();
     }
 }
 
@@ -474,16 +476,29 @@ mod tests {
     }
 
     #[test]
-    fn reencryption_comparison_covers_every_byte() {
+    fn reencryption_wipes_both_parts() {
         fn check<const K: usize, const DU: usize, const DV: usize>() {
             let mut reencrypted = Reencrypted::<K, DU, DV> {
-                c1: [[[0; 32]; DU]; K],
-                c2: [[0; 32]; DV],
+                c1: [[[0x5a; 32]; DU]; K],
+                c2: [[0xa5; 32]; DV],
+            };
+            reencrypted.zeroize();
+            assert_eq!(reencrypted.c1, [[[0; 32]; DU]; K]);
+            assert_eq!(reencrypted.c2, [[0; 32]; DV]);
+        }
+        check::<K512, DU_512, DV_512>();
+        check::<K768, DU_768, DV_768>();
+        check::<K1024, DU_1024, DV_1024>();
+    }
+
+    #[test]
+    fn reencryption_comparison_covers_every_byte() {
+        fn check<const K: usize, const DU: usize, const DV: usize>() {
+            let reencrypted = Reencrypted::<K, DU, DV> {
+                c1: [[[0x5a; 32]; DU]; K],
+                c2: [[0xa5; 32]; DV],
             };
             let mut c = vec![0; 32 * (K * DU + DV)];
-            let dest = reencrypted.destination();
-            dest.c1.fill(0x5a);
-            dest.c2.fill(0xa5);
             c[..K * 32 * DU].fill(0x5a);
             c[K * 32 * DU..].fill(0xa5);
             assert!(bool::from(reencrypted.matches(&c)));

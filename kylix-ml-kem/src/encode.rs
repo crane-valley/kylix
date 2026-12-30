@@ -60,17 +60,14 @@ pub fn poly_to_bytes(poly: &Poly, bytes: &mut [u8]) {
 ///
 /// Decodes 384 bytes into 256 coefficients.
 /// Coefficients are reduced modulo q (constant-time).
-/// Panics if `bytes` is shorter than 384 bytes.
 ///
 /// # Arguments
 /// * `bytes` - 384-byte encoded polynomial
 /// * `poly` - Destination overwritten with coefficients in [0, q-1]
-pub fn poly_from_bytes_into(bytes: &[u8], poly: &mut Poly) {
+pub(crate) fn poly_from_bytes_into(bytes: &[u8; 384], poly: &mut Poly) {
     #[cfg(feature = "simd")]
-    if let Some(input) = bytes.first_chunk::<384>() {
-        if crate::simd::decode_12(input, poly) {
-            return;
-        }
+    if crate::simd::decode_12(bytes, poly) {
+        return;
     }
 
     // Direct indexing: chunks_exact would divide the (public) length by 3,
@@ -198,7 +195,7 @@ mod tests {
     use super::*;
     use crate::params::common::N;
 
-    fn poly_from_bytes(bytes: &[u8]) -> Poly {
+    fn poly_from_bytes(bytes: &[u8; 384]) -> Poly {
         let mut poly = Poly::from_coeffs([-1; N]);
         poly_from_bytes_into(bytes, &mut poly);
         poly

@@ -175,13 +175,20 @@ pub(crate) fn k_pke_keygen<const K: usize, const ETA1: usize>(
 }
 
 /// K-PKE writes directly to the ciphertext or to separate re-encryption buffers.
-pub(crate) struct CiphertextMut<'a> {
-    pub(crate) c1: &'a mut [u8],
-    pub(crate) c2: &'a mut [u8],
+pub(crate) struct CiphertextMut<'a, const K: usize, const DU: usize, const DV: usize> {
+    c1: &'a mut [u8],
+    c2: &'a mut [u8],
 }
 
-impl<'a> CiphertextMut<'a> {
-    pub(crate) fn split<const K: usize, const DU: usize, const DV: usize>(c: &'a mut [u8]) -> Self {
+impl<'a, const K: usize, const DU: usize, const DV: usize> CiphertextMut<'a, K, DU, DV> {
+    pub(crate) fn from_parts(c1: &'a mut [[[u8; 32]; DU]; K], c2: &'a mut [[u8; 32]; DV]) -> Self {
+        Self {
+            c1: c1.as_flattened_mut().as_flattened_mut(),
+            c2: c2.as_flattened_mut(),
+        }
+    }
+
+    pub(crate) fn split(c: &'a mut [u8]) -> Self {
         assert_eq!(
             c.len(),
             32 * (K * DU + DV),
@@ -228,7 +235,7 @@ pub(crate) fn k_pke_encrypt<
     ek_pke: &[u8],
     m: &[u8; 32],
     r: &[u8; 32],
-    ciphertext: CiphertextMut<'_>,
+    ciphertext: CiphertextMut<'_, K, DU, DV>,
 ) {
     let () = EtaCheck::<ETA1>::SUPPORTED;
     let () = EtaCheck::<ETA2>::SUPPORTED;
@@ -264,7 +271,7 @@ pub(crate) fn encrypt_prepared<
     ek: &[u8],
     m: &[u8; 32],
     r: &[u8; 32],
-    ciphertext: CiphertextMut<'_>,
+    ciphertext: CiphertextMut<'_, K, DU, DV>,
     a_t: &[[Poly; K]; K],
 ) {
     let () = EtaCheck::<ETA1>::SUPPORTED;
@@ -285,7 +292,7 @@ fn encrypt_sampled<const K: usize, const DU: usize, const DV: usize>(
     e1: &PolyVec<K>,
     e2: &Poly,
     m: &[u8; 32],
-    ciphertext: CiphertextMut<'_>,
+    ciphertext: CiphertextMut<'_, K, DU, DV>,
 ) {
     let () = CompressCheck::<DU>::SUPPORTED;
     let () = CompressCheck::<DV>::SUPPORTED;
@@ -424,12 +431,7 @@ mod tests {
         r: &[u8; 32],
     ) -> Vec<u8> {
         let mut ct = vec![0u8; 32 * (K * DU + DV)];
-        k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(
-            ek,
-            m,
-            r,
-            CiphertextMut::split::<K, DU, DV>(&mut ct),
-        );
+        k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(ek, m, r, CiphertextMut::split(&mut ct));
         ct
     }
 
@@ -437,7 +439,7 @@ mod tests {
     #[should_panic(expected = "wrong K-PKE destination length")]
     fn disallow_unused_ciphertext_suffix() {
         let mut oversized = [0; 32 * (K512 * DU_512 + DV_512) + 1];
-        CiphertextMut::split::<K512, DU_512, DV_512>(&mut oversized);
+        CiphertextMut::<K512, DU_512, DV_512>::split(&mut oversized);
     }
 
     // Test with ML-KEM-512 parameters
