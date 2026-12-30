@@ -11,8 +11,8 @@ packaging, or audit readiness are deferred unless the project direction changes.
 
 ## Current Status
 
-- Pin a reviewed commit from `main` for source builds. Historical versions in [CHANGELOG.md](CHANGELOG.md) link to commits.
-- **Workspace version on `main`**: `0.5.0` (unreleased; see `CHANGELOG.md`)
+- [Source builds](README.md#installation) use a reviewed commit from `main`.
+- The workspace version on `main` is `0.5.0` (unreleased).
 
 ### Completed on `main`
 
