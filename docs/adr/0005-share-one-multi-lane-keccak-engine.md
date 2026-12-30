@@ -56,9 +56,9 @@ Backends:
 | `L` | Backend | Selected when |
 |-----|---------|---------------|
 | 8 | AVX-512F | detected, and compiled with Rust 1.89 or newer |
-| 4 | AVX-512VL (extended) | AVX2 also detected, and compiled with Rust 1.89 or newer |
+| 4 | AVX-512VL (extended) | detected together with AVX2 and AVX-512F, and compiled with Rust 1.89 or newer |
 | 4 | AVX2 | detected |
-| 2 | NEON with the SHA-3 extension (extended) | detected |
+| 2 | NEON with the SHA-3 extension (extended) | target feature `neon`, and SHA-3 detected |
 | 2 | NEON | target feature `neon` |
 | 1 | BMI1 and BMI2 | detected |
 | - | none | `detect` returns `None`; callers use `kylix_core::hash` |
@@ -166,16 +166,16 @@ One `State` serves all batches of an operation and is wiped at its end. Wiping
 one per batch made ML-DSA-65 verification slower.
 
 Same machine and method as above, medians of one run. The ratio is the range of
-three processes:
+five processes:
 
 | Parameter set | Key generation | Signing | Verification |
 |---------------|----------------|---------|--------------|
-| ML-DSA-44 | 17.38 to 17.37 us (1.00) | 57.2 to 57.0 us (1.00) | 16.30 to 16.21 us (0.99 to 1.00) |
-| ML-DSA-65 | 29.39 to 29.71 us (1.01) | 78.7 to 78.7 us (1.00) | 27.12 to 27.13 us (1.00) |
-| ML-DSA-87 | 45.97 to 46.18 us (1.00 to 1.01) | 101.5 to 101.7 us (1.00 to 1.01) | 42.78 to 42.74 us (1.00) |
+| ML-DSA-44 | 17.50 to 17.28 us (0.99 to 1.00) | 57.4 to 57.4 us (1.00) | 16.43 to 16.58 us (1.00 to 1.01) |
+| ML-DSA-65 | 29.63 to 30.03 us (1.01) | 78.6 to 78.5 us (1.00) | 27.07 to 26.95 us (1.00 to 1.01) |
+| ML-DSA-87 | 45.84 to 46.05 us (1.00 to 1.01) | 101.6 to 102.1 us (1.00 to 1.01) | 42.61 to 42.73 us (1.00) |
 
 The control was between 0.997 and 1.006. On `L = 1` the generic round took 0.94
-of the time of the in-place body it replaced (medians 185 and 199 ns).
+of the time of the in-place body it replaced (medians 184 and 197 ns).
 The AVX-512VL path was not timed.
 
 On AArch64 the SHA-3 instructions are now also used when only run-time

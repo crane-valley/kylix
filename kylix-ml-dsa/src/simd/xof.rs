@@ -484,19 +484,19 @@ mod tests {
     use super::*;
     use crate::sample::sample_mask;
 
-    fn check<const K: usize, const L: usize, const ETA: usize>(bits: u32, force_avx2: bool) {
+    fn check<const K: usize, const L: usize, const ETA: usize>(bits: u32, force_four_lanes: bool) {
         #[cfg(target_arch = "x86_64")]
         let Some(engine) = Engine::<4>::detect() else {
             return;
         };
         #[cfg(target_arch = "aarch64")]
-        assert!(!force_avx2);
+        assert!(!force_four_lanes);
         let rho = core::array::from_fn(|i| (i * 7) as u8);
         use crate::polyvec::Matrix;
         let mut a = Matrix::<K, L>::zero();
         assert!(matrix(&rho, &mut a.rows));
         #[cfg(target_arch = "x86_64")]
-        if force_avx2 {
+        if force_four_lanes {
             a = Matrix::zero();
             unsafe { avx2::matrix(engine, &rho, &mut a.rows) };
         }
@@ -518,7 +518,7 @@ mod tests {
             core::array::from_fn(|i| i as u8),
             [255; 64],
         ] {
-            if force_avx2 {
+            if force_four_lanes {
                 #[cfg(target_arch = "x86_64")]
                 unsafe {
                     avx2::noise::<ETA>(engine, &seed, &mut x, &mut y);
@@ -532,7 +532,7 @@ mod tests {
                 assert_eq!(p.coeffs, expected.coeffs);
             }
             for base in [0, 254, u16::MAX - (L - 1) as u16] {
-                if force_avx2 {
+                if force_four_lanes {
                     #[cfg(target_arch = "x86_64")]
                     unsafe {
                         avx2::masks(engine, &seed, base, bits, &mut x);
