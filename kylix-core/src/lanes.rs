@@ -100,7 +100,9 @@ impl<const L: usize> Engine<L> {
     /// Permute every state, call `next`, and repeat while it returns `true`.
     ///
     /// `next` reads or absorbs a block. It is compiled into the loop, so the
-    /// states can stay in registers from one permutation to the next.
+    /// states can stay in registers from one permutation to the next. Mark a
+    /// closure `#[inline(always)]` unless it is defined in a function with the
+    /// target features of the engine.
     #[inline]
     pub fn permute_while(self, state: &mut State<L>, next: impl FnMut(&mut State<L>) -> bool) {
         // SAFETY: only `detect` constructs an engine, so the CPU has the features

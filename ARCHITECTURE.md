@@ -206,7 +206,8 @@ Hashes that absorb secret material run on wipeable state:
   supported CPU, ML-DSA secret and mask expansion (on x86-64 also its
   word-aligned SHAKE256 hashes) and batched SLH-DSA PRF, F and FORS H calls
   use `kylix_core::lanes::State` instead, which is also wiped on drop
-  (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). Other hashes over
+  (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). ML-DSA matrix
+  expansion runs there too, although its input is public. Other hashes over
   public inputs (for example SLH-DSA H in XMSS trees, T_l and H_msg) stay on
   the `shake`, `sha3` and `sha2` crates.
 - In the SLH-DSA SHA2 sets, PRF (SK.seed) and the HMAC PRF_msg (SK.prf) run on
