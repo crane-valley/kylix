@@ -77,12 +77,12 @@ words. The private bodies had been inlined into their callers, where the
 compiler kept most of the state in registers.
 
 `Engine::permute_while` takes a closure that reads or absorbs a block and
-decides whether to permute again. The closure is compiled into the loop of the
-backend, so a sponge does not have to write out and reload all 25 words between
-blocks. `Engine::permute` is the same loop with one iteration. On an AMD EPYC
-9V74 this removed an overhead of about 12 ns for each eight-lane permutation in
-ML-DSA. The closure must be simple enough to be inlined: a version that
-absorbed word by word through a shared closure lost more than it gained.
+decides whether to permute again. It is compiled into the loop of the backend,
+so the compiler may keep words in registers from one block to the next.
+`Engine::permute` is the same loop with one iteration. A closure that is
+defined outside a `#[target_feature]` function has to be inlined. Out of line it
+is compiled without AVX, and the 16-byte halves that it stores stall the wider
+loads of the next permutation. Such callers mark it `#[inline(always)]`.
 
 On AVX2 and AVX-512 both forms keep one vector-aligned local that they never
 read. Without it LLVM gives vector spills 16-byte slots, and on AVX2 one

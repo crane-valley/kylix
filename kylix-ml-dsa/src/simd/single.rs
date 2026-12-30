@@ -34,18 +34,24 @@ fn hash<const L: usize>(engine: Engine<L>, first: &[u8], second: &[u8], out: &mu
     if padded {
         pad(&mut state, first.len() + head.len());
     }
-    engine.permute_while(&mut state, |state| {
-        if let Some(block) = blocks.next() {
-            absorb(&mut state.words, block);
-        } else if padded {
-            return false;
-        } else {
-            absorb(&mut state.words, blocks.remainder());
-            pad(state, blocks.remainder().len());
-            padded = true;
-        }
-        true
-    });
+    engine.permute_while(
+        &mut state,
+        // Out of line, this closure is compiled without AVX. The 16-byte halves
+        // that it stores then stall the 32-byte loads of the next permutation.
+        #[inline(always)]
+        |state| {
+            if let Some(block) = blocks.next() {
+                absorb(&mut state.words, block);
+            } else if padded {
+                return false;
+            } else {
+                absorb(&mut state.words, blocks.remainder());
+                pad(state, blocks.remainder().len());
+                padded = true;
+            }
+            true
+        },
+    );
     for (dst, words) in out.chunks_exact_mut(8).zip(&state.words) {
         dst.copy_from_slice(&words[0].to_le_bytes());
     }

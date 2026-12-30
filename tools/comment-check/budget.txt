@@ -37,7 +37,7 @@ kylix-ml-dsa/src/simd/norm.rs
 kylix-ml-dsa/src/simd/rounding.rs
   comment 1
 kylix-ml-dsa/src/simd/single.rs
-  comment 1
+  comment 3
 kylix-ml-dsa/src/simd/transform.rs
   comment 2
 kylix-ml-dsa/src/simd/unpack.rs
