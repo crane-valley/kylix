@@ -179,9 +179,10 @@ fails when a run exits abnormally or does not complete, when a bench result is
 missing or unparsable, or when a threshold comparison fails. The gate catches
 gross leaks, such as a branch on the implicit-rejection comparison (|t| near
 1000 in a deliberate test), but a shared, noisy runner cannot reliably detect
-small leaks. It says nothing about ML-DSA, SLH-DSA, other ML-KEM operations,
-or builds other than the x86_64 release build it runs. The `ml_dsa` harness
-is for manual runs only. In addition, `timing/src/bin/ml_kem.rs` generates a
+small leaks: unchanged code once gave |t| = 16 there and 2 to 5 on other runs.
+The limit of 10 is the "test failed" level of dudect. The gate says nothing
+about ML-DSA, SLH-DSA, other ML-KEM operations, or builds other than the x86_64
+release build it runs. The `ml_dsa` harness is for manual runs only. In addition, `timing/src/bin/ml_kem.rs` generates a
 single decapsulation key from a `StdRng` seeded with `[42u8; 32]` and varies
 only the ciphertext, so the gate cannot detect timing that depends only on the
 secret-key value.
@@ -217,8 +218,9 @@ Hashes that absorb secret material run on wipeable state:
   fresh accelerated wrapper with the F-specific limitations described below.
   The defaults for `HashSuite::wots_hash` and `HashSuite::fors_hash` delegate
   independently to F and PRF for SHAKE and downstream hash suites.
-  SLH-DSA signing borrows all four key fields. Unrevealed leaf secrets are
-  scoped to one leaf in a `Zeroizing` buffer.
+  SLH-DSA signing borrows all four key fields. The fields of `sign::SecretKey`
+  are private, because an array copied out of it would not be wiped. Unrevealed
+  leaf secrets are scoped to one leaf in a `Zeroizing` buffer.
 - ML-KEM writes CBD noise, message encodings, decoded secret polynomials,
   NTT products, m' and the shared secret into caller-owned zeroizing
   destinations. Matrix products are encoded one row at a time. Decryption
@@ -356,11 +358,17 @@ ACVP coverage:
   pre-hash) for all 12 parameter sets. The repository has no SLH-DSA sigGen
   vectors, so signing is checked against OpenSSL instead.
 
-The ML-DSA fixtures pinned from OpenSSL are SHA3-256 digests of raw bytes. For
-keys, run `openssl genpkey -algorithm ML-DSA-<n> -pkeyopt hexseed:<xi>` and
-decode the hexadecimal `priv:` and `pub:` fields of `openssl pkey -text -noout`.
-For signatures, pass such a key and the message of the test to
-`openssl pkeyutl -sign -rawin -pkeyopt deterministic:1 -inkey <key> -in <message>`.
+Digests pinned from OpenSSL can be made again as follows. Fixtures in
+`deterministic_fixtures.rs` come from this crate instead, so they detect
+changes, not conformance errors.
+
+- Keys: `openssl genpkey -algorithm <set> -pkeyopt hexseed:<seed>`. The SLH-DSA
+  seed is the bytes 01, 02 and 03, each repeated n times.
+- Signatures: `openssl pkeyutl -sign -rawin -pkeyopt deterministic:1 -inkey <key>
+  -in <message>`, with the message of the test.
+- ML-DSA pins the SHA3-256 digest of the signature, and of the bytes in the
+  hexadecimal `priv:` and `pub:` fields of `openssl pkey -text -noout`. SLH-DSA
+  pins the first 32 bytes of SHAKE256 of the signature.
 
 ACVP test vectors (1.4-30 MB) are kept in the Git repository and omitted from
 ad-hoc Cargo package archives. ACVP tests skip when the crate's `tests/acvp/`

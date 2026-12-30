@@ -1,5 +1,3 @@
-// Compile only when a variant covered below is enabled, so the shared
-// helpers are not dead code under other feature sets.
 #![cfg(any(
     feature = "slh-dsa-shake-128f",
     feature = "slh-dsa-shake-128s",
@@ -7,20 +5,9 @@
     feature = "slh-dsa-shake-256f"
 ))]
 
-//! Property-based tests for SLH-DSA using proptest.
-//!
-//! These tests verify fundamental cryptographic properties:
-//! - Basic properties: roundtrip (sign/verify), key sizes, signature size
-//! - Wrong key: verification with wrong public key fails
-//! - Tampered message: verification with tampered message fails
-//!
-//! Note: SLH-DSA is significantly slower than lattice-based schemes,
-//! so we use fewer test cases (4-8 per property).
-
 use kylix_test_util::proptest_util::arb_seed;
 use proptest::prelude::*;
 
-/// Generate arbitrary messages (0-128 bytes)
 fn arb_message() -> impl Strategy<Value = Vec<u8>> {
     kylix_test_util::proptest_util::arb_message(128)
 }
@@ -38,7 +25,6 @@ macro_rules! slh_dsa_proptest {
             proptest! {
                 #![proptest_config(ProptestConfig::with_cases($cases))]
 
-                /// Basic properties: roundtrip sign/verify, key sizes, signature size.
                 #[test]
                 fn basic_properties(seed in arb_seed(), message in arb_message()) {
                     let mut rng = StdRng::from_seed(seed);
@@ -53,7 +39,6 @@ macro_rules! slh_dsa_proptest {
                     prop_assert!($variant::verify(&pk, &message, &sig).is_ok());
                 }
 
-                /// Verification with wrong public key fails.
                 #[test]
                 fn wrong_key_fails(seed1 in arb_seed(), seed2 in arb_seed(), message in arb_message()) {
                     prop_assume!(seed1 != seed2);
@@ -68,7 +53,6 @@ macro_rules! slh_dsa_proptest {
                     prop_assert!($variant::verify(&pk2, &message, &sig).is_err());
                 }
 
-                /// Verification with tampered message fails.
                 #[test]
                 fn tampered_message_fails(seed in arb_seed(), message in arb_message(), flip_pos in 0usize..128) {
                     prop_assume!(!message.is_empty());
@@ -95,7 +79,6 @@ slh_dsa_proptest!(
     "slh-dsa-shake-128f",
     8
 );
-// 128s is very slow, use minimal cases
 slh_dsa_proptest!(
     slh_dsa_shake_128s_props,
     SlhDsaShake128s,

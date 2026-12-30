@@ -7,8 +7,15 @@ use crate::reduce::{barrett_reduce, barrett_reduce_full, caddq};
 use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
 use zeroize::Zeroize;
 
+/// A polynomial in R_q = Z_q\[X\]/(X^256 + 1).
+///
+/// Coefficients are stored as `i16` values. Depending on the context:
+/// - Standard form: coefficients in [0, q-1]
+/// - NTT form: coefficients represent evaluations at roots of unity
+/// - Montgomery form: coefficients multiplied by R = 2^16 mod q
 #[derive(Clone)]
 pub struct Poly {
+    /// 256 coefficients of the polynomial.
     pub coeffs: [i16; N],
 }
 
@@ -25,17 +32,22 @@ impl Default for Poly {
 }
 
 impl Poly {
+    /// Create a new zero polynomial.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Create a polynomial from a coefficient array.
     pub fn from_coeffs(coeffs: [i16; N]) -> Self {
         Self { coeffs }
     }
 }
 
 impl Poly {
-    // Unlike subtle, this returns `a` when `choice` is 1.
+    /// Constant-time conditional selection.
+    ///
+    /// Returns `a` if `choice` is 1, `b` if `choice` is 0.
+    /// This operation is constant-time with respect to `choice`.
     pub fn conditional_select(a: &Self, b: &Self, choice: Choice) -> Self {
         let mut r = Poly::default();
         for i in 0..N {

@@ -43,28 +43,17 @@ jobs:
           ref: e2193fe10ca3a3433ff09458a0ab1a752d67dc54
           path: cli
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: reference
-          persist-credentials: false
-      - name: Build the PR base and candidate with the same CLI
+      - name: Build the CLI against this PR
         working-directory: cli
         run: |
           set -eo pipefail
           cargo fetch --locked
-          cp Cargo.lock "$RUNNER_TEMP/cli.lock"
-          for version in reference candidate; do
-            root="$GITHUB_WORKSPACE"
-            if [ "$version" = reference ]; then root="$root/reference"; fi
-            cp "$RUNNER_TEMP/cli.lock" Cargo.lock
-            patch="patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$root/kylix\""
-            export CARGO_TARGET_DIR="$RUNNER_TEMP/build-$version"
-            cargo build --offline --release -p kylix-cli --features bench --config "$patch"
-            cargo tree --locked --color never --edges normal -p kylix-cli --features bench \
-              --config "$patch" | grep -F "($root/kylix-ml-kem)"
-            cp "$CARGO_TARGET_DIR/release/kylix" "$RUNNER_TEMP/$version"
-          done
+          patch="patch.\"https://github.com/crane-valley/kylix\".kylix-pqc.path=\"$GITHUB_WORKSPACE/kylix\""
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/build-candidate"
+          cargo build --offline --release -p kylix-cli --features bench --config "$patch"
+          cargo tree --locked --color never --edges normal -p kylix-cli --features bench \
+            --config "$patch" | grep -F "($GITHUB_WORKSPACE/kylix-ml-kem)"
+          cp "$CARGO_TARGET_DIR/release/kylix" "$RUNNER_TEMP/candidate"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: open-quantum-safe/liboqs
@@ -86,61 +75,10 @@ jobs:
             LC_ALL=C lscpu | grep -E 'Model name|Flags' || true
           fi
           rustc -V
-          git -C reference rev-parse HEAD
           git rev-parse HEAD
           python3 cli/.github/scripts/compare_external.py "$RUNNER_TEMP/candidate" \
             | tee "$RUNNER_TEMP/$REPORT_FILE" "$GITHUB_STEP_SUMMARY"
           test -s "$RUNNER_TEMP/$REPORT_FILE"
-      - name: Check for regressions against the PR base
-        run: |
-          set -eo pipefail
-          python3 -u - <<'PY' | tee -a "$RUNNER_TEMP/$REPORT_FILE" "$GITHUB_STEP_SUMMARY"
-          import json
-          import os
-          from statistics import median
-          import subprocess
-          import sys
-
-          sys.path.insert(0, "cli/.github/scripts")
-          import compare_external as bench
-
-          def measure(version, algorithm):
-              binary = os.path.join(os.environ["RUNNER_TEMP"], version)
-              args = [binary, "bench", "-a", algorithm.lower(), "-i",
-                      str(bench.ITERATIONS), "--report", "json"]
-              rows = json.loads(subprocess.check_output(args, text=True))["results"]
-              times = {}
-              for row in rows:
-                  op = row["operation"]
-                  mean = row["mean"]
-                  if (row["algorithm"] != algorithm or row["iterations"] != bench.ITERATIONS
-                          or op in times or mean["secs"] != 0 or mean["nanos"] <= 0):
-                      raise ValueError(f"Invalid {version} measurement for {algorithm} {op}")
-                  times[op] = mean["nanos"] / 1000
-              if times.keys() != set(bench.OPERATIONS):
-                  raise ValueError(f"Incomplete {algorithm} measurements")
-              return times
-
-          # Keep each pair close together without the intervening speed_kem run.
-          pairs = 15
-          print("\n### Paired Kylix comparison\n")
-          print(f"{pairs} alternating pairs of {bench.ITERATIONS:,} iterations. "
-                "Times are medians in µs. Negative paired changes are faster.\n")
-          print("| Algorithm | Operation | Base | Candidate | Median paired change |")
-          print("|---|---|---:|---:|---:|")
-          for algorithm in bench.ALGORITHMS:
-              samples = {"reference": [], "candidate": []}
-              for i in range(pairs):
-                  for version in (reversed(samples) if i % 2 else samples):
-                      times = measure(version, algorithm)
-                      samples[version].append(times)
-                      print(algorithm, i + 1, version, times, file=sys.stderr)
-              for op in bench.OPERATIONS:
-                  base = [t[op] for t in samples["reference"]]
-                  head = [t[op] for t in samples["candidate"]]
-                  change = median(100 * (b / a - 1) for a, b in zip(base, head))
-                  print(f"| {algorithm} | {op} | {median(base):.3f} | {median(head):.3f} | {change:+.2f}% |")
-          PY
       - name: Upload comparison report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

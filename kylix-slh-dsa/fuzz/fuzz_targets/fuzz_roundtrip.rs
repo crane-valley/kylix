@@ -6,7 +6,6 @@ use libfuzzer_sys::fuzz_target;
 use kylix_core::Signer;
 use kylix_slh_dsa::SlhDsaShake128f;
 
-/// A deterministic RNG seeded from fuzzer input.
 struct FuzzRng {
     seed: [u8; 32],
     counter: u64,
@@ -69,24 +68,19 @@ fuzz_target!(|input: RoundtripInput| {
         return;
     }
 
-    // Generate a key pair from the seed
     let mut rng = FuzzRng::new(&input.key_seed);
     let (sk, pk) = SlhDsaShake128f::keygen(&mut rng).unwrap();
 
-    // Sign the message
     let sig = SlhDsaShake128f::sign(&sk, &input.message).unwrap();
 
-    // Verification with correct key and message should always succeed
     let result = SlhDsaShake128f::verify(&pk, &input.message, &sig);
     assert!(
         result.is_ok(),
         "roundtrip verification should always succeed"
     );
 
-    // Signature should have correct size
     assert_eq!(sig.as_bytes().len(), SlhDsaShake128f::SIGNATURE_SIZE);
 
-    // Verification with different message should fail
     if !input.message.is_empty() {
         let mut wrong_message = input.message.clone();
         wrong_message[0] ^= 0xFF;

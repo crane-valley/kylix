@@ -1,14 +1,3 @@
-//! Constant-time verification for ML-DSA signing.
-//!
-//! Tests that signing timing does not leak information about the secret key.
-//!
-//! Note: ML-DSA uses rejection sampling, so signing time varies with the
-//! number of rejected candidates. This test is informational and not part of
-//! the CI gate.
-//!
-//! Run with:
-//! `cargo run --release --manifest-path timing/Cargo.toml --bin ml_dsa`
-
 use std::hint::black_box;
 
 use dudect_bencher::rand::{Rng, RngExt};
@@ -39,10 +28,9 @@ const MESSAGE: &[u8] = b"constant-time test message for dudect verification";
 
 const ITERATIONS: usize = 1_000;
 
-// Deterministic signing fixes each key's rejection count for a given message,
-// so the classes would differ by a constant number of loop iterations. A
-// fresh hedged rnd per measurement makes the rejection count a fresh draw for
-// both classes.
+// Deterministic signing fixes the rejection count of each key and message, so the
+// classes would differ by a constant number of iterations. A fresh rnd per
+// measurement draws the count anew for both.
 fn bench_sign_65(runner: &mut CtRunner, rng: &mut BenchRng) {
     let data = &*TEST_DATA;
     let mut rnd = [0u8; 32];

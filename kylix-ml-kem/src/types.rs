@@ -5,6 +5,7 @@ macro_rules! define_kem_types {
         ct_size: $ct_size:expr,
         ss_size: $ss_size:expr
     ) => {
+        /// Decapsulation key (secret key).
         #[derive(Clone)]
         pub struct DecapsulationKey {
             bytes: [u8; $dk_size],
@@ -32,6 +33,7 @@ macro_rules! define_kem_types {
             as_bytes: &[u8]
         );
 
+        /// Encapsulation key (public key).
         #[derive(Clone)]
         pub struct EncapsulationKey {
             bytes: [u8; $ek_size],
@@ -44,6 +46,7 @@ macro_rules! define_kem_types {
             as_bytes: &[u8]
         );
 
+        /// Ciphertext.
         #[derive(Clone)]
         pub struct Ciphertext {
             bytes: [u8; $ct_size],
@@ -56,6 +59,7 @@ macro_rules! define_kem_types {
             as_bytes: &[u8]
         );
 
+        /// Shared secret.
         #[derive(Clone, Zeroize, ZeroizeOnDrop)]
         pub struct SharedSecret {
             bytes: [u8; $ss_size],
@@ -132,27 +136,46 @@ macro_rules! define_ml_kem_variant {
             )
         }
 
+        /// A checked public key and its expanded public matrix.
+        /// Encapsulation recomputes the public key hash on each call.
+        /// Created by [`EncapsulationKey::prepare`].
         pub struct PreparedEncapsulationKey<'a>(PreparedEk<'a, K>);
 
+        /// A checked, borrowed secret key and the public matrix for re-encryption.
+        /// Created by [`DecapsulationKey::prepare`].
         pub struct PreparedDecapsulationKey<'a>(PreparedDk<'a, K>);
 
         impl EncapsulationKey {
+            /// Check this key once and expand the public matrix for repeated encapsulations.
+            ///
+            /// Returns an encoding error for out-of-range coefficients. The matrix
+            /// occupies 2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024, respectively.
             pub fn prepare(&self) -> Result<PreparedEncapsulationKey<'_>> {
                 PreparedEk::new(self.as_bytes()).map(PreparedEncapsulationKey)
             }
         }
 
         impl DecapsulationKey {
+            /// Check the embedded public key and hash once for repeated decapsulations.
+            ///
+            /// Returns an encoding error on a hash mismatch or out-of-range public
+            /// coefficients. The original key stays borrowed. Only the public matrix
+            /// is expanded (2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024).
             pub fn prepare(&self) -> Result<PreparedDecapsulationKey<'_>> {
                 PreparedDk::new(self.as_bytes()).map(PreparedDecapsulationKey)
             }
 
+            /// Get the embedded encapsulation key after the hash check of FIPS 203
+            /// section 7.3 and the modulus check of section 7.2.
+            ///
+            /// The secret vector and the implicit rejection value `z` are not checked.
             pub fn encapsulation_key(&self) -> Result<EncapsulationKey> {
                 embedded_ek::<K>(self.as_bytes()).and_then(EncapsulationKey::from_bytes)
             }
         }
 
         impl PreparedEncapsulationKey<'_> {
+            /// Encapsulate with fresh randomness and the prepared public matrix.
             pub fn encaps(&self, rng: &mut impl CryptoRng) -> Result<(Ciphertext, SharedSecret)> {
                 Ok(encapsulate(rng, |m, c, ss| {
                     self.0.encaps_into::<ETA1, ETA2, DU, DV>(m, c, ss);
@@ -161,6 +184,7 @@ macro_rules! define_ml_kem_variant {
         }
 
         impl PreparedDecapsulationKey<'_> {
+            /// Decapsulate a ciphertext with the usual implicit rejection.
             pub fn decaps(&self, ct: &Ciphertext) -> Result<SharedSecret> {
                 let mut ss = SharedSecret { bytes: [0u8; SHARED_SECRET_SIZE] };
                 self.0.decaps_into::<ETA1, ETA2, DU, DV>(ct.as_bytes(), &mut ss.bytes)?;
@@ -187,6 +211,7 @@ macro_rules! define_ml_kem_variant {
         pub struct $variant_name;
 
         impl $variant_name {
+            /// Expand a seed into its key pair, as `Kem::keygen` does with a fresh one.
             pub fn keygen_from_seed(seed: &Seed) -> (DecapsulationKey, EncapsulationKey) {
                 expand_seed(seed)
             }

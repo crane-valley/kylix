@@ -1,12 +1,16 @@
 use rand_core::CryptoRng;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
+/// The secret key generation seed `d || z` (FIPS 203 Algorithm 16), wiped on drop.
+///
+/// It cannot be recovered from an expanded decapsulation key.
 #[derive(Zeroize, ZeroizeOnDrop)]
 pub struct Seed {
     bytes: [u8; 64],
 }
 
 impl Seed {
+    /// Generate a seed, drawing the same bytes as `Kem::keygen`.
     pub fn generate(rng: &mut impl CryptoRng) -> Self {
         let mut seed = Self { bytes: [0u8; 64] };
         let (d, z) = seed.bytes.split_at_mut(32);

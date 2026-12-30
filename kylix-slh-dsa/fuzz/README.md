@@ -16,6 +16,20 @@ This directory contains fuzz targets for testing SLH-DSA operations using `cargo
 - **fuzz_roundtrip**: keygen -> sign -> verify with a seeded RNG; checks acceptance and
   rejection of a modified message
 
+## Input Format
+
+**fuzz_verify_bytes** reads `selector || body`. Selector bit 0 picks SHAKE-128f or SHA2-128f, bits
+1-2 the mode. Lengths and offsets are `u16`, little-endian.
+
+- 0, raw: `pk_len || pk || sig_len || sig || msg (rest)`
+- 1, fixed key: `sig_len || sig || msg (rest)`. This mode expects neither acceptance nor
+  rejection: the reference seeds are public, so anyone can sign other messages.
+- 2, patched signature: `offset || patch`, of which at most 64 patch bytes are XORed into the
+  reference signature
+- 3, patched key: `offset || patch` XORed into the reference key
+
+Modes 2 and 3 verify the reference message and must reject every change.
+
 ## Requirements
 
 - Rust nightly toolchain
