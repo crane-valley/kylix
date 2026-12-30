@@ -68,6 +68,7 @@ macro_rules! conversions {
             }
         }
 
+        /// The result has no seed: an expanded key cannot give it back.
         impl TryFrom<&$private> for PrivateKey {
             type Error = Error;
 

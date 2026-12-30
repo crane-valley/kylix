@@ -1,4 +1,4 @@
-#![cfg_attr(feature = "ml-dsa", doc = include_str!("../../docs/key-files.md"))]
+#![cfg_attr(any(not(doctest), feature = "ml-dsa"), doc = include_str!("../../docs/key-files.md"))]
 
 mod algorithm;
 mod backend;
@@ -33,6 +33,7 @@ fn check_length(algorithm: Algorithm, expected: usize, actual: usize) -> Result<
     }
 }
 
+/// A public key of any parameter set.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublicKey {
     algorithm: Algorithm,
@@ -40,6 +41,8 @@ pub struct PublicKey {
 }
 
 impl PublicKey {
+    /// Creates a key from its raw FIPS encoding. An ML-KEM key must pass the modulus
+    /// check of FIPS 203 section 7.2.
     pub fn from_bytes(algorithm: Algorithm, bytes: &[u8]) -> Result<Self, Error> {
         let backend = algorithm.backend()?;
         check_length(algorithm, algorithm.public_key_size(), bytes.len())?;
@@ -52,6 +55,8 @@ impl PublicKey {
         })
     }
 
+    /// Reads a SubjectPublicKeyInfo, as PEM if the input starts with a PEM header
+    /// and as DER otherwise.
     pub fn decode(input: &[u8]) -> Result<Self, Error> {
         if pem::is_pem(input) {
             Self::from_der(&pem::decode(pem::PUBLIC_KEY, input)?)
@@ -60,6 +65,7 @@ impl PublicKey {
         }
     }
 
+    /// Reads a DER SubjectPublicKeyInfo.
     pub fn from_der(der: &[u8]) -> Result<Self, Error> {
         let mut info = Reader::document(der)?;
         let algorithm = info.algorithm()?;
@@ -71,27 +77,35 @@ impl PublicKey {
         Self::from_bytes(algorithm, key)
     }
 
+    /// Reads a PEM `PUBLIC KEY` block.
     pub fn from_pem(pem: &str) -> Result<Self, Error> {
         Self::from_der(&pem::decode(pem::PUBLIC_KEY, pem.as_bytes())?)
     }
 
+    /// Parameter set of the key.
     pub fn algorithm(&self) -> Algorithm {
         self.algorithm
     }
 
+    /// Raw FIPS encoding.
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
     }
 
+    /// Writes a DER SubjectPublicKeyInfo.
     pub fn to_der(&self) -> Vec<u8> {
         der::public_key_info(self.algorithm, &self.bytes)
     }
 
+    /// Writes a PEM `PUBLIC KEY` block.
     pub fn to_pem(&self) -> String {
         pem::encode(pem::PUBLIC_KEY, &self.to_der())
     }
 }
 
+/// A private key of any parameter set with its public key.
+///
+/// The seed and the expanded key are wiped on drop.
 pub struct PrivateKey {
     seed: Option<Zeroizing<Vec<u8>>>,
     expanded: Zeroizing<Vec<u8>>,
@@ -99,6 +113,7 @@ pub struct PrivateKey {
 }
 
 impl PrivateKey {
+    /// Generates a key. An ML-KEM or ML-DSA key keeps its seed.
     pub fn generate(algorithm: Algorithm, rng: &mut impl CryptoRng) -> Result<Self, Error> {
         let backend = algorithm.backend()?;
         let Some(size) = algorithm.seed_size() else {
@@ -114,6 +129,8 @@ impl PrivateKey {
         Self::from_pair(algorithm, Some(seed), pair)
     }
 
+    /// Expands an ML-KEM seed (`d || z`, 64 bytes) or ML-DSA seed (32 bytes), and
+    /// keeps it.
     pub fn from_seed(algorithm: Algorithm, seed: &[u8]) -> Result<Self, Error> {
         let backend = algorithm.backend()?;
         let size = algorithm.seed_size().ok_or(Error::NoSeedForm(algorithm))?;
@@ -122,6 +139,10 @@ impl PrivateKey {
         Self::from_pair(algorithm, Some(Zeroizing::new(seed.to_vec())), pair)
     }
 
+    /// Creates a key from its raw FIPS encoding, in expanded form for ML-KEM and
+    /// ML-DSA.
+    ///
+    /// The key has no seed, because an expanded key cannot give it back.
     pub fn from_bytes(algorithm: Algorithm, bytes: &[u8]) -> Result<Self, Error> {
         let backend = algorithm.backend()?;
         check_length(algorithm, algorithm.private_key_size(), bytes.len())?;
@@ -148,6 +169,10 @@ impl PrivateKey {
         })
     }
 
+    /// Reads a PKCS#8 key, as PEM if the input starts with a PEM header and as DER
+    /// otherwise.
+    ///
+    /// The caller should wipe `input`.
     pub fn decode(input: &[u8]) -> Result<Self, Error> {
         if pem::is_pem(input) {
             Self::from_der(&pem::decode(pem::PRIVATE_KEY, input)?)
@@ -156,6 +181,10 @@ impl PrivateKey {
         }
     }
 
+    /// Reads a DER PKCS#8 key.
+    ///
+    /// An ML-KEM or ML-DSA key may hold the seed, the expanded key, or both. With
+    /// both, the seed must expand to the stored key.
     pub fn from_der(der: &[u8]) -> Result<Self, Error> {
         let mut info = Reader::document(der)?;
         let has_public_key = match info.expect(der::INTEGER)? {
@@ -210,26 +239,35 @@ impl PrivateKey {
         }
     }
 
+    /// Reads a PEM `PRIVATE KEY` block, with the contents that
+    /// [`from_der`](Self::from_der) accepts.
     pub fn from_pem(pem: &str) -> Result<Self, Error> {
         Self::from_der(&pem::decode(pem::PRIVATE_KEY, pem.as_bytes())?)
     }
 
+    /// Parameter set of the key.
     pub fn algorithm(&self) -> Algorithm {
         self.public.algorithm
     }
 
+    /// Raw FIPS encoding, in expanded form for ML-KEM and ML-DSA.
     pub fn as_bytes(&self) -> &[u8] {
         &self.expanded
     }
 
+    /// Seed of an ML-KEM (`d || z`) or ML-DSA key, or `None` if the key was read
+    /// without one.
     pub fn seed(&self) -> Option<&[u8]> {
         self.seed.as_ref().map(|seed| seed.as_slice())
     }
 
+    /// Public key that belongs to this key.
     pub fn public_key(&self) -> &PublicKey {
         &self.public
     }
 
+    /// Writes a DER PKCS#8 key: the seed alone if it is known, and the raw FIPS
+    /// encoding otherwise. The output is wiped on drop.
     pub fn to_der(&self) -> Zeroizing<Vec<u8>> {
         let algorithm = self.algorithm();
         match self.seed() {
@@ -241,6 +279,8 @@ impl PrivateKey {
         }
     }
 
+    /// Writes a PEM `PRIVATE KEY` block with the contents of
+    /// [`to_der`](Self::to_der). The output is wiped on drop.
     pub fn to_pem(&self) -> Zeroizing<String> {
         Zeroizing::new(pem::encode(pem::PRIVATE_KEY, &self.to_der()))
     }

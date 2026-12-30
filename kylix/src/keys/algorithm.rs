@@ -3,11 +3,15 @@ use core::fmt;
 use super::backend::Backend;
 use super::Error;
 
+/// Algorithm family of a parameter set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Family {
+    /// ML-KEM (FIPS 203).
     MlKem,
+    /// ML-DSA (FIPS 204).
     MlDsa,
+    /// SLH-DSA (FIPS 205).
     SlhDsa,
 }
 
@@ -16,23 +20,31 @@ macro_rules! algorithms {
         $variant:ident = $name:literal, $family:ident, $module:ident::$marker:ident, $feature:literal,
         oid: $set:literal . $number:literal, public: $public:literal, private: $private:literal;
     )*) => {
+        /// A parameter set that a key names through its object identifier.
+        ///
+        /// Every set is listed whichever cargo features are enabled. A key of a
+        /// disabled family gives [`Error::UnsupportedAlgorithm`] with its name.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #[non_exhaustive]
         pub enum Algorithm {
-            $($variant,)*
+            $(#[doc = $name] $variant,)*
         }
 
         impl Algorithm {
+            /// Every parameter set.
             pub const ALL: &'static [Self] = &[$(Self::$variant),*];
 
+            /// FIPS name, such as `SLH-DSA-SHAKE-128f`.
             pub const fn as_str(self) -> &'static str {
                 match self { $(Self::$variant => $name,)* }
             }
 
+            /// Algorithm family.
             pub const fn family(self) -> Family {
                 match self { $(Self::$variant => Family::$family,)* }
             }
 
+            /// Object identifier in dotted form.
             pub const fn oid(self) -> &'static str {
                 match self {
                     $(Self::$variant => concat!("2.16.840.1.101.3.4.", $set, ".", $number),)*
@@ -44,10 +56,12 @@ macro_rules! algorithms {
                 [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, set, number]
             }
 
+            /// Public key size in bytes.
             pub const fn public_key_size(self) -> usize {
                 match self { $(Self::$variant => $public,)* }
             }
 
+            /// Private key size in bytes, in expanded form for ML-KEM and ML-DSA.
             pub const fn private_key_size(self) -> usize {
                 match self { $(Self::$variant => $private,)* }
             }
@@ -106,6 +120,7 @@ algorithms! {
 }
 
 impl Algorithm {
+    /// Seed size in bytes, or `None` for SLH-DSA, whose keys have no seed form.
     pub const fn seed_size(self) -> Option<usize> {
         match self.family() {
             Family::MlKem => Some(64),
