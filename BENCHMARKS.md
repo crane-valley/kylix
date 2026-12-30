@@ -1,12 +1,10 @@
 # Kylix Benchmark Results
 
-> Measurement provenance: the tables below come from several separate
-> benchmark runs. Only the SLH-DSA Summary was measured again, on
-> 2026-12-31. All other tables date from 2026-01-22 to 2026-01-25. Each
-> table is labelled with the commit that it measured or that recorded it.
-> Figures from different runs are not comparable with each other, and
-> several tables disagree on the same operation. Treat the absolute numbers
-> from January 2026 as stale and re-run the benchmarks before quoting them.
+> Measurement provenance: the timings of Kylix alone were measured on
+> 2026-12-31. The library comparisons date from 2026-01-25 and cannot be
+> reproduced. Treat their absolute numbers as stale. Each table is labelled
+> with the commit that it measured or that recorded it. Figures from
+> different runs are not comparable with each other.
 
 ## SLH-DSA Performance
 
@@ -64,13 +62,21 @@ Benchmarks run with `cargo bench -p kylix-bench --bench ml_dsa` (in the [kylix-c
 
 ### Summary
 
-Run: commit 30d7429 (2026-01-25).
+Run: commit 0107e63 (2026-12-31), with kylix-cli 6f28983 built against it.
+Same machine and settings as the SLH-DSA Summary. Each value is the lowest
+point estimate of at least three runs, because other programs shared the
+machine.
 
 | Algorithm | KeyGen | Sign | Verify |
 |-----------|--------|------|--------|
-| ML-DSA-44 | 60 µs | 115 µs | 60 µs |
-| ML-DSA-65 | 97 µs | 165 µs | 102 µs |
-| ML-DSA-87 | 155 µs | 260 µs | 165 µs |
+| ML-DSA-44 | 17.5 µs | 52.1 µs | 16.9 µs |
+| ML-DSA-65 | 30.7 µs | 85.3 µs | 27.7 µs |
+| ML-DSA-87 | 46.6 µs | 104.8 µs | 43.5 µs |
+
+Sign is the average over 1,000 messages, from a local benchmark that is not in
+`kylix-bench`. The `sign` case of `kylix-bench` signs one fixed message.
+Signing is deterministic, so that case always repeats the same number of
+rejection loop iterations: 25.3 µs, 110.6 µs and 89.1 µs for the three sets.
 
 ### Key/Signature Sizes
 
@@ -82,22 +88,21 @@ Run: commit 30d7429 (2026-01-25).
 
 ### Performance vs Targets
 
-Kylix column reuses the Summary run above (commit 30d7429). The target column
+Kylix column reuses the Summary run above (commit 0107e63). The target column
 records historical goals that are no longer tracked in `PLANS.md`.
 
 | Operation | Kylix | Target | Status |
 |-----------|-------|--------|--------|
-| ML-DSA-65 KeyGen | 97 µs | - | ✅ |
-| ML-DSA-65 Sign | 165 µs | < 200 µs | ✅ Pass |
-| ML-DSA-65 Verify | 102 µs | < 100 µs | ⚠️ Close |
+| ML-DSA-65 KeyGen | 30.7 µs | - | ✅ |
+| ML-DSA-65 Sign | 85.3 µs | < 200 µs | ✅ Pass |
+| ML-DSA-65 Verify | 27.7 µs | < 100 µs | ✅ Pass |
 
 ### Library Comparison (ML-DSA-65)
 
-Run: commit 57c10df (2026-01-25). Separate run from the Summary above and not
-comparable with it: the two disagree on ML-DSA-65 sign (165 there, 274.8 here)
-and on keygen and verify. Use this table only for the relative ordering between
-libraries within it. These are historical figures and cannot be reproduced with
-the current `kylix-bench` crate.
+Run: commit 57c10df (2026-01-25). Separate run, not comparable with the Summary
+above, and older than several optimizations of Kylix. Use this table only for the
+relative ordering between libraries at that time. These are historical figures
+and cannot be reproduced with the current `kylix-bench` crate.
 
 | Library | KeyGen | Sign | Verify |
 |---------|--------|------|--------|
@@ -110,21 +115,22 @@ the current `kylix-bench` crate.
 
 For repeated verification with the same public key, use `expand()` + `verify_expanded()`:
 
-Run: commit 356c723 (2026-01-25). Its `regular` column is a separate
-measurement from the Summary run above.
+Run: commit 0107e63 (2026-12-31). The `regular` column is Verify from the
+Summary above. The other columns come from a local benchmark that is not in
+`kylix-bench`, under the same conditions.
 
 | Variant | expand() | regular | expanded | Speedup |
 |---------|----------|---------|----------|---------|
-| ML-DSA-44 | 37.7 µs | 63.5 µs | 30.4 µs | 2.1x |
-| ML-DSA-65 | 68.1 µs | 100.5 µs | 38.4 µs | 2.6x |
-| ML-DSA-87 | 162.8 µs | 164.6 µs | 55.6 µs | 3.0x |
+| ML-DSA-44 | 12.1 µs | 16.9 µs | 5.5 µs | 3.1x |
+| ML-DSA-65 | 22.2 µs | 27.7 µs | 6.6 µs | 4.2x |
+| ML-DSA-87 | 38.1 µs | 43.5 µs | 9.0 µs | 4.8x |
 
 Break-even: 2 verifications with the same key.
 
 ### Notes
 
 - SIMD optimizations (AVX2/NEON) are enabled by default for significant performance gains
-- Results measured on Intel i5-13500 with `-C target-cpu=native`
+- The January 2026 results were measured on Intel i5-13500 with `-C target-cpu=native`
 - Sign performance includes rejection sampling loop iterations
 - All benchmarks include RNG cost for fair comparison
 - RustCrypto Verify is fast due to pre-computed expanded verification key (similar to Kylix `verify_expanded`)
@@ -137,13 +143,14 @@ Benchmarks run with `cargo bench -p kylix-bench` (in the [kylix-cli](https://git
 
 ### Summary
 
-Run: commit 85e3b23 (2026-01-25).
+Run: commit 0107e63 (2026-12-31), under the same conditions as the ML-DSA
+Summary.
 
-| Algorithm | KeyGen | Encaps | Decaps | Roundtrip |
-|-----------|--------|--------|--------|-----------|
-| ML-KEM-512 | 18.1 µs | 15.1 µs | 20.5 µs | 53.0 µs |
-| ML-KEM-768 | 29.3 µs | 27.4 µs | 31.2 µs | 88.7 µs |
-| ML-KEM-1024 | 53.7 µs | 39.7 µs | 47.0 µs | 140.0 µs |
+| Algorithm | KeyGen | Encaps | Decaps |
+|-----------|--------|--------|--------|
+| ML-KEM-512 | 4.38 µs | 4.74 µs | 5.95 µs |
+| ML-KEM-768 | 7.44 µs | 7.98 µs | 11.1 µs |
+| ML-KEM-1024 | 10.8 µs | 10.2 µs | 13.8 µs |
 
 ### Key/Ciphertext Sizes
 
@@ -155,21 +162,23 @@ Run: commit 85e3b23 (2026-01-25).
 
 ### Performance vs Targets
 
-Kylix column reuses the Summary run above (commit 85e3b23). The target column
+Kylix column reuses the Summary run above (commit 0107e63). The target column
 records historical goals that `PLANS.md` no longer defines.
 
 | Operation | Kylix | Target | Status |
 |-----------|-------|--------|--------|
-| ML-KEM-768 KeyGen | 29.3 µs | < 50 µs | ✅ Pass |
-| ML-KEM-768 Encaps | 27.4 µs | < 60 µs | ✅ Pass |
-| ML-KEM-768 Decaps | 31.2 µs | < 50 µs | ✅ Pass |
+| ML-KEM-768 KeyGen | 7.44 µs | < 50 µs | ✅ Pass |
+| ML-KEM-768 Encaps | 7.98 µs | < 60 µs | ✅ Pass |
+| ML-KEM-768 Decaps | 11.1 µs | < 50 µs | ✅ Pass |
 
 ### Library Comparison (ML-KEM-768)
 
 Run: commit 57c10df (2026-01-25) for the Kylix and libcrux rows, commit 85e3b23
-for the RustCrypto and pqcrypto rows. Not comparable with the Summary above,
-which reports different Kylix figures (encaps 27.4 there, 22.6 here). These are
-historical figures and cannot be reproduced with the current `kylix-bench` crate.
+for the RustCrypto and pqcrypto rows. Not comparable with the Summary above, and
+older than several optimizations of Kylix. These are historical figures and cannot
+be reproduced with the current `kylix-bench` crate. The
+[pull request reports](#ml-kem-pull-request-reports) compare the current code
+with liboqs.
 
 | Library | KeyGen | Encaps | Decaps |
 |---------|--------|--------|--------|
@@ -181,20 +190,20 @@ historical figures and cannot be reproduced with the current `kylix-bench` crate
 ### Notes
 
 > - SIMD optimizations (AVX2/NEON) are enabled by default for significant performance gains
-> - Results measured on Intel i5-13500 with `-C target-cpu=native`
+> - The January 2026 results were measured on Intel i5-13500 with `-C target-cpu=native`
 > - All benchmarks include RNG cost for fair comparison
 > - In the historical comparison run, Kylix was faster than RustCrypto and pqcrypto, and ~2.5x slower than libcrux (which uses formally verified, platform-specific assembly)
 
 ### Throughput
 
-Derived as the reciprocal of the Summary run timings (commit 85e3b23), not a
+Derived as the reciprocal of the Summary run timings (commit 0107e63), not a
 separate measurement.
 
 | Algorithm | KeyGen | Encaps | Decaps |
 |-----------|--------|--------|--------|
-| ML-KEM-512 | 55,200 ops/sec | 66,200 ops/sec | 48,800 ops/sec |
-| ML-KEM-768 | 34,100 ops/sec | 36,500 ops/sec | 32,100 ops/sec |
-| ML-KEM-1024 | 18,600 ops/sec | 25,200 ops/sec | 21,300 ops/sec |
+| ML-KEM-512 | 228,000 ops/sec | 211,000 ops/sec | 168,000 ops/sec |
+| ML-KEM-768 | 134,000 ops/sec | 125,000 ops/sec | 90,100 ops/sec |
+| ML-KEM-1024 | 92,600 ops/sec | 98,000 ops/sec | 72,500 ops/sec |
 
 ## Comparison Benchmarks
 
