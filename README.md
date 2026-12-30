@@ -39,7 +39,8 @@ See [SECURITY.md](SECURITY.md) for security policy and vulnerability reporting.
   formally verified; see [ARCHITECTURE.md](ARCHITECTURE.md#constant-time-operations))
 - Secret keys and shared secrets zeroized on drop; coverage of intermediate
   values is best-effort (see [ARCHITECTURE.md](ARCHITECTURE.md#zeroization))
-- SIMD backends for ML-KEM and ML-DSA (AVX2, NEON; WASM SIMD128 for ML-DSA),
+- SIMD backends for ML-KEM and ML-DSA (AVX2, NEON; WASM SIMD128 for ML-DSA)
+  and for the SHAKE variants of SLH-DSA (AVX2, AVX-512, AArch64 SHA-3),
   enabled by the default `simd` feature where the target supports them, with
   a scalar fallback elsewhere (see
   [ARCHITECTURE.md](ARCHITECTURE.md#platform-detection))
@@ -75,7 +76,7 @@ kylix-pqc = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>
 ```
 
 The facade's default features are `std`, `simd`, `ml-kem`, `ml-dsa` and
-`slh-dsa`. `simd` enables the ML-KEM and ML-DSA SIMD backends; with
+`slh-dsa`. `simd` enables the SIMD backends of all three families; with
 `default-features = false`, add `simd` back to keep them.
 
 ## Usage

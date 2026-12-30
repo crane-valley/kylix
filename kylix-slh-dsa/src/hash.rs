@@ -99,6 +99,11 @@ pub trait HashSuite {
         DirectHash::<Self>(pk_seed, core::marker::PhantomData)
     }
 
+    #[doc(hidden)]
+    fn is_shake(_: crate::lanes::Internal) -> bool {
+        false
+    }
+
     // --- Required buffer-write interface ---
 
     /// F into a caller-provided buffer (n bytes).

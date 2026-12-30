@@ -24,7 +24,8 @@ kylix-core provides:
 ├── Error / Result     → used by all
 ├── Reduction macros   → used by kylix-ml-kem (i16/q=3329), kylix-ml-dsa (i32/q=8380417)
 ├── NTT macros         → used by kylix-ml-kem, kylix-ml-dsa
-└── SIMD dispatch      → used by kylix-ml-kem, kylix-ml-dsa
+├── SIMD dispatch      → used by kylix-ml-kem, kylix-ml-dsa
+└── Multi-lane Keccak  → used by kylix-slh-dsa
 ```
 
 ## Workspace Layout
@@ -32,7 +33,7 @@ kylix-core provides:
 | Path | Package | Notes |
 |------|---------|-------|
 | `kylix/` | `kylix-pqc` | Facade crate |
-| `kylix-core/` | `kylix-core` | Shared traits, errors, reduction/NTT/SIMD macros |
+| `kylix-core/` | `kylix-core` | Shared traits, errors, reduction/NTT/SIMD macros, wipeable and multi-lane Keccak |
 | `kylix-ml-kem/` | `kylix-ml-kem` | ML-KEM implementation crate |
 | `kylix-ml-dsa/` | `kylix-ml-dsa` | ML-DSA implementation crate |
 | `kylix-slh-dsa/` | `kylix-slh-dsa` | SLH-DSA implementation crate |
@@ -88,6 +89,7 @@ kylix-slh-dsa/src/
 ├── hash.rs             # HashSuite trait
 ├── hash_shake.rs       # SHAKE instantiation
 ├── hash_sha2.rs        # SHA2 instantiation
+├── lanes.rs            # WOTS+ and FORS on multi-lane Keccak (SHAKE sets)
 └── utils.rs            # base_2b, WOTS+ checksum
 ```
 
@@ -117,6 +119,9 @@ The generated function returns `bool` indicating whether SIMD was used. Scalar f
 | x86-64 AVX2 | Runtime | `is_x86_feature_detected!("avx2")` (std) or compile-time flag |
 | AArch64 NEON | Compile-time | `cfg!(target_feature = "neon")`; AArch64 targets without NEON (such as `aarch64-unknown-none-softfloat`) use scalar code |
 | WASM-SIMD128 | Compile-time | `cfg!(target_feature = "simd128")` |
+
+Multi-lane Keccak also has AVX-512 backends, compiled with Rust 1.89 or newer,
+and AArch64 SHA-3 backends.
 
 ### Parallelism by Coefficient Width
 
@@ -191,7 +196,9 @@ Hashes that absorb secret material run on wipeable state:
   SHAKE sets (in SLH-DSA: PRF, PRF_msg and F) use the sponge in
   `kylix_core::hash`. Its Keccak state is its only storage and is wiped after
   finalization and on drop
-  (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). Hashes over public
+  (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). Batched SLH-DSA PRF
+  and F calls use `kylix_core::lanes::State` instead, which is also wiped on
+  drop (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). Hashes over public
   inputs (for example matrix expansion, and SLH-DSA H, T_l and H_msg) stay on
   the `sha3` and `sha2` crates.
 - In the SLH-DSA SHA2 sets, PRF (SK.seed) and the HMAC PRF_msg (SK.prf) run on
@@ -226,7 +233,8 @@ the two ADRs and in `PLANS.md`:
 - ML-DSA `mul_vec`, `pointwise_mul` and `Poly::add` return fresh values
   that callers then wrap in `Zeroizing`.
 - Registers and stack spills are not wiped: the per-lane word in absorb and
-  squeeze, the scratch lanes inside `keccak::Keccak::with_f1600`, and the round
+  squeeze, the scratch lanes inside `keccak::Keccak::with_f1600`, vector
+  registers spilled by the multi-lane permutation, and the round
   temporaries and byte-wise digest output of the in-crate SHA-2 compression.
 - SLH-DSA SHA2 F: where `sha2` runs its portable backend (CPUs without
   SHA-NI, and targets without an accelerated backend such as thumbv7em),
@@ -277,7 +285,7 @@ copies the stored key without checking it.
 | Flag | Default | Effect |
 |------|---------|--------|
 | `std` | Yes | Standard library support |
-| `simd` | Yes | ML-KEM and ML-DSA SIMD backends (forwards to the members' `simd`) |
+| `simd` | Yes | SIMD backends (forwards to the members' `simd`) |
 | `ml-kem` | Yes | All ML-KEM variants |
 | `ml-dsa` | Yes | All ML-DSA variants |
 | `slh-dsa` | Yes | SLH-DSA SHAKE variants |
@@ -287,7 +295,7 @@ copies the stored key without checking it.
 
 Each algorithm crate supports:
 - `std` — Standard library (default on)
-- `simd` — SIMD optimizations (ML-KEM, ML-DSA; default on)
+- `simd` — SIMD optimizations (default on; in SLH-DSA, SHAKE sets only)
 - Per-variant flags — Compile only needed parameter sets
 - `parallel` — Multi-threaded signing (SLH-DSA only, requires `std`)
 
@@ -388,6 +396,8 @@ panic = "abort"
 - Two hash families: SHAKE (default) and SHA2 (facade feature `slh-dsa-sha2`;
   per-crate features `slh-dsa-sha2-*`)
 - Two speed tiers: f (fast signing, larger signatures) and s (small signatures)
+- The SHAKE sets batch WOTS+ chains and FORS trees on multi-lane Keccak
+  (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`)
 - The `parallel` feature (Rayon) parallelizes FORS signing only
 
 ## Performance Summary
@@ -409,5 +419,5 @@ changes, have not been re-measured, and cannot be reproduced with the current
 
 ### Bottleneck Analysis
 
-- **ML-KEM/ML-DSA**: SHA3/SHAKE is 40-50% of total time. NTT/basemul already SIMD-optimized. AVX2 Keccak permutation is the primary remaining optimization opportunity.
-- **SLH-DSA**: Inherently hash-intensive (ms-scale). `parallel` feature helps signing via multi-threaded FORS computation.
+- **ML-KEM/ML-DSA**: NTT/basemul and Keccak are SIMD-optimized. Matrix expansion, noise and mask sampling hash several inputs at once on AVX2, AVX-512 and NEON. The share of SHA3/SHAKE in the total time has not been re-measured since.
+- **SLH-DSA**: Inherently hash-intensive (ms-scale). The SHAKE sets hash up to 8 (AVX-512), 4 (AVX2) or 2 (AArch64 SHA-3) inputs at once. The SHA2 sets hash one input at a time. The `parallel` feature helps signing via multi-threaded FORS computation.

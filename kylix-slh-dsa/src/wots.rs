@@ -8,6 +8,7 @@
 
 use crate::address::{Address, AdrsType};
 use crate::hash::{HashSuite, WotsHash, MAX_N};
+use crate::lanes;
 use crate::params::common::{LG_W, W};
 use crate::utils::{base_2b, wots_checksum};
 use zeroize::Zeroizing;
@@ -90,6 +91,9 @@ fn generate_chains<H: HashSuite>(
     adrs: &mut Address,
     steps: impl Fn(usize) -> u32,
 ) {
+    if H::is_shake(lanes::Internal) && lanes::wots_generate(out, sk_seed, pk_seed, adrs, &steps) {
+        return;
+    }
     let hash = H::wots_hash(pk_seed);
     let mut sk_adrs = adrs.with_type(AdrsType::WotsPrf);
     for (i, chain) in out.chunks_exact_mut(H::N).enumerate() {
@@ -258,6 +262,7 @@ pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
     let wots_pk_adrs = adrs.with_type(AdrsType::WotsPk);
 
     let tmp_len = WOTS_LEN * n;
+    let chain_adrs = *adrs;
     let hash = H::wots_hash(pk_seed);
     let mut fill_tmp = |tmp: &mut [u8]| {
         for i in 0..WOTS_LEN {
@@ -283,7 +288,11 @@ pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
         heap_tmp.as_mut()
     };
 
-    fill_tmp(tmp);
+    if !(H::is_shake(lanes::Internal)
+        && lanes::wots_complete(tmp, &sig[..tmp_len], &msg, pk_seed, &chain_adrs))
+    {
+        fill_tmp(tmp);
+    }
     H::t_l_to(out, pk_seed, &wots_pk_adrs, tmp);
 }
 
