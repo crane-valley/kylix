@@ -2,21 +2,20 @@
 
 - Source code, comments, logs, error messages: English
 - PR titles, summaries, and comments: English
-- Create feature branch -> commit -> push -> PR
 
 ## CI Notes
 
-- CI uses `-Dwarnings` so all warnings are treated as errors
+- CI uses `-Dwarnings`
 - CI sets `KYLIX_REQUIRE_ACVP=1`, so a missing `tests/acvp/` directory fails the ACVP tests instead of skipping them (a missing file inside an existing directory always fails)
 - Doc comments: `[X]` is interpreted as a link reference by rustdoc; escape as `\[X\]`
 
 ## Code Quality Rules
 
 Before committing or creating a PR, always run:
-1. `cargo fmt --all` - Format all code
-2. `cargo clippy --all-targets --all-features -- -D warnings` - Check for lints
-3. `cargo clippy --all-targets --no-default-features -- -D warnings` - Check for lints (no default features)
-4. `cargo test --workspace --all-features` - Run all tests
+1. `cargo fmt --all`
+2. `cargo clippy --all-targets --all-features -- -D warnings`
+3. `cargo clippy --all-targets --no-default-features -- -D warnings`
+4. `cargo test --workspace --all-features`
 
 ## Security: Handling Sensitive Data
 
@@ -51,20 +50,11 @@ All sensitive key types must implement `Zeroize` and `ZeroizeOnDrop` to ensure a
 
 ### Adding a New Crate
 
-When adding a new crate to the workspace:
-
-1. **Disable publication**: Set `publish = false` in the crate's `[package]` table
-2. **Keep source archives focused**: Add `exclude` in `Cargo.toml` for:
+1. Set `publish = false` in `[package]`.
+2. Set `exclude` in `Cargo.toml` for:
    - ACVP test vectors (`tests/acvp/`)
    - Fuzz corpora
    - Other large files not needed by library users
-
-   Example:
-   ```toml
-   [package]
-   exclude = ["tests/acvp/"]
-   ```
-
 3. **Verify package contents**: Run `cargo package --list -p <crate>` to confirm large files are excluded
 4. **Gate excluded tests**: If tests depend on excluded files, add skip logic for partial source archives
 

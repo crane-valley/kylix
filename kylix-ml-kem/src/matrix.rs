@@ -1,17 +1,15 @@
 //! Matrix operations for ML-KEM.
 //!
-//! This module provides functions for sampling the public matrix A
-//! and computing matrix-vector products.
+//! This module samples the public matrix A and its transpose.
 
 #![allow(clippy::needless_range_loop)]
 
-use crate::poly::{poly_basemul_acc, Poly};
-use crate::polyvec::PolyVec;
+use crate::poly::Poly;
 use crate::sample::sample_ntt_from_seed;
 
 /// Sample the K x K matrix A from seed rho.
 ///
-/// Each entry A[i][j] is sampled from XOF(rho || j || i) in NTT domain.
+/// Each entry `A[i][j]` is sampled from `XOF(rho || j || i)` in the NTT domain.
 /// Note: FIPS 203 uses column-major indexing, so the XOF is initialized
 /// with (j, i) not (i, j).
 ///
@@ -43,29 +41,6 @@ pub fn sample_matrix<const K: usize>(rho: &[u8; 32], transpose: bool) -> [[Poly;
     }
 
     a
-}
-
-/// Multiply matrix A by vector s: result = A * s.
-///
-/// Both A and s must be in NTT domain. The result is also in NTT domain.
-///
-/// # Arguments
-/// * `a` - K x K matrix in NTT domain
-/// * `s` - K-vector in NTT domain
-///
-/// # Returns
-/// K-vector result = A * s in NTT domain
-pub fn matrix_vec_mul<const K: usize>(a: &[[Poly; K]; K], s: &PolyVec<K>) -> PolyVec<K> {
-    let mut result = PolyVec::new();
-
-    for i in 0..K {
-        // result[i] = sum_j(A[i][j] * s[j])
-        for j in 0..K {
-            poly_basemul_acc(&mut result.polys[i], &a[i][j], &s.polys[j]);
-        }
-    }
-
-    result
 }
 
 #[cfg(test)]
@@ -148,22 +123,6 @@ mod tests {
                         i, j, k
                     );
                 }
-            }
-        }
-    }
-
-    #[test]
-    fn test_matrix_vec_mul_zero() {
-        let rho = [0x42u8; 32];
-        let a: [[Poly; 2]; 2] = sample_matrix(&rho, false);
-        let s: PolyVec<2> = PolyVec::new(); // Zero vector
-
-        let result = matrix_vec_mul(&a, &s);
-
-        // A * 0 = 0
-        for i in 0..2 {
-            for k in 0..256 {
-                assert_eq!(result.polys[i].coeffs[k], 0);
             }
         }
     }

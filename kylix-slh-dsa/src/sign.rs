@@ -3,22 +3,12 @@
 //! This module contains the main KeyGen, Sign, and Verify algorithms
 //! as specified in FIPS 205.
 //!
-//! FIPS 205, Algorithms 20-22.
+//! FIPS 205, Algorithms 18-21.
 
 use crate::address::{Address, AdrsType};
+use crate::fors::{fors_pk_from_sig_to, fors_sign_to};
 use crate::hash::{HashSuite, MAX_M_DIGEST_BYTES, MAX_N};
 use crate::hypertree::{ht_root, ht_sign_to, ht_verify};
-
-// Use parallel versions for signing (where parallelization helps)
-#[cfg(feature = "parallel")]
-use crate::parallel::fors_sign_parallel_to;
-
-// Always use sequential fors_pk_from_sig for verification
-// (parallel overhead exceeds benefits for small workloads)
-use crate::fors::fors_pk_from_sig_to;
-
-#[cfg(not(feature = "parallel"))]
-use crate::fors::fors_sign_to;
 
 use rand_core::CryptoRng;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
@@ -62,6 +52,40 @@ pub struct SecretKey<const N: usize> {
     pk_root: [u8; N],
 }
 
+/// Borrow the four fields from either key representation for one signature.
+pub(crate) struct SecretKeyRef<'a, const N: usize> {
+    sk_seed: &'a [u8; N],
+    sk_prf: &'a [u8; N],
+    pk_seed: &'a [u8; N],
+    pk_root: &'a [u8; N],
+}
+
+impl<'a, const N: usize> SecretKeyRef<'a, N> {
+    pub(crate) fn from_bytes(bytes: &'a [u8]) -> Option<Self> {
+        let (sk_seed, rest) = bytes.split_first_chunk()?;
+        let (sk_prf, rest) = rest.split_first_chunk()?;
+        let (pk_seed, rest) = rest.split_first_chunk()?;
+        let pk_root = rest.try_into().ok()?;
+        Some(Self {
+            sk_seed,
+            sk_prf,
+            pk_seed,
+            pk_root,
+        })
+    }
+}
+
+impl<'a, const N: usize> From<&'a SecretKey<N>> for SecretKeyRef<'a, N> {
+    fn from(sk: &'a SecretKey<N>) -> Self {
+        Self {
+            sk_seed: &sk.sk_seed,
+            sk_prf: &sk.sk_prf,
+            pk_seed: &sk.pk_seed,
+            pk_root: &sk.pk_root,
+        }
+    }
+}
+
 impl<const N: usize> SecretKey<N> {
     /// Write the secret key to a fixed-size byte array.
     ///
@@ -94,9 +118,7 @@ impl<const N: usize> SecretKey<N> {
     /// Writes directly into struct fields to avoid intermediate buffers
     /// that would need manual zeroization.
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
-        if bytes.len() != N * 4 {
-            return None;
-        }
+        let parts = SecretKeyRef::<N>::from_bytes(bytes)?;
         // Initialize struct with zeroed arrays, then copy directly into fields
         // This avoids intermediate stack buffers for sensitive data
         let mut key = Self {
@@ -105,10 +127,10 @@ impl<const N: usize> SecretKey<N> {
             pk_seed: [0u8; N],
             pk_root: [0u8; N],
         };
-        key.sk_seed.copy_from_slice(&bytes[..N]);
-        key.sk_prf.copy_from_slice(&bytes[N..2 * N]);
-        key.pk_seed.copy_from_slice(&bytes[2 * N..3 * N]);
-        key.pk_root.copy_from_slice(&bytes[3 * N..]);
+        key.sk_seed.copy_from_slice(parts.sk_seed);
+        key.sk_prf.copy_from_slice(parts.sk_prf);
+        key.pk_seed.copy_from_slice(parts.pk_seed);
+        key.pk_root.copy_from_slice(parts.pk_root);
         Some(key)
     }
 }
@@ -158,7 +180,7 @@ impl<const N: usize> PublicKey<N> {
 
 /// Generate an SLH-DSA key pair.
 ///
-/// FIPS 205, Algorithm 20: slh_keygen()
+/// FIPS 205, Algorithm 21: slh_keygen()
 ///
 /// # Type Parameters
 /// * `H` - Hash suite
@@ -339,7 +361,8 @@ fn fors_tree_address(idx_tree: u64, idx_leaf: u32) -> Address {
 
 /// Sign a message using SLH-DSA.
 ///
-/// FIPS 205, Algorithm 21: slh_sign(M, SK)
+/// FIPS 205, Algorithm 19. The caller supplies the formatted message
+/// for slh_sign_internal, including any external context prefix.
 ///
 /// # Type Parameters
 /// * `H` - Hash suite
@@ -375,36 +398,11 @@ pub fn slh_sign<
     opt_rand: Option<&[u8]>,
 ) -> Vec<u8> {
     slh_sign_with_prefix::<H, N, WOTS_LEN, WOTS_LEN1, H_PRIME, D, K, A, MD_BYTES>(
-        sk,
+        &sk.into(),
         &[],
         message,
         opt_rand,
     )
-}
-
-/// FORS signing step of `slh_sign_with_prefix`.
-///
-/// Takes `adrs` by shared reference in both arms: the sequential backend
-/// mutates the address it is given, so that mutation is confined to a local
-/// copy here and the caller regenerates the address for FORS pk recovery. This
-/// keeps the byte output of the two arms identical.
-fn fors_sign_dispatch<H: HashSuite>(
-    out: &mut [u8],
-    md: &[u8],
-    sk_seed: &[u8],
-    pk_seed: &[u8],
-    adrs: &Address,
-    k: usize,
-    a: usize,
-) {
-    #[cfg(feature = "parallel")]
-    fors_sign_parallel_to::<H>(out, md, sk_seed, pk_seed, adrs, k, a);
-
-    #[cfg(not(feature = "parallel"))]
-    {
-        let mut adrs = *adrs;
-        fors_sign_to::<H>(out, md, sk_seed, pk_seed, &mut adrs, k, a);
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -419,17 +417,17 @@ pub(crate) fn slh_sign_with_prefix<
     const A: usize,
     const MD_BYTES: usize,
 >(
-    sk: &SecretKey<N>,
+    sk: &SecretKeyRef<'_, N>,
     message_prefix: &[u8],
     message: &[u8],
     opt_rand: Option<&[u8]>,
 ) -> Vec<u8> {
     // Use pk_seed as opt_rand for deterministic signing if not provided
-    let randomness = opt_rand.unwrap_or(&sk.pk_seed);
+    let randomness = opt_rand.unwrap_or(sk.pk_seed);
 
     // Generate randomness R
     let mut r = Zeroizing::new([0u8; MAX_N]);
-    H::prf_msg_parts_to(&mut r[..N], &sk.sk_prf, randomness, message_prefix, message);
+    H::prf_msg_parts_to(&mut r[..N], sk.sk_prf, randomness, message_prefix, message);
 
     let (md_bytes, digest_len) = digest_lengths::<K, A, H_PRIME, D>();
 
@@ -440,8 +438,8 @@ pub(crate) fn slh_sign_with_prefix<
     H::h_msg_parts_to(
         digest,
         &r[..N],
-        &sk.pk_seed,
-        &sk.pk_root,
+        sk.pk_seed,
+        sk.pk_root,
         message_prefix,
         message,
     );
@@ -452,7 +450,7 @@ pub(crate) fn slh_sign_with_prefix<
     let md = scratch_slice(&mut md_stack, &mut md_heap, md_bytes);
     let (md_len, idx_tree, idx_leaf) = parse_digest_to::<K, A, H_PRIME, D>(md, digest);
 
-    let adrs = fors_tree_address(idx_tree, idx_leaf);
+    let mut adrs = fors_tree_address(idx_tree, idx_leaf);
 
     // Pre-allocate single signature buffer: R || SIG_FORS || SIG_HT
     let (fors_sig_len, sig_len) = signature_lengths::<N, WOTS_LEN, H_PRIME, D, K, A>();
@@ -462,11 +460,11 @@ pub(crate) fn slh_sign_with_prefix<
     signature[..N].copy_from_slice(&r[..N]);
 
     // Generate FORS signature directly into buffer
-    fors_sign_dispatch::<H>(
+    fors_sign_to::<H>(
         &mut signature[N..N + fors_sig_len],
         &md[..md_len],
-        &sk.sk_seed,
-        &sk.pk_seed,
+        sk.sk_seed,
+        sk.pk_seed,
         &adrs,
         K,
         A,
@@ -474,16 +472,13 @@ pub(crate) fn slh_sign_with_prefix<
 
     // Compute FORS public key for hypertree signing.
     // Always sequential: pk recovery is fast and parallel overhead hurts.
-    // The address is regenerated rather than reused so both FORS backends see
-    // the same input regardless of whether they mutated their own copy.
-    let mut adrs_pk = fors_tree_address(idx_tree, idx_leaf);
     let mut pk_fors = [0u8; MAX_N];
     fors_pk_from_sig_to::<H>(
         &mut pk_fors[..N],
         &signature[N..N + fors_sig_len],
         &md[..md_len],
-        &sk.pk_seed,
-        &mut adrs_pk,
+        sk.pk_seed,
+        &mut adrs,
         K,
         A,
     );
@@ -492,8 +487,8 @@ pub(crate) fn slh_sign_with_prefix<
     ht_sign_to::<H, WOTS_LEN, WOTS_LEN1>(
         &mut signature[N + fors_sig_len..],
         &pk_fors[..N],
-        &sk.sk_seed,
-        &sk.pk_seed,
+        sk.sk_seed,
+        sk.pk_seed,
         idx_tree,
         idx_leaf,
         H_PRIME,
@@ -505,7 +500,8 @@ pub(crate) fn slh_sign_with_prefix<
 
 /// Verify an SLH-DSA signature.
 ///
-/// FIPS 205, Algorithm 22: slh_verify(M, SIG, PK)
+/// FIPS 205, Algorithm 20. The caller supplies the formatted message
+/// for slh_verify_internal, including any external context prefix.
 ///
 /// Note: Verification always uses the sequential implementation because
 /// the parallel overhead exceeds benefits for this fast operation.
@@ -747,6 +743,14 @@ mod tests {
         golden[N..2 * N].copy_from_slice(&SK_PRF);
         golden[2 * N..3 * N].copy_from_slice(&PK_SEED);
         golden[3 * N..].copy_from_slice(&PK_ROOT);
+
+        let view = SecretKeyRef::<N>::from_bytes(&golden).expect("exactly four fields");
+        for (field, bytes) in [view.sk_seed, view.sk_prf, view.pk_seed, view.pk_root]
+            .iter()
+            .zip(golden.chunks_exact(N))
+        {
+            assert_eq!(field.as_ptr(), bytes.as_ptr());
+        }
 
         let sk = SecretKey::<N>::from_bytes(&golden).expect("golden length is 4*N");
         assert_eq!(sk.sk_seed, SK_SEED);

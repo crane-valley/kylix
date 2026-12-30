@@ -60,21 +60,14 @@ pub fn poly_to_bytes(poly: &Poly, bytes: &mut [u8]) {
 ///
 /// Decodes 384 bytes into 256 coefficients.
 /// Coefficients are reduced modulo q (constant-time).
-/// Panics if `bytes` is shorter than 384 bytes.
 ///
 /// # Arguments
 /// * `bytes` - 384-byte encoded polynomial
-///
-/// # Returns
-/// Decoded polynomial with coefficients in [0, q-1]
-pub fn poly_from_bytes(bytes: &[u8]) -> Poly {
-    let mut poly = Poly::new();
-
+/// * `poly` - Destination overwritten with coefficients in [0, q-1]
+pub(crate) fn poly_from_bytes_into(bytes: &[u8; 384], poly: &mut Poly) {
     #[cfg(feature = "simd")]
-    if let Some(input) = bytes.first_chunk::<384>() {
-        if crate::simd::decode_12(input, &mut poly) {
-            return poly;
-        }
+    if crate::simd::decode_12(bytes, poly) {
+        return;
     }
 
     // Direct indexing: chunks_exact would divide the (public) length by 3,
@@ -89,8 +82,6 @@ pub fn poly_from_bytes(bytes: &[u8]) -> Poly {
         poly.coeffs[2 * i] = cond_reduce(c0 as i16);
         poly.coeffs[2 * i + 1] = cond_reduce(c1 as i16);
     }
-
-    poly
 }
 
 /// Encode a message (32 bytes) as a polynomial.
@@ -150,10 +141,10 @@ pub fn poly_to_msg(poly: &Poly, m: &mut [u8; 32]) {
 
 /// Check that all 12-bit ByteDecode12-decoded coefficients in an encapsulation key are `< Q`.
 ///
-/// FIPS 203 §7.2 (Algorithm 17) requires this type check on the encapsulation key
-/// before encapsulation. The `t` portion of `ek` (excluding the 32-byte `rho`
-/// suffix) is interpreted using the same ByteDecode12 unpacking as
-/// [`poly_from_bytes`], yielding 12-bit decoded coefficients in the range
+/// FIPS 203 §7.2 requires this modulus check before Algorithm 20.
+/// The `t` portion of `ek` (excluding the 32-byte `rho` suffix) uses the
+/// same unpacking as [`poly_from_bytes_into`] before reduction modulo q,
+/// yielding 12-bit coefficients in the range
 /// `[0, 2^12 - 1]`. This function enforces that each such decoded coefficient
 /// satisfies `decoded < Q`. Values outside `[0, 2^12 - 1]` are not representable
 /// via the encoding.
@@ -203,6 +194,12 @@ pub(crate) fn check_ek_modulus(ek: &[u8]) -> bool {
 mod tests {
     use super::*;
     use crate::params::common::N;
+
+    fn poly_from_bytes(bytes: &[u8; 384]) -> Poly {
+        let mut poly = Poly::from_coeffs([-1; N]);
+        poly_from_bytes_into(bytes, &mut poly);
+        poly
+    }
 
     fn msg_to_poly(m: &[u8; 32]) -> Poly {
         let mut poly = Poly::new();

@@ -190,6 +190,8 @@ impl<const L: usize> PolyVecL<L> {
     }
 }
 
+pub(crate) type MatrixRows<const K: usize, const L: usize> = [PolyVecL<L>; K];
+
 /// Matrix A (K x L) in NTT domain.
 pub struct Matrix<const K: usize, const L: usize> {
     pub rows: [PolyVecL<L>; K],
@@ -210,7 +212,7 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
     pub fn mul_vec(&self, s: &PolyVecL<L>) -> PolyVecK<K> {
         let mut t = PolyVecK::zero();
 
-        self.mul_vec_into(s, &mut t);
+        Self::mul_vec_into(&self.rows, s, &mut t);
         t
     }
 
@@ -218,7 +220,7 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
     /// With at most seven columns, |A| < Q and |s_hat| < 9Q, each dot
     /// product fits in 63 Q^2 < 2^31 Q. One final Montgomery reduction
     /// yields a representative in (-Q,Q), ready for the inverse transform.
-    pub(crate) fn mul_for_inverse(&self, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
+    pub(crate) fn mul_for_inverse(rows: &MatrixRows<K, L>, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
         #[cfg(all(
             feature = "simd",
             any(
@@ -226,10 +228,10 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
                 all(target_arch = "aarch64", target_feature = "neon")
             )
         ))]
-        if L <= 7 && crate::simd::dot::product(self, s, t) {
+        if L <= 7 && crate::simd::dot::product(rows, s, t) {
             return;
         }
-        self.mul_vec_into(s, t);
+        Self::mul_vec_into(rows, s, t);
         t.reduce();
     }
 
@@ -246,23 +248,23 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
         w: &mut PolyVecK<K>,
     ) {
         #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-        if L <= 7 && crate::simd::dot::verify(self, z, c, t1, w) {
+        if L <= 7 && crate::simd::dot::verify(&self.rows, z, c, t1, w) {
             return;
         }
-        self.mul_for_inverse(z, w);
+        Self::mul_for_inverse(&self.rows, z, w);
         for (dst, key) in w.polys.iter_mut().zip(&t1.polys) {
             dst.sub_assign(&c.pointwise_mul(key));
         }
         w.reduce();
     }
 
-    pub(crate) fn mul_vec_into(&self, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
+    fn mul_vec_into(rows: &MatrixRows<K, L>, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
         for i in 0..K {
             t.polys[i].coeffs.fill(0);
             for j in 0..L {
                 pointwise_acc(
                     &mut t.polys[i].coeffs,
-                    &self.rows[i].polys[j].coeffs,
+                    &rows[i].polys[j].coeffs,
                     &s.polys[j].coeffs,
                 );
             }
@@ -328,7 +330,7 @@ mod tests {
                 }
             }
             let mut result = PolyVecK::zero();
-            a.mul_for_inverse(&v, &mut result);
+            Matrix::mul_for_inverse(&a.rows, &v, &mut result);
             let mut expected = a.mul_vec(&v);
             expected.reduce();
             for (p, reference) in result.polys.iter().zip(&expected.polys) {

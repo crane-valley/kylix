@@ -17,7 +17,7 @@ use kylix_core::{define_ntt_forward, define_ntt_inverse};
 /// These are the powers of the primitive 256th root of unity (zeta = 17)
 /// in bit-reversed order, multiplied by R = 2^16 mod q.
 ///
-/// zetas[i] = zeta^(brv(i)) * R mod q, where brv is 7-bit bit-reversal.
+/// `zetas[i] = zeta^(brv(i)) * R mod q`, where `brv` is 7-bit bit-reversal.
 pub const ZETAS: [i16; 128] = [
     2285, 2571, 2970, 1812, 1493, 1422, 287, 202, 3158, 622, 1577, 182, 962, 2127, 1855, 1468, 573,
     2004, 264, 383, 2500, 1458, 1727, 3199, 2648, 1017, 732, 608, 1787, 411, 3124, 1758, 1223, 652,

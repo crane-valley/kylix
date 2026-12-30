@@ -7,7 +7,7 @@
 use crate::hash::Shake128Xof;
 use crate::packing::{unpack_z_17, unpack_z_19};
 use crate::poly::Poly;
-use crate::polyvec::Matrix;
+use crate::polyvec::MatrixRows;
 use crate::sample::{sample_eta, sample_ntt};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -149,7 +149,7 @@ macro_rules! backend {
         }
 
         #[target_feature(enable = $features)]
-        pub(super) unsafe fn matrix<const K:usize,const L:usize>(rho:&[u8;32], a:&mut Matrix<K,L>) {
+        pub(super) unsafe fn matrix<const K:usize,const L:usize>(rho:&[u8;32], a:&mut MatrixRows<K,L>) {
             for start in (0..K*L).step_by(W) {
                 let suffix = core::array::from_fn(|lane| {
                     let n = start+lane;
@@ -159,7 +159,7 @@ macro_rules! backend {
                 squeeze(rho,suffix,&mut buf);
                 for (lane, words) in buf.iter().take((K*L-start).min(W)).enumerate() {
                     let (i,j) = ((start+lane)/L,(start+lane)%L);
-                    let p = &mut a.rows[i].polys[j];
+                    let p = &mut a[i].polys[j];
                     if decode(bytes(words), &mut p.coeffs) != crate::poly::N {
                         // Five blocks give 280 candidates. Restart just this public
                         // stream if more than 24 were rejected.
@@ -480,7 +480,10 @@ macro_rules! dispatch {
     }};
 }
 
-pub(crate) fn matrix<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut Matrix<K, L>) -> bool {
+pub(crate) fn matrix<const K: usize, const L: usize>(
+    rho: &[u8; 32],
+    a: &mut MatrixRows<K, L>,
+) -> bool {
     dispatch!(matrix(rho, a))
 }
 // Two consecutive attempts fill eight lanes for L=4, or three
@@ -642,13 +645,14 @@ mod tests {
         #[cfg(target_arch = "aarch64")]
         assert!(!force_avx2);
         let rho = core::array::from_fn(|i| (i * 7) as u8);
+        use crate::polyvec::Matrix;
         let mut a = Matrix::<K, L>::zero();
-        assert!(matrix(&rho, &mut a));
+        assert!(matrix(&rho, &mut a.rows));
         #[cfg(target_arch = "x86_64")]
         if force_avx2 {
             a = Matrix::zero();
             // SAFETY: AVX2 was detected above.
-            unsafe { avx2::matrix(&rho, &mut a) };
+            unsafe { avx2::matrix(&rho, &mut a.rows) };
         }
         for i in 0..K {
             for j in 0..L {

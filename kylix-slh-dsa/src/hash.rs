@@ -29,28 +29,31 @@ pub const MAX_N: usize = 32;
 /// in the signing and verification paths.
 pub const MAX_M_DIGEST_BYTES: usize = 49;
 
-/// WOTS+ operations bound to a single public seed.
+/// F and PRF operations bound to a single public seed for WOTS+ or FORS.
 ///
 /// Implementations may reuse work on public inputs. Each call must keep
-/// secret seeds and intermediate chain values local to that call.
-pub trait WotsHash {
+/// secret seeds and intermediate values local to that call.
+pub trait SeededHash {
     /// Evaluate F on an n-byte input into an n-byte output.
     ///
     /// # Panics
     /// Built-in SHA2 suites reject an input or output of any other length.
     fn f_to(&self, out: &mut [u8], adrs: &Address, input: &[u8]);
 
-    /// Derive an n-byte chain start from an n-byte secret seed.
-    /// The caller must wipe the secret output.
+    /// Derive an n-byte secret element from an n-byte secret seed.
+    /// The caller must wipe private outputs after use.
     ///
     /// # Panics
     /// Built-in SHA2 suites reject a seed or output of any other length.
     fn prf_to(&self, out: &mut [u8], sk_seed: &[u8], adrs: &Address);
 }
 
-struct DirectWots<'a, H: ?Sized>(&'a [u8], core::marker::PhantomData<fn(&H)>);
+/// Original name for the F and PRF interface used by WOTS+.
+pub use SeededHash as WotsHash;
 
-impl<H: HashSuite + ?Sized> WotsHash for DirectWots<'_, H> {
+struct DirectHash<'a, H: ?Sized>(&'a [u8], core::marker::PhantomData<fn(&H)>);
+
+impl<H: HashSuite + ?Sized> SeededHash for DirectHash<'_, H> {
     fn f_to(&self, out: &mut [u8], adrs: &Address, input: &[u8]) {
         H::f_to(out, self.0, adrs, input);
     }
@@ -83,7 +86,17 @@ pub trait HashSuite {
     /// # Panics
     /// The built-in SHA2 suites reject a seed of any other length.
     fn wots_hash(pk_seed: &[u8]) -> impl WotsHash {
-        DirectWots::<Self>(pk_seed, core::marker::PhantomData)
+        DirectHash::<Self>(pk_seed, core::marker::PhantomData)
+    }
+
+    /// Bind a public seed for one FORS tree. This must agree with the suite's
+    /// F and PRF for FORS addresses. The default delegates to those functions
+    /// directly, independently of any WOTS+ override.
+    ///
+    /// # Panics
+    /// The built-in SHA2 suites reject a seed of any length other than N.
+    fn fors_hash(pk_seed: &[u8]) -> impl SeededHash {
+        DirectHash::<Self>(pk_seed, core::marker::PhantomData)
     }
 
     // --- Required buffer-write interface ---

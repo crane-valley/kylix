@@ -133,11 +133,12 @@ macro_rules! define_ml_dsa_variant {
         sig_size: $sig_size:expr,
         message: $message:expr
     ) => {
-        use crate::hash::{hash_message_parts, hash_pk, MessageHash};
+        use crate::hash::{hash_pk, MessageHash};
         use crate::sign::{
             expand_verification_key, ml_dsa_keygen_into, sign_internal,
             ml_dsa_verify_expanded_with_prefix, ml_dsa_verify_with_prefix,
             parse_and_validate_signature, signing_key_tr, verify_parsed, ParsedSignature,
+            PreparedSigning, SigningInput,
         };
         use kylix_core::{Error, Result, Signer};
         use rand_core::CryptoRng;
@@ -173,15 +174,22 @@ macro_rules! define_ml_dsa_variant {
             (SigningKey { bytes: sk.bytes }, VerificationKey { bytes: pk })
         }
 
-        fn sign_deterministic(
-            sk: &SigningKey,
-            mu_from_tr: impl FnOnce(&[u8; 64]) -> [u8; 64],
-        ) -> Result<Signature> {
-            let mut signature = Signature { bytes: [0; SIG_BYTES] };
-            sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
-                sk.as_bytes(), mu_from_tr, &[0; 32], |_| &mut signature.bytes,
-            ).ok_or(Error::EncodingError)?;
-            Ok(signature)
+        /// A borrowed signing key with its public matrix, created by [`SigningKey::prepare`].
+        pub struct PreparedSigningKey<'a>(PreparedSigning<'a, K, L, ETA>);
+
+        impl PreparedSigningKey<'_> {
+            /// Sign deterministically with the same encoding and errors as [`Signer::sign`].
+            pub fn sign(&self, message: &[u8]) -> Result<Signature> {
+                self.signing_context().sign(message)
+            }
+
+            /// Start a new incremental signature using the prepared matrix.
+            pub fn signing_context(&self) -> SigningContext<'_> {
+                SigningContext {
+                    input: SigningInput::Prepared(&self.0),
+                    hash: MessageHash::new(self.0.tr(), PURE_PREFIX),
+                }
+            }
         }
 
         /// Incremental pure ML-DSA signing with an empty context.
@@ -190,21 +198,43 @@ macro_rules! define_ml_dsa_variant {
         /// abandons signing without producing a signature.
         #[must_use = "call finish after the last chunk to produce a signature"]
         pub struct SigningContext<'a> {
-            key: &'a SigningKey,
+            input: SigningInput<'a, K, L, ETA>,
             hash: MessageHash,
         }
 
         impl SigningKey {
+            /// Expand the public matrix once for repeated signing (FIPS 204 §3.6.3).
+            ///
+            /// Preparation allocates 16, 30 or 56 KiB on the heap for the matrix
+            /// in ML-DSA-44, -65 or -87, respectively.
+            /// The original key stays borrowed. Secret polynomials and masks are
+            /// unpacked or generated afresh for each signature. Preparation does
+            /// not validate the contents of an imported signing key.
+            ///
+            /// # Errors
+            /// Returns [`Error::EncodingError`] if the encoded layout has the wrong
+            /// length. The fixed-size signing key already enforces this length.
+            pub fn prepare(&self) -> Result<PreparedSigningKey<'_>> {
+                PreparedSigning::new(self.as_bytes())
+                    .map(PreparedSigningKey)
+                    .ok_or(Error::EncodingError)
+            }
+
             /// Start signing the same message as [`Signer::sign`], in chunks.
             pub fn signing_context(&self) -> SigningContext<'_> {
                 SigningContext {
-                    key: self,
+                    input: SigningInput::Encoded(self.as_bytes()),
                     hash: MessageHash::new(signing_key_tr(&self.bytes), PURE_PREFIX),
                 }
             }
         }
 
         impl SigningContext<'_> {
+            fn sign(mut self, message: &[u8]) -> Result<Signature> {
+                self.update(message);
+                self.finish()
+            }
+
             /// Absorb the next message bytes. Empty chunks have no effect.
             pub fn update(&mut self, chunk: &[u8]) {
                 self.hash.update(chunk);
@@ -215,8 +245,12 @@ macro_rules! define_ml_dsa_variant {
             /// # Errors
             /// Returns an error if signing fails.
             pub fn finish(self) -> Result<Signature> {
-                let mu = self.hash.finish();
-                sign_deterministic(self.key, |_| mu)
+                let mut signature = Signature { bytes: [0; SIG_BYTES] };
+                sign_internal::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES, _>(
+                    &self.input, |_| self.hash.finish(), &[0; 32],
+                    |_| &mut signature.bytes,
+                ).ok_or(Error::EncodingError)?;
+                Ok(signature)
             }
         }
 
@@ -285,7 +319,7 @@ macro_rules! define_ml_dsa_variant {
             }
 
             fn sign(sk: &Self::SigningKey, message: &[u8]) -> Result<Self::Signature> {
-                sign_deterministic(sk, |tr| hash_message_parts(tr, PURE_PREFIX, message))
+                sk.signing_context().sign(message)
             }
 
             fn verify(
@@ -417,6 +451,7 @@ macro_rules! define_ml_dsa_variant {
             fn streaming_matches_the_pure_message_encoding() {
                 let (sk, pk) = $variant_name::keygen(&mut rand::rng()).unwrap();
                 let expanded = pk.expand().unwrap();
+                let prepared = sk.prepare().unwrap();
                 // SHAKE256's first rate block has 70 bytes left after tr and the prefix.
                 for len in [0, 1, 69, 70, 71, 135, 136, 137, 65_537] {
                     let message: Vec<_> = (0..len).map(|i| (i % 251) as u8).collect();
@@ -427,12 +462,17 @@ macro_rules! define_ml_dsa_variant {
                     >(sk.as_bytes(), &encoded, &[0; 32]).unwrap();
 
                     let mut signing = sk.signing_context();
+                    let mut cached = prepared.signing_context();
                     for chunk in message.chunks(70) {
                         signing.update(&[]);
                         signing.update(chunk);
+                        cached.update(chunk);
+                        cached.update(&[]);
                     }
                     let sig = signing.finish().unwrap();
                     assert_eq!(sig.as_bytes(), expected.as_slice());
+                    assert_eq!(cached.finish().unwrap().as_bytes(), expected.as_slice());
+                    assert_eq!(prepared.sign(&message).unwrap().as_bytes(), expected.as_slice());
                     assert_eq!($variant_name::sign(&sk, &message).unwrap().as_bytes(), sig.as_bytes());
                     $variant_name::verify_expanded(&expanded, &message, &sig).unwrap();
 
@@ -443,6 +483,33 @@ macro_rules! define_ml_dsa_variant {
                     }
                     verifying.finish().unwrap();
                 }
+            }
+
+            #[test]
+            fn prepared_signatures_keep_state_local_to_each_context() {
+                let (sk, pk) = $variant_name::keygen(&mut rand::rng()).unwrap();
+                assert!(SigningKey::from_bytes(&sk.as_bytes()[..SK_BYTES - 1]).is_err());
+                assert!(SigningKey::from_bytes(&[0; SK_BYTES + 1]).is_err());
+                let imported = SigningKey::from_bytes(sk.as_bytes()).unwrap();
+                let prepared = imported.prepare().unwrap();
+                assert!(core::mem::size_of_val(&prepared) < core::mem::size_of::<crate::poly::Poly>());
+                let (other_sk, other_pk) = $variant_name::keygen(&mut rand::rng()).unwrap();
+                let other = other_sk.prepare().unwrap();
+
+                let mut first = prepared.signing_context();
+                first.update(b"first");
+                let mut abandoned = prepared.signing_context();
+                abandoned.update(b"discard");
+                drop(abandoned);
+                let second = prepared.sign(b"second").unwrap();
+                let third = other.sign(b"first message").unwrap();
+                first.update(b" message");
+                let sig = first.finish().unwrap();
+                $variant_name::verify(&pk, b"first message", &sig).unwrap();
+                $variant_name::verify(&pk, b"second", &second).unwrap();
+                $variant_name::verify(&other_pk, b"first message", &third).unwrap();
+                assert_eq!(sig.as_bytes(), prepared.sign(b"first message").unwrap().as_bytes());
+                assert!($variant_name::verify(&pk, b"first message", &third).is_err());
             }
 
             #[test]

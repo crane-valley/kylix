@@ -22,6 +22,9 @@ previously published 0.4.x crates have since been removed from crates.io.
 
 ### Added
 
+- ML-DSA signing keys support `prepare()` for repeated one-shot or streaming
+  signatures. The prepared key borrows the original and caches only the public
+  matrix. The signature encoding and deterministic signing policy are unchanged.
 - ML-KEM keys support `prepare()` for repeated encapsulation or decapsulation
   with a borrowed key and a cached public matrix. The one-shot APIs are unchanged.
 - SLH-DSA exposes `WotsHash` and a provided `HashSuite::wots_hash` method.
@@ -35,12 +38,22 @@ previously published 0.4.x crates have since been removed from crates.io.
 - **BREAKING** Raise the minimum Rust version from 1.75 to 1.85 while keeping
   Edition 2021. Public `CryptoRng` bounds now use `rand_core` 0.10. Upgrade
   `rand` to 0.10 and migrate custom RNG implementations before updating.
+- Remove the temporary ciphertext allocation from typed ML-KEM encapsulation
+  and decapsulation, including prepared keys. Typed encapsulation checks the
+  key before drawing randomness. Write secret polynomials and products
+  into wipeable storage. The low-level `kem::ml_kem_encaps` retains
+  its `Vec` return type.
 - Accelerate prepared ML-KEM decapsulation on x86-64 with AVX2 and
   AVX-512F/VL by reusing the vectorized Keccak permutation for the rejection
   key. This path requires the `simd` feature and Rust 1.89 or newer.
 - Speed up SLH-DSA SHAKE verification by absorbing short, whole-lane inputs
   directly into the wipeable hash state.
-- Reuse the public SHA-256 seed block across SLH-DSA SHA2 WOTS+ chains.
+- Reuse the public SHA-256 seed block across SLH-DSA SHA2 WOTS+ chains
+  and within each FORS signing tree. Serial and parallel signing share
+  the same FORS code and borrow the fields of the encoded signing key.
+  The new `HashSuite::fors_hash` default is independent of `wots_hash`.
+  Both use the `SeededHash` trait, also exported under its original name
+  `WotsHash` in the SLH-DSA crate and the facade.
   PRF retains its wipeable compression routine and F keeps its accelerated
   backend and existing zeroization limits (ADR 0002).
 - Update RustCrypto dependencies, zeroize, Rayon and dudect-bencher. Pin

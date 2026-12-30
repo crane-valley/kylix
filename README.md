@@ -131,6 +131,11 @@ fn main() -> kylix_pqc::Result<()> {
 }
 ```
 
+For repeated ML-DSA signatures, call `let prepared = signing_key.prepare()?;`
+once, then use `prepared.sign(message)?` or `prepared.signing_context()` for
+each message. The prepared key borrows the original and allocates a public
+matrix of 16, 30 or 56 KiB on the heap for ML-DSA-44, -65 or -87, respectively.
+
 ### SLH-DSA (Stateless Hash-Based Signatures)
 
 ```rust

@@ -23,7 +23,7 @@ macro_rules! define_slh_dsa_variant {
     ) => {
         extern crate alloc;
         use crate::sign::{
-            slh_keygen_into, slh_sign_with_prefix, slh_verify_with_prefix, PublicKey, SecretKey,
+            slh_keygen_into, slh_sign_with_prefix, slh_verify_with_prefix, PublicKey, SecretKeyRef,
         };
         #[cfg(test)]
         use crate::sign::slh_verify;
@@ -176,9 +176,7 @@ macro_rules! define_slh_dsa_variant {
 
             #[allow(clippy::expect_used)] // infallible: SigningKey has correct fixed size
             fn sign(sk: &Self::SigningKey, message: &[u8]) -> Result<Self::Signature> {
-                // Convert bytes back to SecretKey for signing
-                // This conversion is infallible since sk.bytes has the correct fixed size
-                let secret_key = SecretKey::<N>::from_bytes(&sk.bytes)
+                let secret_key = SecretKeyRef::<N>::from_bytes(&sk.bytes)
                     .expect("infallible: SigningKey has correct size");
 
                 let sig_vec = slh_sign_with_prefix::<
