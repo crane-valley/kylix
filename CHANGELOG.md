@@ -63,9 +63,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `WotsHash` in the SLH-DSA crate and the facade.
   PRF retains its wipeable compression routine and F keeps its accelerated
   backend and existing zeroization limits (ADR 0002).
-- The rustdoc of `kylix-ml-kem` and `kylix-ml-dsa` is now the README of each
-  crate, whose examples run as doctests. It needs the `ml-kem-768` or
-  `ml-dsa-65` feature. Item-level documentation is removed.
 - Update RustCrypto dependencies, zeroize, Rayon and dudect-bencher. Pin
   `keccak` 0.2.2 and optional `sha2` 0.11.0 for fresh Rust 1.85 builds.
 
