@@ -70,10 +70,11 @@ the plain ones do not always pay off.
 The 24 rounds run in one of two forms over the same round function. With 16
 registers (AVX2, and the general registers for BMI) every round writes its
 output to the scratch in `State`. With 32 vector registers (AVX-512 and NEON)
-the state stays in locals. The first form cost AVX-512 and NEON up to 15% of
-ML-DSA verification, because every round stored all 25 words. The private
-bodies had been inlined into their callers, where the compiler could drop
-those stores.
+the state stays in locals and the scratch is not used. With the first form
+everywhere, CI measured ML-DSA verification 5 to 6% slower on its x86-64 Linux
+runner and 11 to 15% slower on macOS arm64, because every round stored all 25
+words. The private bodies had been inlined into their callers, where the
+compiler kept most of the state in registers.
 
 Both forms keep one vector-aligned local that they never read. Without it
 LLVM gives vector spills 16-byte slots, and on AVX2 one permutation took 358,
@@ -126,7 +127,10 @@ wait for a free lane in a second `State`, so no secret that a signature does
 not publish passes through a buffer without wiping.
 
 The residual named in ADR 0001 also applies here: registers and stack spills
-inside the permutation are not wiped.
+inside the permutation are not wiped. With 32 registers this covers the
+working copy of the state, of which optimized AVX-512 code spills a few words
+per round. Wiping those copies would mean storing them first, which is the
+cost that the second form avoids.
 
 ### Measurements
 
@@ -218,11 +222,13 @@ and this record then names it with the numbers.
 
 - `kylix-slh-dsa` gains a default `simd` feature, and the `simd` feature of
   `kylix-pqc` now forwards to it. Without the feature no backend is compiled
-  and every hash takes the scalar path.
+  and every hash takes the scalar path. The `simd` feature of `kylix-ml-dsa`
+  now enables the one of `kylix-core`.
 - A unit test compares every backend the CPU offers with the `keccak` crate,
-  including the plain one where the extended one would be selected. The ACVP, OpenSSL, fixture and hash-suite tests run against whichever width
-  `detect` picks, so the 8-lane and 2-lane paths are covered only on hosts that
-  have them.
+  including the plain one where the extended one would be selected. The ACVP,
+  OpenSSL, fixture and hash-suite tests run against whichever width `detect`
+  picks, so the 8-lane and 2-lane paths are covered only on hosts that have
+  them.
 - AArch64 CPUs with NEON but without the SHA-3 extension use the scalar path in
   SLH-DSA. Two-lane Keccak without the extension needs two instructions for
   each rotation, and no such CPU was available to show a gain. ML-DSA uses the

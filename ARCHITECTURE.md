@@ -120,9 +120,10 @@ The generated function returns `bool` indicating whether SIMD was used. Scalar f
 | AArch64 NEON | Compile-time | `cfg!(target_feature = "neon")`; AArch64 targets without NEON (such as `aarch64-unknown-none-softfloat`) use scalar code |
 | WASM-SIMD128 | Compile-time | `cfg!(target_feature = "simd128")` |
 
-Multi-lane Keccak also has AVX-512 backends, compiled with Rust 1.89 or newer,
-and AArch64 SHA-3 backends. Single word-aligned hashes use AVX-512VL on x86-64,
-or else BMI1 and BMI2. These are detected like AVX2.
+Multi-lane Keccak also has AVX-512F and AVX-512VL backends, compiled with Rust
+1.89 or newer, and NEON backends with and without the AArch64 SHA-3 extension.
+Single word-aligned hashes on x86-64 use AVX-512VL together with AVX2 and
+AVX-512F, or else BMI1 and BMI2. These x86-64 features are detected like AVX2.
 `kylix_core::lanes` also detects SHA-3 at run time with `std`. The SHA-3 code
 in ML-KEM needs the `sha3` target feature at compile time.
 
@@ -241,7 +242,8 @@ the two ADRs and in `PLANS.md`:
   values that callers must wipe or wrap in `Zeroizing`.
 - Registers and stack spills are not wiped: the per-lane word in absorb and
   squeeze, the scratch lanes inside `keccak::Keccak::with_f1600`, vector
-  registers spilled by the multi-lane permutation, and the round
+  registers spilled by the multi-lane permutation (on AVX-512 and NEON its
+  working copy of the state), and the round
   temporaries and byte-wise digest output of the in-crate SHA-2 compression.
 - SLH-DSA SHA2 F: where `sha2` runs its portable backend (CPUs without
   SHA-NI, and targets without an accelerated backend such as thumbv7em),

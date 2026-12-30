@@ -237,7 +237,7 @@ mod rounds {
     pub(super) unsafe fn permute_in_registers<W: Word>(state: &mut [W; 25]) {
         unsafe { align_frame::<W>() };
         let mut a = *state;
-        let mut b = a;
+        let mut b = [unsafe { W::splat(0) }; 25];
         for rc in RC.chunks_exact(2) {
             unsafe {
                 round(&a, &mut b, rc[0]);
