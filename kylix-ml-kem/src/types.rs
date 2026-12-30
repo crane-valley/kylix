@@ -189,7 +189,8 @@ macro_rules! define_ml_kem_variant {
                 PreparedDk::new(self.as_bytes()).map(PreparedDecapsulationKey)
             }
 
-            /// Get the embedded encapsulation key after the checks of FIPS 203 section 7.3.
+            /// Get the embedded encapsulation key after the hash check of FIPS 203
+            /// section 7.3 and the modulus check of section 7.2.
             ///
             /// The secret vector and the implicit rejection value `z` are not checked.
             pub fn encapsulation_key(&self) -> Result<EncapsulationKey> {

@@ -1361,6 +1361,43 @@ mod tests {
         pub use crate::params::ml_dsa_87::*;
     }
 
+    #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+    #[test]
+    fn recover_public_key_rejects_out_of_range_secrets_with_matching_tr_and_t0() {
+        fn check<const K: usize, const L: usize, const ETA: usize>() {
+            let s2_start = 128 + L * packed_eta_bytes::<ETA>();
+            let t0_start = s2_start + K * packed_eta_bytes::<ETA>();
+            // 0x00 packs the largest valid coefficient, 0xff one below -eta.
+            for (range, fill) in [
+                (128..t0_start, 0x00),
+                (128..s2_start, 0xff),
+                (s2_start..t0_start, 0xff),
+            ] {
+                let mut sk = vec![0u8; t0_start + K * 416];
+                sk[range].fill(fill);
+                let mut s1 = PolyVecL::<L>::zero();
+                let mut s2 = PolyVecK::<K>::zero();
+                unpack_eta_vec::<ETA>(&sk[128..s2_start], &mut s1.polys);
+                unpack_eta_vec::<ETA>(&sk[s2_start..t0_start], &mut s2.polys);
+
+                let mut pk = vec![0u8; 32 + K * 320];
+                let mut t0 = PolyVecK::<K>::zero();
+                let tr = public_key_into(&[0; 32], &s1, &s2, &mut pk, &mut t0);
+                sk[64..128].copy_from_slice(&tr);
+                for (poly, out) in t0.polys.iter().zip(sk[t0_start..].chunks_exact_mut(416)) {
+                    pack_t0(poly, out);
+                }
+
+                let mut recovered = vec![0u8; pk.len()];
+                let result = recover_public_key::<K, L, ETA>(&sk, &mut recovered);
+                assert_eq!(result.is_some(), fill == 0x00);
+                assert_eq!(recovered, pk);
+            }
+        }
+        check::<4, 4, 2>();
+        check::<6, 5, 4>();
+    }
+
     #[test]
     fn scaled_public_key_matches_scalar_for_all_ten_bit_values() {
         let mut encoded = [0u8; 1 + 4 * 320];

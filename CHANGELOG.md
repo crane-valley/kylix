@@ -13,8 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parameter set. Generating the seed first lets a caller keep it, which
   `keygen` does not allow. `keygen` output for a given RNG is unchanged.
 - ML-KEM `DecapsulationKey::encapsulation_key()` and ML-DSA
-  `SigningKey::verification_key()` return the public key of a private key and
-  reject an inconsistent one.
+  `SigningKey::verification_key()` return the public key of a private key.
+  ML-KEM first checks the hash and the coefficients of the embedded key, not
+  the secret vector. ML-DSA recomputes the key and rejects secret vectors that
+  are out of range or do not match `t0` and `tr`.
 - ML-DSA signing keys support `prepare()` for repeated one-shot or streaming
   signatures. The prepared key borrows the original and caches only the public
   matrix. The signature encoding and deterministic signing policy are unchanged.
