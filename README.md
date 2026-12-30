@@ -15,60 +15,59 @@ See [SECURITY.md](SECURITY.md) for this CLI's security policy and vulnerability 
 ## Installation
 
 > [!WARNING]
-> The pre-built installers and binaries currently ship v0.5.3, which predates the changes in the Unreleased section of [CHANGELOG.md](CHANGELOG.md), including the pure-signature change: v0.5.3 prints shared secrets to stdout and makes non-standard signatures. Until a new release is published, the current behavior requires building from source with the `cargo install --locked --git ...` command below (`kylix --version` on a source build of `main` still reports `0.5.3`).
+> Historical releases through v0.5.3 exposed shared secrets on stdout and
+> made non-standard signatures. Older source builds can have the same
+> issues. Both old and current builds can report `0.5.3`. Read the
+> [revision guidance](SECURITY.md#supported-versions) and
+> [migration notes](CHANGELOG.md#unreleased) before reusing old files.
 
-### Pre-built Binaries
-
-**Linux/macOS:**
-
-```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/crane-valley/kylix-cli/releases/latest/download/kylix-cli-installer.sh | sh
-```
-
-**Windows (PowerShell):**
-
-```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://github.com/crane-valley/kylix-cli/releases/latest/download/kylix-cli-installer.ps1 | iex"
-```
-
-### Verifying a release
-
-Releases published after v0.5.3 can be verified using GitHub build provenance attestations, which cover the release archives and the installer scripts. Releases v0.5.3 and earlier have no attestations.
+Use Rust 1.85 or later. Run the following in Bash or PowerShell 7+
+from a full clone of this CLI repository. For a fresh clone, run
+`git clone --no-tags https://github.com/crane-valley/kylix-cli` and
+enter the `kylix-cli` directory.
 
 ```sh
-gh attestation verify <downloaded-file> --repo crane-valley/kylix-cli
-
-# Optionally verify the signer workflow:
-gh attestation verify <downloaded-file> --repo crane-valley/kylix-cli \
-  --signer-workflow crane-valley/kylix-cli/.github/workflows/release.yml
+git fetch --no-tags https://github.com/crane-valley/kylix-cli refs/heads/main &&
+  git merge-base --is-ancestor 6d6767560508c9638c41a165f9568ce2343bcc69 FETCH_HEAD &&
+  git rev-parse --verify FETCH_HEAD
 ```
 
-To verify an installer, download it, verify it, and then run it instead of piping it into a shell:
+Proceed only if the entire block succeeds and prints a full CLI commit
+hash. This checks that `main` includes the input-file protection and the
+earlier fixes described in [SECURITY.md](SECURITY.md#supported-versions).
+Record the hash and substitute it for `<cli-commit>` below.
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf -o kylix-cli-installer.sh \
-  https://github.com/crane-valley/kylix-cli/releases/latest/download/kylix-cli-installer.sh
-gh attestation verify kylix-cli-installer.sh --repo crane-valley/kylix-cli \
-  && sh kylix-cli-installer.sh
+git show "<cli-commit>:CHANGELOG.md"
+git show "<cli-commit>:Cargo.toml"
+git show "<cli-commit>:Cargo.lock"
 ```
 
-### From Source
+Review the selected CLI revision. Compare the full Kylix hash in that
+revision's changelog link with the `kylix-pqc` pin and all five Kylix Git
+sources in its lockfile. This checks consistency. To authenticate a build
+input, compare its hash with a separately trusted commit hash.
 
-Building the CLI with or without the `bench` feature requires Rust 1.85 or later.
-Use current stable Rust for workspace tests and Criterion benchmarks.
+Check `cargo install --list` for a previous Cargo-managed installation.
+The command below also updates a Cargo-managed copy.
 
 ```sh
-cargo install --locked --git https://github.com/crane-valley/kylix-cli kylix-cli
+cargo install --locked --git https://github.com/crane-valley/kylix-cli --rev "<cli-commit>" kylix-cli
 ```
 
-With benchmark feature:
+Add `--features bench` to include benchmarks. Use current stable Rust for
+workspace tests and Criterion benchmarks.
 
-```sh
-cargo install --locked --git https://github.com/crane-valley/kylix-cli kylix-cli --features bench
-```
+The retired installers also used Cargo's bin directory by default.
+If Cargo reports a conflict with an unmanaged legacy binary, move the
+confirmed old copy out of that directory and off your PATH before retrying.
+After installation, use `type -a kylix` in Bash or `Get-Command kylix -All`
+in PowerShell to check that the newly installed binary comes first.
 
-> [!NOTE]
-> `kylix-cli` is not published on crates.io; a `kylix-cli` crate there does not come from this project. Release tags v0.5.0 through v0.5.3 of `kylix-cli` depended on `kylix-pqc` from crates.io, which has since been removed, so those tags no longer build from source.
+The GitHub releases, installers and tags have been removed. Any
+`kylix-cli` package on crates.io is unrelated to this project. The removed
+release revisions v0.5.0 through v0.5.3 require `kylix-pqc` from crates.io,
+which can no longer supply it for a fresh build.
 
 ## Usage
 

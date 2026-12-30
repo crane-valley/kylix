@@ -7,12 +7,20 @@
 
 ## Supported Versions
 
-Only the `main` branch receives fixes. `v0.5.3` and earlier, including the current pre-built binaries, receive no fixes and have the known issues listed in the Unreleased Security section of [CHANGELOG.md](CHANGELOG.md).
+[Build the current tip of `main`](README.md#installation) and record the
+CLI commit. Retired binaries, older source builds and current builds can
+all report `0.5.3`. The first revision with both the pure
+signature interface and the shared-secret stdout fix was
+[`6a5e2b9`](https://github.com/crane-valley/kylix-cli/commit/6a5e2b9c8fb87bee730eea789e9d6d87c0d9a4ee).
+That commit alone lacks later protections. For example,
+[`6d67675`](https://github.com/crane-valley/kylix-cli/commit/6d6767560508c9638c41a165f9568ce2343bcc69)
+added checks against overwriting input files. See the
+[security changes](CHANGELOG.md#security) and [migration notes](CHANGELOG.md#unreleased).
 
-| Version | Supported |
-| ------- | --------- |
-| `main` (unreleased) | Yes: fixes land here |
-| `<= 0.5.3` (including current pre-built binaries) | No: unpatched; see [CHANGELOG.md](CHANGELOG.md) |
+| Revision | Receives fixes |
+| -------- | -------------- |
+| Current `main` | Yes |
+| Older source revisions and releases through v0.5.3 | No |
 
 ## Reporting a Vulnerability
 

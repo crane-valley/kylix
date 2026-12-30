@@ -11,8 +11,8 @@ license = "MIT"
 repository = "https://github.com/crane-valley/kylix-cli"
 
 [workspace.dependencies]
-# kylix-pqc is distributed as source only; pin a main revision because 0.5.0 has no tag yet.
-kylix-pqc = { git = "https://github.com/crane-valley/kylix", rev = "ad6695173ba7af7e72bf2c2245c595f34bb64723", version = "0.5.0" }
+# Multiple source revisions share the same workspace version. Pin the reviewed commit.
+kylix-pqc = { git = "https://github.com/crane-valley/kylix", rev = "e6137946d3bd0ab8c83174286df771d9edad4115", version = "0.5.0" }
 
 # Internal crates
 kylix-bench = { path = "kylix-bench", version = "0.5.3" }
