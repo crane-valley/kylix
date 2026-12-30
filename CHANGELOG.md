@@ -53,9 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   several WOTS+ chains and FORS trees at once on AVX2, AVX-512 and AArch64
   SHA-3 (ADR 0005). `kylix-slh-dsa` gains a default `simd` feature for this,
   and the `simd` feature of `kylix-pqc` forwards to it.
-- ML-DSA uses the AArch64 SHA-3 instructions for matrix, secret and mask
-  expansion when `std` detects them at run time. Before, it needed the `sha3`
-  target feature at compile time.
+- ML-KEM and ML-DSA use the AArch64 SHA-3 instructions for batched hashes when
+  `std` detects them at run time. Before, they needed the `sha3` target feature
+  at compile time.
 - Speed up SLH-DSA SHAKE verification by absorbing short, whole-lane inputs
   directly into the wipeable hash state.
 - Reuse the public SHA-256 seed block across SLH-DSA SHA2 WOTS+ chains

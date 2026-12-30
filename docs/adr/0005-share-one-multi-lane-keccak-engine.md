@@ -112,8 +112,8 @@ multi-lane hashing this decision replaces both:
   times over.
 
 Everything else in ADR 0001 and ADR 0002 stands. In particular, single hashes
-still run on the sponge in `kylix_core::hash` over the `keccak` crate, which
-makes it an independent reference for the engine.
+that no engine takes still run on the sponge in `kylix_core::hash` over the
+`keccak` crate, which makes it an independent reference for the engine.
 
 ### SLH-DSA
 
@@ -173,8 +173,8 @@ occupy fewer cores. Signing as a whole still took 0.36 to 0.42 of the old time
 for the six sets on this 20-thread CPU, because the hypertree dominates. That
 run shared the machine with other work.
 
-The AVX-512 and AArch64 SHA-3 backends were not timed, because no such CPU was
-available.
+The AVX-512 and AArch64 SHA-3 backends were not timed for this change, because
+no such CPU was available.
 
 These figures predate the aligned local described above. It cut the time of the
 f sets again, to 0.84 to 0.91 of the figures in the table (three processes).
@@ -201,16 +201,50 @@ five processes:
 
 The control was between 0.996 and 1.002. On `L = 1` the generic round took 0.94
 of the time of the in-place body it replaced (medians 184 and 197 ns).
-The AVX-512VL path was not timed.
+
+The benchmark job of ADR 0007 measured the other backends. The time changed by
+-27 to -14% on Neoverse-N2, -3 to +2% on an Apple M1 and +1 to +3% on an AMD EPYC
+9V45 with AVX-512. The unchanged ML-KEM code moved by 0, -1 to +4 and 0 to +4%
+in the same runs, so a slowdown of 1 to 2% with AVX-512 can not be excluded.
 
 On AArch64 the SHA-3 instructions are now also used when only run-time
 detection finds them. Before, ML-DSA needed them at compile time.
 
 ### ML-KEM
 
-ML-KEM moves to the engine in a follow-up change that measures the family
-before and after. A specialized body that is faster than the shared one stays,
-and this record then names it with the numbers.
+Matrix expansion, noise and the batches that mix public and secret hashes run
+on `L = 8`, 4 or 2, and single hashes on `L = 1` or on four equal AVX-512VL
+lanes. No specialized body had to stay. This removed the last four private
+permutation bodies and their round-constant table, so the workspace has one
+round function of its own left.
+
+The mixed batches blend, mask and transpose whole vectors. `Sponges` in
+`kylix-ml-kem/src/simd/shake.rs` therefore gives a vector view of a `State`. The
+view exists only for the three vector types that the backends use, with
+compile-time checks of size, alignment and offset. This crate already had
+`unsafe` vector code there.
+
+The unwiped residual is of the same kind as before: with 32 registers the
+replaced bodies also kept the state in registers, and their optimized AVX-512
+and AArch64 SHA-3 loops spilled words without wiping them.
+
+G and J now also use BMI1 and BMI2 on CPUs without AVX-512VL, where they ran on
+the scalar sponge before. The hash of the encapsulation key already did.
+
+Same machine and method as above, medians of one run. The ratio is the range of
+five processes:
+
+| Parameter set | Key generation | Encapsulation | Decapsulation |
+|---------------|----------------|---------------|---------------|
+| ML-KEM-512 | 4.44 to 4.25 us (0.95 to 0.96) | 4.77 to 4.67 us (0.98 to 1.01) | 6.04 to 5.96 us (0.98 to 0.99) |
+| ML-KEM-768 | 7.58 to 7.23 us (0.95 to 0.96) | 8.08 to 7.70 us (0.95) | 11.23 to 10.98 us (0.98) |
+| ML-KEM-1024 | 10.83 to 10.53 us (0.97) | 10.21 to 10.13 us (0.98 to 1.00) | 13.67 to 13.68 us (1.00 to 1.03) |
+
+The control was between 0.996 and 1.005.
+
+The benchmark job changed by -15 to -11% on an AMD EPYC 9V45 with AVX-512, -23 to
+-18% on Neoverse-N2 and -6 to +2% on an Apple M1, where runs of the same code
+differ by several percent.
 
 ### Option 1: another private backend
 
@@ -236,7 +270,7 @@ and this record then names it with the numbers.
 - `kylix-slh-dsa` gains a default `simd` feature, and the `simd` feature of
   `kylix-pqc` now forwards to it. Without the feature no backend is compiled
   and every hash takes the scalar path. The `simd` feature of `kylix-ml-dsa`
-  now enables the one of `kylix-core`.
+  and `kylix-ml-kem` now enables the one of `kylix-core`.
 - A unit test compares every backend the CPU offers with the `keccak` crate,
   including the plain one where the extended one would be selected. The ACVP,
   OpenSSL, fixture and hash-suite tests run against whichever width `detect`

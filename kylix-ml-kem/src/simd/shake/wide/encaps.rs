@@ -1,7 +1,5 @@
-//! ML-KEM-1024 encapsulation uses only public data here. Lane zero computes
-//! SHA3-256(ek) while the other lanes sample successive entries of A^T.
-//! The twelve hash blocks cover four groups of three SHAKE128 blocks:
-//! seven streams in a ZMM batch, then three streams in each of three YMM batches.
+// Lane 0 computes H(ek) in twelve blocks. The other lanes sample A^T meanwhile:
+// seven streams in one 512-bit batch, then three in each of three 256-bit ones.
 
 #[rustversion::before(1.89)]
 pub(crate) fn prepare_encaps<const K: usize>(
@@ -15,8 +13,8 @@ pub(crate) use avx512::prepare_encaps;
 
 #[rustversion::since(1.89)]
 mod avx512 {
-    use super::super::backend::{absorb, extract, packed_available, permute, reject_packed, State};
-    use crate::simd::shake::{has_vl, permute_vl, read_word, Poly, N, XOF_BLOCK_BYTES};
+    use super::super::backend::{absorb, extract, packed_available, reject_packed, State};
+    use crate::simd::shake::{has_vl, read_word, Poly, Sponges, N, XOF_BLOCK_BYTES};
     use core::arch::x86_64::*;
 
     const RATE: usize = 136;
@@ -31,7 +29,7 @@ mod avx512 {
         let rho = ek[EK_BYTES - 32..].try_into().ok()?;
         let mut matrix: [[Poly; K]; K] =
             core::array::from_fn(|_| core::array::from_fn(|_| Poly::new()));
-        // SAFETY: AVX2, AVX-512F/VL, BW, VBMI2 and POPCNT were checked above.
+        // SAFETY: all enabled features were checked above.
         let h = unsafe { hash_and_matrix(key, rho, matrix.as_flattened_mut()) };
         Some((h, matrix))
     }
@@ -49,7 +47,6 @@ mod avx512 {
         if !crate::simd::has_avx2() || !has_vl() || !packed_available() {
             return;
         }
-        // Force a fourth SHAKE block in each batch without advancing H(ek).
         for (byte, entry) in [(1, 2), (94, 9), (19, 11), (17, 13)] {
             let rho = [byte; 32];
             let mut xof = crate::hash::Xof::new(&rho, entry % 4, entry / 4);
@@ -79,10 +76,9 @@ mod avx512 {
 
     #[target_feature(enable = "avx2,avx512f,avx512vl,avx512bw,avx512vbmi2,popcnt")]
     unsafe fn hash_and_matrix(ek: &[u8; EK_BYTES], rho: &[u8; 32], out: &mut [Poly]) -> [u8; 32] {
-        let mut state = [_mm512_setzero_si512(); 25];
+        let mut state = Sponges::<8>::new();
         let suffixes = core::array::from_fn(|i| if i == 0 { 0 } else { suffix(i - 1) as u64 });
         absorb(&mut state, rho, suffixes, 20);
-        // Clear the SHAKE input and padding in lane zero before absorbing ek.
         for i in [0, 1, 2, 3, 20] {
             state[i] = _mm512_maskz_mov_epi64(0xfe, state[i]);
         }
@@ -96,14 +92,17 @@ mod avx512 {
                     _mm512_set1_epi64(read_word(src) as i64),
                 );
             }
-            permute(&mut state);
+            state.permute();
             sample_seven(&state, &mut out[..7], &mut counts);
         }
 
-        // Preserve the hash before any extra squeezes required by public rejection.
-        let mut narrow = state.map(|v| _mm512_castsi512_si256(v));
+        // Extra blocks for the matrix must not advance the hash in lane 0.
+        let mut narrow = Sponges::<4>::new();
+        for (dst, &src) in narrow.iter_mut().zip(state.iter()) {
+            *dst = _mm512_castsi512_si256(src);
+        }
         while counts.iter().any(|&n| n < N) {
-            permute(&mut state);
+            state.permute();
             sample_seven(&state, &mut out[..7], &mut counts);
         }
 
@@ -135,25 +134,25 @@ mod avx512 {
                     );
                 }
                 if chunk.len() < RATE {
-                    // SHA3-256 domain separator and final bit belong only to lane zero.
                     let pad = &mut narrow[chunk.len() / 8];
                     *pad = _mm256_xor_si256(*pad, _mm256_setr_epi64x(0x06, 0, 0, 0));
                     narrow[16] =
                         _mm256_xor_si256(narrow[16], _mm256_setr_epi64x(i64::MIN, 0, 0, 0));
                 }
-                permute_vl(&mut narrow);
+                narrow.permute();
                 sample_three(&narrow, polys, &mut counts);
             }
             if counts.iter().any(|&n| n < N) {
-                let mut extra = narrow;
+                let mut extra = Sponges::<4>::new();
+                *extra = *narrow;
                 while counts.iter().any(|&n| n < N) {
-                    permute_vl(&mut extra);
+                    extra.permute();
                     sample_three(&extra, polys, &mut counts);
                 }
             }
         }
         let mut h = [0; 32];
-        for (dst, &word) in h.chunks_exact_mut(8).zip(&narrow) {
+        for (dst, &word) in h.chunks_exact_mut(8).zip(narrow.iter()) {
             dst.copy_from_slice(&_mm256_extract_epi64::<0>(word).to_le_bytes());
         }
         h

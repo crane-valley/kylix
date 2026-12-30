@@ -1,10 +1,9 @@
-//! Batched Keccak permutations for ML-KEM. Each vector holds one Keccak
-//! word from each of eight (AVX-512), four (AVX2) or two (NEON) sponges.
-
 use crate::hash::{Xof, XOF_BLOCK_BYTES};
 use crate::params::common::N;
 use crate::poly::Poly;
 use crate::sample::sample_block;
+use core::ops::{Deref, DerefMut};
+use kylix_core::lanes::{Engine, State as Lanes};
 use zeroize::Zeroizing;
 
 #[cfg(target_arch = "aarch64")]
@@ -15,26 +14,68 @@ use core::arch::x86_64::{__m256i as Word, _mm256_xor_si256 as xor, *};
 const WIDTH: usize = core::mem::size_of::<Word>() / 8;
 type State = [Word; 25];
 
-#[cfg(target_arch = "x86_64")]
-macro_rules! rot {
-    ($v:expr, $n:literal) => {{
-        let v = $v;
-        _mm256_or_si256(
-            _mm256_slli_epi64::<$n>(v),
-            _mm256_srli_epi64::<{ 64 - $n }>(v),
-        )
-    }};
-}
-#[cfg(all(target_arch = "aarch64", not(target_feature = "sha3")))]
-macro_rules! rot {
-    ($v:expr, $n:literal) => {{
-        let v = $v;
-        vsriq_n_u64::<{ 64 - $n }>(vshlq_n_u64::<$n>(v), v)
-    }};
+struct Sponges<const L: usize> {
+    state: Lanes<L>,
+    engine: Engine<L>,
 }
 
-// SAFETY: the only callers are in the corresponding target-feature functions.
-// All components are u64, with identical size and unrestricted bit patterns.
+impl<const L: usize> Sponges<L> {
+    #[inline(always)]
+    fn new() -> Self {
+        let Some(engine) = Engine::detect() else {
+            unreachable!("dispatch checked the CPU features of this width")
+        };
+        Self {
+            state: Lanes::new(),
+            engine,
+        }
+    }
+
+    #[inline(always)]
+    fn permute(&mut self) {
+        self.engine.permute(&mut self.state);
+    }
+}
+
+macro_rules! view {
+    ($lanes:literal, $vector:ty) => {
+        const _: () = assert!(
+            size_of::<$vector>() == size_of::<[u64; $lanes]>()
+                && align_of::<$vector>() <= align_of::<Lanes<$lanes>>()
+                && core::mem::offset_of!(Lanes<$lanes>, words) == 0
+        );
+
+        impl Deref for Sponges<$lanes> {
+            type Target = [$vector; 25];
+
+            #[inline(always)]
+            fn deref(&self) -> &[$vector; 25] {
+                let words: &[[u64; $lanes]; 25] = &self.state.words;
+                // SAFETY: integer vectors accept any bit pattern, and the assertion
+                // above covers their size and alignment.
+                unsafe { &*words.as_ptr().cast() }
+            }
+        }
+
+        impl DerefMut for Sponges<$lanes> {
+            #[inline(always)]
+            fn deref_mut(&mut self) -> &mut [$vector; 25] {
+                let words: &mut [[u64; $lanes]; 25] = &mut self.state.words;
+                // SAFETY: as in `deref`.
+                unsafe { &mut *words.as_mut_ptr().cast() }
+            }
+        }
+    };
+}
+
+#[cfg(target_arch = "aarch64")]
+view!(2, uint64x2_t);
+#[cfg(target_arch = "x86_64")]
+view!(4, __m256i);
+#[cfg(target_arch = "x86_64")]
+#[rustversion::since(1.89)]
+view!(8, __m512i);
+
 #[inline(always)]
 unsafe fn pack(words: [u64; WIDTH]) -> Word {
     core::mem::transmute(words)
@@ -45,41 +86,6 @@ unsafe fn unpack(word: Word) -> [u64; WIDTH] {
     core::mem::transmute(word)
 }
 
-const RC: [u64; 24] = [
-    0x0000000000000001,
-    0x0000000000008082,
-    0x800000000000808a,
-    0x8000000080008000,
-    0x000000000000808b,
-    0x0000000080000001,
-    0x8000000080008081,
-    0x8000000000008009,
-    0x000000000000008a,
-    0x0000000000000088,
-    0x0000000080008009,
-    0x000000008000000a,
-    0x000000008000808b,
-    0x800000000000008b,
-    0x8000000000008089,
-    0x8000000000008003,
-    0x8000000000008002,
-    0x8000000000000080,
-    0x000000000000800a,
-    0x800000008000000a,
-    0x8000000080008081,
-    0x8000000000008080,
-    0x0000000080000001,
-    0x8000000080008008,
-];
-
-macro_rules! rho_pi {
-    ($cycle:ident) => {
-        $cycle!(10=>1, 7=>3, 11=>6, 17=>10, 18=>15, 3=>21, 5=>28, 16=>36,
-               8=>45, 21=>55, 24=>2, 4=>14, 15=>27, 23=>41, 19=>56, 13=>8,
-               12=>25, 2=>43, 20=>62, 14=>18, 22=>39, 9=>61, 6=>20);
-    };
-}
-
 #[cfg(target_arch = "x86_64")]
 pub(super) mod wide;
 
@@ -88,129 +94,11 @@ pub(super) mod single;
 
 #[cfg(target_arch = "x86_64")]
 pub(super) mod bulk;
-#[cfg(target_arch = "x86_64")]
-mod rows;
 
 #[cfg(target_arch = "x86_64")]
-#[rustversion::since(1.89)]
-#[target_feature(enable = "avx2,avx512f,avx512vl")]
-unsafe fn permute_vl(a: &mut State) {
-    permute_rounds(a);
-}
-
-#[cfg(target_arch = "x86_64")]
-#[rustversion::since(1.89)]
 #[inline]
 fn has_vl() -> bool {
-    #[cfg(feature = "std")]
-    {
-        std::is_x86_feature_detected!("avx512f") && std::is_x86_feature_detected!("avx512vl")
-    }
-    #[cfg(not(feature = "std"))]
-    {
-        cfg!(all(target_feature = "avx512f", target_feature = "avx512vl"))
-    }
-}
-
-#[cfg(target_arch = "x86_64")]
-#[rustversion::since(1.89)]
-#[target_feature(enable = "avx2")]
-unsafe fn permute(a: &mut State) {
-    if has_vl() {
-        permute_vl(a);
-    } else {
-        rows::permute(a);
-    }
-}
-
-#[cfg(target_arch = "x86_64")]
-#[rustversion::before(1.89)]
-#[target_feature(enable = "avx2")]
-unsafe fn permute(a: &mut State) {
-    rows::permute(a);
-}
-
-#[cfg(target_arch = "aarch64")]
-#[target_feature(enable = "neon")]
-unsafe fn permute(a: &mut State) {
-    permute_rounds(a);
-}
-
-// Inlining into the AVX-512VL entry point gives the compiler 32 registers,
-// native rotates and ternary logic without changing the four-lane layout.
-// FIPS 202, Algorithms 1-5. The rho/pi cycle uses immediate rotations.
-#[cfg_attr(target_arch = "x86_64", rustversion::since(1.89))]
-#[inline(always)]
-unsafe fn permute_rounds(a: &mut State) {
-    for rc in RC {
-        // Keep the column parity inside the target-feature function. An
-        // out-of-line array constructor can spill all 25 vectors per round.
-        let mut c = [a[0]; 5];
-        for i in 0..5 {
-            c[i] = xor(
-                xor(a[i], a[i + 5]),
-                xor(a[i + 10], xor(a[i + 15], a[i + 20])),
-            );
-        }
-        // Arm SHA-3 can fold the theta correction into each rho rotation.
-        // Keep the same pi cycle and rotation constants on every backend.
-        #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
-        let d: [Word; 5] = core::array::from_fn(|i| vrax1q_u64(c[(i + 4) % 5], c[(i + 1) % 5]));
-        #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
-        {
-            a[0] = xor(a[0], d[0]);
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
-        for i in 0..5 {
-            let d = xor(c[(i + 4) % 5], rot!(c[(i + 1) % 5], 1));
-            for row in a.chunks_exact_mut(5) {
-                row[i] = xor(row[i], d);
-            }
-        }
-
-        macro_rules! cycle {
-            ($($dest:literal => $shift:literal),*) => {{
-                let mut t = a[1];
-                #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
-                let mut src = 1;
-                $(
-                    #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
-                    let next = {
-                        let v = vxarq_u64::<{64 - $shift}>(t, d[src % 5]);
-                        src = $dest;
-                        v
-                    };
-                    #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
-                    let next = rot!(t, $shift);
-                    t = core::mem::replace(&mut a[$dest], next);
-                )*
-                #[cfg(all(target_arch = "aarch64", target_feature = "sha3"))]
-                let last = vxarq_u64::<{64 - 44}>(t, d[src % 5]);
-                #[cfg(not(all(target_arch = "aarch64", target_feature = "sha3")))]
-                let last = rot!(t, 44);
-                a[1] = last;
-            }};
-        }
-        rho_pi!(cycle);
-        for row in a.chunks_exact_mut(5) {
-            let first = row[0];
-            let second = row[1];
-            for i in 0..5 {
-                let b = if i == 4 { first } else { row[i + 1] };
-                let c = match i {
-                    3 => first,
-                    4 => second,
-                    _ => row[i + 2],
-                };
-                #[cfg(target_arch = "x86_64")]
-                let mask = _mm256_andnot_si256(b, c);
-                #[cfg(target_arch = "aarch64")]
-                let mask = vbicq_u64(c, b);
-                row[i] = xor(row[i], mask);
-            }
-        }
-        a[0] = xor(a[0], pack([rc; WIDTH]));
-    }
+    Engine::<4>::detect().is_some_and(Engine::is_extended)
 }
 
 #[inline]
@@ -226,8 +114,6 @@ unsafe fn absorb_seed(a: &mut State, seed: &[u8; 32]) {
     }
 }
 
-// Entry m packs the accepted 12-bit candidates in their original order.
-// The mask is derived from the public matrix seed only.
 const fn rejection_table() -> [[u8; 16]; 256] {
     let mut table = [[0xff; 16]; 256];
     let mut m = 0;
@@ -249,8 +135,7 @@ const fn rejection_table() -> [[u8; 16]; 256] {
 
 static PACK: [[u8; 16]; 256] = rejection_table();
 
-// SAFETY: callers supply a full public SHAKE128 block and a partially
-// filled polynomial. Each iteration has 16 readable bytes and eight slots.
+// Indexes a table with the block, so the block must be public.
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 unsafe fn reject(block: &[u8; XOF_BLOCK_BYTES], poly: &mut Poly, n: &mut usize) {
@@ -328,8 +213,6 @@ unsafe fn reject(block: &[u8; XOF_BLOCK_BYTES], poly: &mut Poly, n: &mut usize) 
     }
 }
 
-/// # Safety
-/// Requires AVX2 on x86-64 or NEON on AArch64.
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 pub(super) unsafe fn matrix<const K: usize>(
@@ -353,7 +236,7 @@ pub(super) unsafe fn matrix<const K: usize>(
         base = (K * K / WIDTH) * WIDTH;
     }
     while base + WIDTH <= K * K {
-        let mut state = [pack([0; WIDTH]); 25];
+        let mut state = Sponges::<WIDTH>::new();
         absorb_seed(&mut state, rho);
         state[4] = pack(core::array::from_fn(|i| {
             let row = ((base + i) / K) as u8;
@@ -363,15 +246,14 @@ pub(super) unsafe fn matrix<const K: usize>(
         }));
         state[20] = pack([1 << 63; WIDTH]);
         let mut counts = [0; WIDTH];
-        // All rejection decisions depend exclusively on the public seed.
         while counts.iter().any(|&n| n < N) {
-            permute(&mut state);
+            state.permute();
             for (i, n) in counts.iter_mut().enumerate() {
                 if *n == N {
                     continue;
                 }
                 let mut block = [0; XOF_BLOCK_BYTES];
-                for (dst, &word) in block.chunks_exact_mut(8).zip(&state) {
+                for (dst, &word) in block.chunks_exact_mut(8).zip(state.iter()) {
                     dst.copy_from_slice(&unpack(word)[i].to_le_bytes());
                 }
                 let poly = &mut out[(base + i) / K][(base + i) % K];
@@ -388,12 +270,8 @@ pub(super) unsafe fn matrix<const K: usize>(
     for idx in base..K * K {
         let (r, c) = (idx / K, idx % K);
         let (i, j) = if transpose { (c, r) } else { (r, c) };
-        // ML-KEM-768 has one polynomial left. Keep SIMD rejection even
-        // when a single SHAKE128 stream suffices.
         #[cfg(target_arch = "x86_64")]
-        if single::available() {
-            // SAFETY: matrix requires AVX2, and BMI1/2 were checked above.
-            single::sample(rho, i as u8, j as u8, &mut out[r][c]);
+        if single::sample(rho, i as u8, j as u8, &mut out[r][c]) {
             continue;
         }
         let mut xof = Xof::new(rho, i as u8, j as u8);
@@ -409,13 +287,6 @@ pub(super) unsafe fn matrix<const K: usize>(
 #[cfg(target_arch = "x86_64")]
 pub(crate) mod mixed;
 
-#[cfg(target_arch = "x86_64")]
-#[rustversion::before(1.89)]
-fn has_vl() -> bool {
-    false
-}
-
-// SAFETY: all callers have AVX2 or NEON enabled.
 #[inline(always)]
 unsafe fn pair_words(a: u64, b: u64) -> Word {
     #[cfg(target_arch = "aarch64")]
@@ -424,10 +295,6 @@ unsafe fn pair_words(a: u64, b: u64) -> Word {
     return _mm256_setr_epi64x(a as i64, b as i64, 0, 0);
 }
 
-/// Compute H(ek) and J(z || c) in independent lanes of one sponge batch.
-///
-/// # Safety
-/// Requires AVX2 on x86-64 or NEON on AArch64.
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 pub(super) unsafe fn decapsulation_hashes(
@@ -450,8 +317,7 @@ pub(super) unsafe fn decapsulation_hashes(
         return;
     }
 
-    let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
-    // After the first block, both inputs are contiguous for every full rate.
+    let mut state = Sponges::<WIDTH>::new();
     let mut keys = ek[RATE..].chunks_exact(RATE);
     let mut ciphertexts = c[RATE - z.len()..].chunks_exact(RATE);
     for (word, (a, b)) in state.iter_mut().zip(
@@ -461,7 +327,7 @@ pub(super) unsafe fn decapsulation_hashes(
     ) {
         *word = pair_words(read_word(a), read_word(b));
     }
-    permute(&mut state);
+    state.permute();
     for (key, ct) in keys.by_ref().zip(ciphertexts.by_ref()) {
         for (word, (a, b)) in state
             .iter_mut()
@@ -469,10 +335,9 @@ pub(super) unsafe fn decapsulation_hashes(
         {
             *word = xor(*word, pair_words(read_word(a), read_word(b)));
         }
-        permute(&mut state);
+        state.permute();
     }
 
-    // The final rate block can have different lengths and domain suffixes.
     let mut key = keys
         .remainder()
         .chunks_exact(8)
@@ -491,7 +356,7 @@ pub(super) unsafe fn decapsulation_hashes(
         *word = xor(*word, pair);
     }
     state[RATE_WORDS - 1] = xor(state[RATE_WORDS - 1], pack([1 << 63; WIDTH]));
-    permute(&mut state);
+    state.permute();
     for ((h, j), &word) in h
         .chunks_exact_mut(8)
         .zip(j.chunks_exact_mut(8))
@@ -512,14 +377,9 @@ pub(super) unsafe fn decapsulation_hashes(
 fn noise_bytes(storage: &mut [Word]) -> &mut [u8] {
     let len = core::mem::size_of_val(storage);
     // SAFETY: integer vectors have no padding and accept any bit pattern.
-    // The byte slice borrows the entire initialized buffer exclusively.
     unsafe { core::slice::from_raw_parts_mut(storage.as_mut_ptr().cast(), len) }
 }
 
-/// SHAKE256 for the four key-generation or five encryption nonces of ML-KEM-512.
-/// Both output slices must have length two, as checked by sample_noise.
-/// # Safety
-/// Requires AVX2 on x86-64 or NEON on AArch64.
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 pub(super) unsafe fn noise_512(
@@ -535,24 +395,22 @@ pub(super) unsafe fn noise_512(
     let mut storage = Zeroizing::new([pack([0; WIDTH]); 24]);
     let bytes = noise_bytes(&mut storage[..]);
     for base in (0..4).step_by(WIDTH) {
-        let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
+        let mut state = Sponges::<WIDTH>::new();
         absorb_seed(&mut state, seed);
         state[4] = pack(core::array::from_fn(|i| 0x1f00 | (base + i) as u64));
         state[16] = pack([1 << 63; WIDTH]);
-        permute(&mut state);
+        state.permute();
         for (lane, buf) in bytes.chunks_exact_mut(192).enumerate() {
             for (dst, &word) in buf[..136].chunks_exact_mut(8).zip(state.iter()) {
                 dst.copy_from_slice(&unpack(word)[lane].to_le_bytes());
             }
         }
 
-        // Eta 3 needs 56 more bytes after the first 136-byte rate block.
-        // During encryption only nonces 0 and 1 need a second squeeze.
+        // Eta 3 needs a second block, but in encryption only for nonces 0 and 1.
         if !encrypt || base == 0 {
             #[cfg(target_arch = "x86_64")]
             if encrypt {
-                // Reuse the finished third lane for nonce 4 while preserving
-                // the first two sponges. No extra permutation is needed.
+                // The finished third lane computes nonce 4 in the same permutation.
                 for (i, word) in state.iter_mut().enumerate() {
                     let x = match i {
                         0..=3 => read_word(&seed[8 * i..8 * i + 8]),
@@ -563,7 +421,7 @@ pub(super) unsafe fn noise_512(
                     *word = _mm256_blend_epi32::<0xf0>(*word, _mm256_set1_epi64x(x as i64));
                 }
             }
-            permute(&mut state);
+            state.permute();
             let count = if encrypt { 2 } else { WIDTH };
             for (lane, buf) in bytes.chunks_exact_mut(192).take(count).enumerate() {
                 for (dst, &word) in buf[136..].chunks_exact_mut(8).zip(state.iter()) {
@@ -606,8 +464,8 @@ unsafe fn decode_eta2(bytes: &[u8], dst: &mut Poly) {
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "neon")]
 unsafe fn decode_eta2(bytes: &[u8], dst: &mut Poly) {
-    // Each nibble maps to popcount(low two bits) - popcount(high two bits).
-    // TBL selects entirely within a register.
+    // Each nibble maps to popcount(low two bits) - popcount(high two bits). TBL
+    // selects within a register, so no address depends on the secret nibble.
     let values: [i8; 16] = [0, 1, 1, 2, -1, 0, 0, 1, -1, 0, 0, 1, -2, -1, -1, 0];
     let table = vld1q_s8(values.as_ptr());
     for (chunk, coeffs) in bytes.chunks_exact(16).zip(dst.coeffs.chunks_exact_mut(32)) {
@@ -626,17 +484,15 @@ unsafe fn decode_eta2(bytes: &[u8], dst: &mut Poly) {
     }
 }
 
-// The ninth eta-2 nonce in ML-KEM-1024 encryption needs only one block.
-// SAFETY: requires AVX2, checked before entering the wide backend.
 #[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
 #[target_feature(enable = "avx2")]
 unsafe fn noise_tail(seed: &[u8; 32], dst: &mut Poly) {
-    let mut state = Zeroizing::new([_mm256_setzero_si256(); 25]);
+    let mut state = Sponges::<WIDTH>::new();
     absorb_seed(&mut state, seed);
     state[4] = _mm256_set1_epi64x(0x1f08);
     state[16] = _mm256_set1_epi64x(i64::MIN);
-    permute(&mut state);
+    state.permute();
     for (words, coeffs) in state[..16]
         .chunks_exact(4)
         .zip(dst.coeffs.chunks_exact_mut(64))
@@ -647,8 +503,6 @@ unsafe fn noise_tail(seed: &[u8; 32], dst: &mut Poly) {
     }
 }
 
-/// # Safety
-/// Requires AVX2 on x86-64 or NEON on AArch64.
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "avx2"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 pub(super) unsafe fn noise(
@@ -670,14 +524,13 @@ pub(super) unsafe fn noise(
     let buf = noise_bytes(&mut storage[..]);
     let mut base = 0;
     while let Some(poly) = polys.next() {
-        // eta=2 needs exactly 128 bytes, within one SHAKE256 rate block.
-        let mut state = Zeroizing::new([pack([0; WIDTH]); 25]);
+        let mut state = Sponges::<WIDTH>::new();
         absorb_seed(&mut state, seed);
         state[4] = pack(core::array::from_fn(|i| {
             0x1f00 | u64::from((base + i) as u8)
         }));
         state[16] = pack([1 << 63; WIDTH]);
-        permute(&mut state);
+        state.permute();
         #[cfg(target_arch = "x86_64")]
         if !has_vl() {
             bulk::noise(
@@ -728,7 +581,6 @@ mod tests {
                 let mut n = start;
                 let mut count = start;
                 sample_block(&block, &mut expected, &mut n);
-                // SAFETY: AVX2 checked above or NEON enabled at compile time.
                 unsafe {
                     reject(&block, &mut got, &mut count);
                 }
