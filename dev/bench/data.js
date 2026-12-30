@@ -1,6 +1,6 @@
 window.BENCHMARK_DATA = {
   "lastUpdate": 1798639522014,
-  "repoUrl": "https://github.com/crane-valley/kylix-cli",
+  "repoUrl": "https://github.com/crane-valley/kylix",
   "entries": {
     "Benchmark (x86_64-linux)": [
       {
@@ -20,7 +20,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump criterion from 0.5.1 to 0.8.1 (#5)\n\nBumps [criterion](https://github.com/criterion-rs/criterion.rs) from 0.5.1 to 0.8.1.\n- [Release notes](https://github.com/criterion-rs/criterion.rs/releases)\n- [Changelog](https://github.com/criterion-rs/criterion.rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/criterion-rs/criterion.rs/compare/0.5.1...criterion-v0.8.1)\n\n---\nupdated-dependencies:\n- dependency-name: criterion\n  dependency-version: 0.8.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:17:35+09:00",
           "tree_id": "96de94b734fcad9356c4a88aaa184408d5b751ed",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/f498b9a351d2756916effa5d8a9d1da266453bc0"
+          "url": "https://github.com/crane-valley/kylix/commit/f498b9a351d2756916effa5d8a9d1da266453bc0"
         },
         "date": 1769523879076,
         "tool": "cargo",
@@ -206,7 +206,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/upload-artifact from 4 to 6 (#4)\n\nBumps [actions/upload-artifact](https://github.com/actions/upload-artifact) from 4 to 6.\n- [Release notes](https://github.com/actions/upload-artifact/releases)\n- [Commits](https://github.com/actions/upload-artifact/compare/v4...v6)\n\n---\nupdated-dependencies:\n- dependency-name: actions/upload-artifact\n  dependency-version: '6'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:18:57+09:00",
           "tree_id": "c5e4c899b513015cc551e7b2969b3e1aa7bc752b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2030bd8d78cd4e9b0059b07b0db606879b50584b"
+          "url": "https://github.com/crane-valley/kylix/commit/2030bd8d78cd4e9b0059b07b0db606879b50584b"
         },
         "date": 1769523959659,
         "tool": "cargo",
@@ -392,7 +392,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/checkout from 4 to 6 (#6)\n\nBumps [actions/checkout](https://github.com/actions/checkout) from 4 to 6.\n- [Release notes](https://github.com/actions/checkout/releases)\n- [Changelog](https://github.com/actions/checkout/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/actions/checkout/compare/v4...v6)\n\n---\nupdated-dependencies:\n- dependency-name: actions/checkout\n  dependency-version: '6'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:20:52+09:00",
           "tree_id": "e27b554b6e1e692f37b751b27e6dd6be7ead458b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5b6b8e24f59146563ef28ee44450ff32fbbb9225"
+          "url": "https://github.com/crane-valley/kylix/commit/5b6b8e24f59146563ef28ee44450ff32fbbb9225"
         },
         "date": 1769524070394,
         "tool": "cargo",
@@ -578,7 +578,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/download-artifact from 4 to 7 (#7)\n\nBumps [actions/download-artifact](https://github.com/actions/download-artifact) from 4 to 7.\n- [Release notes](https://github.com/actions/download-artifact/releases)\n- [Commits](https://github.com/actions/download-artifact/compare/v4...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/download-artifact\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:22:00+09:00",
           "tree_id": "71bbb00f4c3b07b97203bd49fc08378d95d771a9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c624ed1bc5f5a70f01cfb472705ede06dc7d2ab0"
+          "url": "https://github.com/crane-valley/kylix/commit/c624ed1bc5f5a70f01cfb472705ede06dc7d2ab0"
         },
         "date": 1769524143406,
         "tool": "cargo",
@@ -764,7 +764,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: add packages:write permission to release workflow (#8)",
           "timestamp": "2026-01-28T00:04:37+09:00",
           "tree_id": "36ea56bda936ff7465690d176a6d96d89030e52d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/1f40e6825c1d38761f422b901003e7efdb0dfc00"
+          "url": "https://github.com/crane-valley/kylix/commit/1f40e6825c1d38761f422b901003e7efdb0dfc00"
         },
         "date": 1769526670198,
         "tool": "cargo",
@@ -950,7 +950,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: allow dirty CI for Dependabot updates (#9)",
           "timestamp": "2026-01-28T00:11:57+09:00",
           "tree_id": "f341f9342e6a714db8426662179c8f5b0cc4a977",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/208b4429e794c3d35ea86a9aca6c121ac8c02678"
+          "url": "https://github.com/crane-valley/kylix/commit/208b4429e794c3d35ea86a9aca6c121ac8c02678"
         },
         "date": 1769527107766,
         "tool": "cargo",
@@ -1136,7 +1136,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add CI, release, and license badges (#11)",
           "timestamp": "2026-01-28T01:05:34+09:00",
           "tree_id": "028aafd6279d8e771c171b9cc6540df69f5d9190",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bc62604b92c62c3ea40d157ddc976ba9f46997dd"
+          "url": "https://github.com/crane-valley/kylix/commit/bc62604b92c62c3ea40d157ddc976ba9f46997dd"
         },
         "date": 1769530327005,
         "tool": "cargo",
@@ -1322,7 +1322,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add website badge (#12)\n\n* docs: add website badge\n\n* docs: use dynamic website badge showing online status\n\nApply reviewer suggestion to use shields.io dynamic badge\nthat displays the website's active status instead of a static badge.",
           "timestamp": "2026-01-28T08:54:32+09:00",
           "tree_id": "ef366c70250e901009fa0bc188d244a02d9092e8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/761132bc2464584799699f4aa83c906c697f26b9"
+          "url": "https://github.com/crane-valley/kylix/commit/761132bc2464584799699f4aa83c906c697f26b9"
         },
         "date": 1769558467068,
         "tool": "cargo",
@@ -1508,7 +1508,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use URL-encoded format for shields.io website badge (#13)\n\n* docs: add website badge\n\n* docs: use dynamic website badge showing online status\n\nApply reviewer suggestion to use shields.io dynamic badge\nthat displays the website's active status instead of a static badge.\n\n* fix: use URL-encoded format for shields.io website badge\n\nUse official shields.io generator format with query parameter\nand URL encoding instead of path-based format.",
           "timestamp": "2026-01-28T09:14:30+09:00",
           "tree_id": "41f26597b74c752dc816c31159529816a7a95d9c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fe905c163449de6ca3f5cb6b345dea736a3cebdd"
+          "url": "https://github.com/crane-valley/kylix/commit/fe905c163449de6ca3f5cb6b345dea736a3cebdd"
         },
         "date": 1769559657996,
         "tool": "cargo",
@@ -1694,7 +1694,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add PLANS.md with CLI development roadmap (#14)\n\n* docs: add PLANS.md with CLI development roadmap\n\nMove CLI-related tasks from kylix repository to track development\npriorities including bench compare CI, function refactoring, and\ncode quality improvements.\n\n* docs: simplify PLANS.md\n\nRemove redundant sections and consolidate task list.",
           "timestamp": "2026-01-28T11:38:11+09:00",
           "tree_id": "9dab9097dfd49e7d829f5603699f2bac7cf88553",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/eec1ad3db417af3b1c551ed425600cf0312a7a95"
+          "url": "https://github.com/crane-valley/kylix/commit/eec1ad3db417af3b1c551ed425600cf0312a7a95"
         },
         "date": 1769568292141,
         "tool": "cargo",
@@ -1880,7 +1880,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use fixed seed for ML-DSA benchmark stability (#15)\n\n* fix: use fixed seed for ML-DSA benchmark stability\n\nUse a seeded RNG for keygen in sign/verify benchmarks to eliminate\nvariance from rejection sampling. The same key is now generated\nacross benchmark runs, ensuring consistent rejection sampling paths.\n\nThis addresses the benchmark instability seen in CI where ML-DSA-65\nsign times varied significantly (e.g., 170ms vs 674ms).\n\n* fix: use fixed seed for ML-KEM benchmark consistency\n\nApply the same seeded RNG approach to ML-KEM benchmarks for\nconsistency with ML-DSA and improved reproducibility across\nCI runs.\n\n* fix: use fixed seed for SLH-DSA benchmark consistency\n\nApply the same seeded RNG approach to SLH-DSA benchmarks for\nconsistency across all algorithm benchmarks.\n\n* ci: reduce benchmark alert threshold to 150%\n\nWith fixed seeds eliminating rejection sampling variance, we can\nuse a stricter threshold to detect actual performance regressions.\n\n* style: consolidate imports and simplify comments\n\nAddress review feedback:\n- Consolidate rand imports into single use statement\n- Remove misleading hex comment from seed value",
           "timestamp": "2026-01-28T12:25:08+09:00",
           "tree_id": "59726eda5aada9da1c4a668bab1d4bb3805f5b81",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bfb26e7c8fb5d48d4ab59c5f56bf935cb5471199"
+          "url": "https://github.com/crane-valley/kylix/commit/bfb26e7c8fb5d48d4ab59c5f56bf935cb5471199"
         },
         "date": 1769571100552,
         "tool": "cargo",
@@ -2066,7 +2066,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add security warning to README (#16)\n\n* docs: add security warning to README\n\nAdd a prominent warning that this CLI uses the experimental Kylix\nlibrary which has NOT been audited and is NOT intended for production\nuse. Link to the security policy in the main kylix repository.\n\n* docs: move security warning to top of README\n\nMove the Security section right after the intro paragraph so users\nsee the warning before proceeding with installation or usage.",
           "timestamp": "2026-01-28T12:39:02+09:00",
           "tree_id": "46a4b4238b20e92ee030d906d4a52b53447cb117",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fb3d7e3051e146f4f1cac9559b20fcf358ff9a12"
+          "url": "https://github.com/crane-valley/kylix/commit/fb3d7e3051e146f4f1cac9559b20fcf358ff9a12"
         },
         "date": 1769571936986,
         "tool": "cargo",
@@ -2252,7 +2252,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: update PLANS.md with refactoring analysis (#18)\n\n- Remove is_dsa() task (addressed in PR #17)\n- Document Long Functions dependency on kylix-pqc trait unification\n- Document Error Patterns as Won't Fix (library API design)",
           "timestamp": "2026-01-28T13:44:09+09:00",
           "tree_id": "d2aa0065c9fce90615fb654c69ee5aa2647172f0",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/207159354d2fe1b564512a60186207b6d4cd3862"
+          "url": "https://github.com/crane-valley/kylix/commit/207159354d2fe1b564512a60186207b6d4cd3862"
         },
         "date": 1769575837820,
         "tool": "cargo",
@@ -2438,7 +2438,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: remove unused is_dsa() method (#17)\n\nThe method was marked with #[allow(dead_code)] and never called.\nIt can be replaced with !is_kem() if needed in the future.",
           "timestamp": "2026-01-28T13:44:29+09:00",
           "tree_id": "95f0f4dc67ac79dc982a994cf3b2fe0374635d14",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/881702a7a61af774f46b98becb35350d08d9493f"
+          "url": "https://github.com/crane-valley/kylix/commit/881702a7a61af774f46b98becb35350d08d9493f"
         },
         "date": 1769575863558,
         "tool": "cargo",
@@ -2624,7 +2624,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: remove manual release tag restriction from CLAUDE.md (#19)",
           "timestamp": "2026-01-28T16:54:43+09:00",
           "tree_id": "701446da2f889c710bb34998724b2c892201b832",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b212738997e2a846f8169a50b28de55a7b302dc0"
+          "url": "https://github.com/crane-valley/kylix/commit/b212738997e2a846f8169a50b28de55a7b302dc0"
         },
         "date": 1769587287697,
         "tool": "cargo",
@@ -2810,7 +2810,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: update kylix-pqc to v0.4.3 (#20)\n\n- Update Cargo.lock to kylix-pqc v0.4.3\n- Adapt to breaking change: SLH-DSA SigningKey::to_bytes() now returns\n  Zeroizing<Vec<u8>>\n- Use Zeroizing<Vec<u8>> for all secret key bytes in keygen\n- Remove manual zeroize() call (Zeroizing handles it automatically)",
           "timestamp": "2026-01-28T17:01:53+09:00",
           "tree_id": "6b1c4c5a33b83650b4e845d19a32a32caf9e71da",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b3432cc813834676d9b62fdb359eb67127db2ab1"
+          "url": "https://github.com/crane-valley/kylix/commit/b3432cc813834676d9b62fdb359eb67127db2ab1"
         },
         "date": 1769587713244,
         "tool": "cargo",
@@ -2996,7 +2996,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: release v0.5.1 (#21)\n\n- Update version to 0.5.1\n- Update CHANGELOG with v0.5.1 release notes",
           "timestamp": "2026-01-28T17:06:20+09:00",
           "tree_id": "af74b353512cfd55a58b715830227f71c3f0b959",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/980c7de0df4eb4681c10bc7689bdc0ef7d7d30c5"
+          "url": "https://github.com/crane-valley/kylix/commit/980c7de0df4eb4681c10bc7689bdc0ef7d7d30c5"
         },
         "date": 1769587978864,
         "tool": "cargo",
@@ -3182,7 +3182,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: clarify release process in CLAUDE.md (#22)\n\n* docs: clarify release process in CLAUDE.md\n\ncargo-dist creates the GitHub Release automatically from a tag.\nDo not use `gh release create` as it conflicts with cargo-dist.\n\n* docs: clarify version/tag relationship per review",
           "timestamp": "2026-01-28T17:13:46+09:00",
           "tree_id": "b36733c3bd75346adc4086c311cbc42b65789e21",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bd93f8d240d2d123889d3f4b0a37ece46d5d223d"
+          "url": "https://github.com/crane-valley/kylix/commit/bd93f8d240d2d123889d3f4b0a37ece46d5d223d"
         },
         "date": 1769588423805,
         "tool": "cargo",
@@ -3368,7 +3368,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add shell completions usage examples to README (#23)\n\n* docs: add shell completions usage examples to README\n\n* docs: add mkdir -p and separate PowerShell code block",
           "timestamp": "2026-01-28T17:36:17+09:00",
           "tree_id": "757a72f96a9be288357f1871dec03e2b0e2887d5",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/069b54fed9eb41cd6e9168e5201e8bebf1a7adf6"
+          "url": "https://github.com/crane-valley/kylix/commit/069b54fed9eb41cd6e9168e5201e8bebf1a7adf6"
         },
         "date": 1769589776766,
         "tool": "cargo",
@@ -3554,7 +3554,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: increase benchmark alert threshold to 200% (#24)",
           "timestamp": "2026-01-28T17:40:50+09:00",
           "tree_id": "0946a284fe32701d76173e5b4cfe0c3e81bf5c93",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6a6bdb5181e2873826ac549a06427d55abc70579"
+          "url": "https://github.com/crane-valley/kylix/commit/6a6bdb5181e2873826ac549a06427d55abc70579"
         },
         "date": 1769590048003,
         "tool": "cargo",
@@ -3740,7 +3740,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: improve external tool detection with environment variables (#25)\n\n* refactor: improve external tool detection with environment variables\n\n- Add OPENSSL_DIR and OPENSSL_ROOT_DIR environment variable support\n- Add LIBOQS_DIR environment variable support\n- Remove hardcoded vcpkg paths (C:\\vcpkg, D:\\vcpkg, E:\\vcpkg)\n- Remove hardcoded FireDaemon OpenSSL path on Windows\n\nDetection priority:\n- OpenSSL: OPENSSL_DIR/OPENSSL_ROOT_DIR → PATH → platform fallbacks\n- liboqs: LIBOQS_SPEED_KEM → LIBOQS_DIR → PATH → VCPKG_ROOT\n\n* docs: update PLANS.md with tool detection refactor status\n\n* style: apply cargo fmt\n\n* refactor: use std::env::consts::EXE_SUFFIX for portable exe names\n\n* refactor: simplify path collection by removing redundant exists() checks",
           "timestamp": "2026-01-28T19:02:20+09:00",
           "tree_id": "a3b704bb1e7408970b532ab915bfa4c7ee7935aa",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5cd277b2998f13334f32a5e465a21835c2636da8"
+          "url": "https://github.com/crane-valley/kylix/commit/5cd277b2998f13334f32a5e465a21835c2636da8"
         },
         "date": 1769594945188,
         "tool": "cargo",
@@ -3926,7 +3926,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: clarify secret key memory protection in changelog (#26)\n\n* docs: clarify secret key memory protection in changelog\n\n- Newly generated keys use Zeroizing<Vec<u8>>\n- Keys read from files are explicitly zeroized after use\n\nAddresses review comment from PR #21\n\n* docs: use sub-bullets for clarity",
           "timestamp": "2026-01-28T20:52:57+09:00",
           "tree_id": "3ab3c7445dc3833533776244374c845d8cedc515",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/dab40511e863568f6bf323a555c065a22f87a89a"
+          "url": "https://github.com/crane-valley/kylix/commit/dab40511e863568f6bf323a555c065a22f87a89a"
         },
         "date": 1769601575112,
         "tool": "cargo",
@@ -4112,7 +4112,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: add external tool comparison workflow (#27)\n\n* ci: add external tool comparison workflow\n\nAdd CI job to test liboqs detection and benchmark comparison on\nLinux and macOS. This validates the tool detection refactoring\nfrom PR #25 works correctly in CI environments.\n\nThe workflow:\n- Builds liboqs from source on ubuntu-latest and macos-latest\n- Sets LIBOQS_DIR environment variable\n- Runs `kylix bench --compare --with liboqs` to verify detection\n\n* ci: post external tool benchmark results to PR comment\n\n- Add pull-requests: write permission to external-tool-compare job\n- Output benchmark results in markdown format\n- Post results as PR comment using gh CLI\n\n* fix: show OpenSSL note only when OpenSSL is detected\n\nThe benchmark comparison output previously always displayed a note\nabout OpenSSL process overhead, even when OpenSSL was not detected.\nNow the note is only shown when OpenSSL benchmarks are included in\nthe comparison results.\n\n* docs: update PLANS.md with current progress\n\n* ci: add explicit liboqs detection verification\n\n- Add step to verify speed_kem binary exists after build\n- Check benchmark output contains \"liboqs\" to confirm detection\n- Fail CI if liboqs is not detected (addresses review feedback)\n\n* fix: remove ANSI color codes from PR comment output\n\n* ci: skip PR comment for forked PRs",
           "timestamp": "2026-01-28T23:09:37+09:00",
           "tree_id": "5ce130b2885a346b36b9b822537861b54741763a",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c1a1abd813f30d17c593dee09cbc0d8865a41bca"
+          "url": "https://github.com/crane-valley/kylix/commit/c1a1abd813f30d17c593dee09cbc0d8865a41bca"
         },
         "date": 1769609779527,
         "tool": "cargo",
@@ -4298,7 +4298,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: mark Bench Compare CI as completed (#28)",
           "timestamp": "2026-02-02T21:29:48+09:00",
           "tree_id": "b5204c84971049b36b57319b9d7582a5c54ef34c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ad42372f44c6d67f31c0a4c2f41a97c6f02aaf4a"
+          "url": "https://github.com/crane-valley/kylix/commit/ad42372f44c6d67f31c0a4c2f41a97c6f02aaf4a"
         },
         "date": 1770035790018,
         "tool": "cargo",
@@ -4484,7 +4484,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.54 to 4.5.56 (#30)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.54 to 4.5.56.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.54...clap_complete-v4.5.56)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.56\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-02T21:30:52+09:00",
           "tree_id": "11378311c016c24fb4472357d2b48e25c5219396",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/581ff0bdc2f2de0bdc914785baff731d7056a0e3"
+          "url": "https://github.com/crane-valley/kylix/commit/581ff0bdc2f2de0bdc914785baff731d7056a0e3"
         },
         "date": 1770035865746,
         "tool": "cargo",
@@ -4670,7 +4670,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump kylix-pqc from 0.4.3 to 0.4.4 (#29)\n\n* deps(deps): bump kylix-pqc from 0.4.3 to 0.4.4\n\nBumps [kylix-pqc](https://github.com/crane-valley/kylix) from 0.4.3 to 0.4.4.\n- [Release notes](https://github.com/crane-valley/kylix/releases)\n- [Changelog](https://github.com/crane-valley/kylix/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/crane-valley/kylix/compare/v0.4.3...v0.4.4)\n\n---\nupdated-dependencies:\n- dependency-name: kylix-pqc\n  dependency-version: 0.4.4\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\n\n* fix: update SLH-DSA API calls for kylix-pqc 0.4.4\n\n- Replace `to_bytes()` with `as_bytes().to_vec()` for key serialization\n- Replace `ok_or_else()` with `map_err()` for `from_bytes()` which now\n  returns `Result` instead of `Option`\n- Replace `sig.as_ref()` with `sig.as_bytes()` for consistency\n\n* docs: update PLANS.md for kylix-pqc 0.4.4 API unification\n\nMark match arm dedup as unblocked now that all algorithms share\nconsistent as_bytes()/from_bytes() -> Result API.\n\n---------\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-02-02T21:57:59+09:00",
           "tree_id": "3c716ff0c3d41776af43c3467933efd9af4c651d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ba6de3fa1a272881559bea8a79e12118bdd88f80"
+          "url": "https://github.com/crane-valley/kylix/commit/ba6de3fa1a272881559bea8a79e12118bdd88f80"
         },
         "date": 1770037467163,
         "tool": "cargo",
@@ -4856,7 +4856,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: deduplicate match arms with dispatch macros (#31)\n\n* refactor: deduplicate match arms with dispatch macros\n\nAdd 6 macros (kem_keygen!, dsa_keygen!, kem_encaps!, kem_decaps!,\ndsa_sign!, dsa_verify!) that extract the per-algorithm boilerplate\nfrom cmd_keygen, cmd_encaps, cmd_decaps, cmd_sign, and cmd_verify.\n\nReduces 36 near-identical multi-line match arms to one-liner macro\ninvocations (-234/+166 lines net reduction in main.rs).\n\n* docs: update PLANS.md - match arm dedup completed (PR #31)",
           "timestamp": "2026-02-02T23:29:51+09:00",
           "tree_id": "a815c955d935d1323b7ce9a7c097b38aef04047d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/14c6725e5bb8fdfef7a1e7aa9cb11d4e10c2fb91"
+          "url": "https://github.com/crane-valley/kylix/commit/14c6725e5bb8fdfef7a1e7aa9cb11d4e10c2fb91"
         },
         "date": 1770042977429,
         "tool": "cargo",
@@ -5042,7 +5042,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: bump version to 0.5.2 (#32)\n\n* chore: bump version to 0.5.2\n\nUpdate for kylix-pqc v0.4.4 API changes and dispatch macro refactor.\n\n* docs: merge Refactored into Changed section in CHANGELOG\n\nKeep a Changelog standard only defines Added, Changed, Deprecated,\nRemoved, Fixed, and Security categories.",
           "timestamp": "2026-02-03T00:27:55+09:00",
           "tree_id": "b6ffae839b427da29811f75dfc0343bd3e3db420",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a181b62b4bd3d3abc36f0095afba4af9966c079d"
+          "url": "https://github.com/crane-valley/kylix/commit/a181b62b4bd3d3abc36f0095afba4af9966c079d"
         },
         "date": 1770046463580,
         "tool": "cargo",
@@ -5228,7 +5228,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: address security and quality findings from codebase review (#33)\n\n* fix: address security and quality findings from codebase review\n\n- [H-1] Add eprintln warning for unprotected secret key file on non-Unix\n- [H-3] Zeroize encoded secret key string after writing to disk\n- [M-1] Return error for ambiguous SLH-DSA s/f auto-detection, require --algo\n- [L-1] Use Zeroizing wrapper for shared secrets and secret key bytes\n        in cmd_encaps, cmd_decaps, and cmd_sign\n- [L-4] Replace HashMap with BTreeMap in bench comparison for deterministic output\n- [M-5] Add SLH-DSA integration tests (128f roundtrip, --algo requirement)\n        and include all SLH-DSA variants in test_keygen_all_algorithms\n- Update PLANS.md with completed and deferred review findings\n\n* fix: address PR review comments\n\n- Reword ambiguous variant error: \"-s/-f\" → \"small vs fast\" to avoid\n  confusion with CLI flags\n- Split SLH-DSA error arms by key size for context-specific --algo\n  examples (128f, 192f, 256f)\n- Tighten test assertion: check for both \"ambiguous\" and \"--algo\" in\n  stderr\n\n* fix: address second round of PR review comments\n\n- Show both s/f variants in ambiguous SLH-DSA error messages\n  (e.g. \"slh-dsa-shake-128s or slh-dsa-shake-128f\")\n- Wrap sk_encoded in Zeroizing<String> (cmd_keygen) for error-path safety\n- Wrap ss_encoded in Zeroizing<String> (cmd_encaps, cmd_decaps)\n- Wrap sk_data in Zeroizing<String> (cmd_decaps, cmd_sign) to ensure\n  zeroization even if decode_input fails\n- Remove unused Zeroize import (only Zeroizing needed now)\n- Add test_slh_dsa_verify_without_algo_fails integration test\n\n* fix: use explicit borrow for Zeroizing<String> deref in print macros\n\nChange *ss_encoded to &*ss_encoded to avoid implicit copy/move\nsemantics when passing Zeroizing<String> to println!/eprintln!.\n\n* fix: pass Path directly to .arg() instead of to_str().unwrap()\n\nCommand::arg() accepts AsRef<OsStr>, so converting to &str is\nunnecessary and would panic on non-UTF8 paths.\n\n* fix: avoid shadowing ss_bytes with Zeroizing wrapper\n\nRename raw match result to ss_bytes_raw before wrapping in\nZeroizing::new() for clearer ownership flow in cmd_encaps/cmd_decaps.\n\n* docs: add follow-up items from PR #33 review to PLANS.md\n\n- [M-4] Deep zeroization in encode_output/decode_input\n- [L-5] Windows ACL for secret key files\n\n* fix: use single-line string for Windows permission warning\n\nAvoids any ambiguity about whitespace with line continuation.\n\n* fix: drop Zeroizing wrappers early to minimize secret exposure time\n\n- drop(sk_encoded) immediately after write_secret_file in cmd_keygen\n- drop(sk_data) immediately after decode_input in cmd_decaps/cmd_sign\n\n* fix: drop secret data early in cmd_encaps, cmd_decaps, cmd_sign\n\n- drop(ss_bytes) and drop(ss_encoded) after output in cmd_encaps\n- drop(sk_bytes) after decapsulation, drop(ss_bytes/ss_encoded) after\n  output in cmd_decaps\n- drop(sk_bytes) after signing in cmd_sign",
           "timestamp": "2026-02-07T20:08:06+09:00",
           "tree_id": "f7d497923d11d9fc14f13e69f62522294580c4f3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e4a4d3603f12bb064d9e76f07df9d896e4c1dcc4"
+          "url": "https://github.com/crane-valley/kylix/commit/e4a4d3603f12bb064d9e76f07df9d896e4c1dcc4"
         },
         "date": 1770462878698,
         "tool": "cargo",
@@ -5414,7 +5414,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add no_std clippy check to code quality rules (#34)\n\n* docs: add no_std clippy check to code quality rules\n\nAdd cargo clippy --no-default-features step to the pre-commit checklist\nto catch no_std build issues locally before CI.\n\n* docs: improve clippy step description for consistency\n\nReword from \"Check no_std build\" to \"Check for lints (no default\nfeatures)\" for accuracy and consistency with the other clippy step.",
           "timestamp": "2026-02-07T20:33:46+09:00",
           "tree_id": "dd149bdfbde3ca54baa33b1057d68879d91180c4",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9a8ee33eed08b5764d48554990aba13350e154fd"
+          "url": "https://github.com/crane-valley/kylix/commit/9a8ee33eed08b5764d48554990aba13350e154fd"
         },
         "date": 1770464413692,
         "tool": "cargo",
@@ -5600,7 +5600,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use release builds in external-tool-compare CI benchmark (#35)\n\n* fix: use release builds in external-tool-compare CI benchmark\n\nThe external-tool-compare job was running cargo build/run without\n--release, causing kylix-cli to benchmark at opt-level=0 (debug mode)\nwhile liboqs ran as a native C binary — producing a misleading ~100x\nperformance gap. With release builds, the actual gap is ~1.5-2x.\n\nChanges:\n- Add --release to cargo build/run in bench.yml external-tool-compare\n- Add -DCMAKE_BUILD_TYPE=Release to liboqs cmake build\n- Add profile.dev.package.kylix-pqc opt-level=2 for dev/test builds\n\n* fix: add test profile optimization for kylix-pqc",
           "timestamp": "2026-02-07T20:33:31+09:00",
           "tree_id": "2160ea381919d862503cb72a623b19ecff2baca1",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2bd3a0b64cd3409a4b6cbb1da8bf3cc2d3eea8bc"
+          "url": "https://github.com/crane-valley/kylix/commit/2bd3a0b64cd3409a4b6cbb1da8bf3cc2d3eea8bc"
         },
         "date": 1770464414317,
         "tool": "cargo",
@@ -5786,7 +5786,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump criterion from 0.8.1 to 0.8.2 (#37)\n\nBumps [criterion](https://github.com/criterion-rs/criterion.rs) from 0.8.1 to 0.8.2.\n- [Release notes](https://github.com/criterion-rs/criterion.rs/releases)\n- [Changelog](https://github.com/criterion-rs/criterion.rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/criterion-rs/criterion.rs/compare/criterion-v0.8.1...criterion-v0.8.2)\n\n---\nupdated-dependencies:\n- dependency-name: criterion\n  dependency-version: 0.8.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:43+09:00",
           "tree_id": "6d0327591f12b6b7ebd454179b7e876da9df8cdc",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9d729af43a5c793bf62255d8257f8da50dcab5e7"
+          "url": "https://github.com/crane-valley/kylix/commit/9d729af43a5c793bf62255d8257f8da50dcab5e7"
         },
         "date": 1770643758847,
         "tool": "cargo",
@@ -5972,7 +5972,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.100 to 1.0.101 (#36)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.100 to 1.0.101.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.100...1.0.101)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.101\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:32+09:00",
           "tree_id": "fa044b28c397da63409fa2ec535b2864e3d99830",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c9660f42a327502c61d089a1da4b75caed66d28d"
+          "url": "https://github.com/crane-valley/kylix/commit/c9660f42a327502c61d089a1da4b75caed66d28d"
         },
         "date": 1770643768738,
         "tool": "cargo",
@@ -6158,7 +6158,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.56 to 4.5.57 (#38)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.56 to 4.5.57.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.56...clap_complete-v4.5.57)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.57\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:55+09:00",
           "tree_id": "83f8cbb88a5cca856f5ff0151186fec372019193",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/1ba0af6b4d681c895151445b6c8b7593c72736f8"
+          "url": "https://github.com/crane-valley/kylix/commit/1ba0af6b4d681c895151445b6c8b7593c72736f8"
         },
         "date": 1770643787638,
         "tool": "cargo",
@@ -6344,7 +6344,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump kylix-pqc from 0.4.4 to 0.4.5 (#40)",
           "timestamp": "2026-02-11T13:08:04+09:00",
           "tree_id": "d0989788a21924565250eb20b3a2aa4376e9d9dd",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a94147685bbbf05d91028bdcf617be5d77365cd7"
+          "url": "https://github.com/crane-valley/kylix/commit/a94147685bbbf05d91028bdcf617be5d77365cd7"
         },
         "date": 1770783272584,
         "tool": "cargo",
@@ -6530,7 +6530,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: bump version to 0.5.3 (#41)",
           "timestamp": "2026-02-11T13:15:19+09:00",
           "tree_id": "5b86ad1006b8c409bbacdefad74418266a9ece27",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e544efcfff6bf311b548b443c2bfe318f4747657"
+          "url": "https://github.com/crane-valley/kylix/commit/e544efcfff6bf311b548b443c2bfe318f4747657"
         },
         "date": 1770783707957,
         "tool": "cargo",
@@ -6716,7 +6716,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add v0.5.3 changelog and release steps to CLAUDE.md (#42)",
           "timestamp": "2026-02-11T13:22:19+09:00",
           "tree_id": "5aafdef22be8cb18341fecfc4e40c33511686de2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9d27b16a4851bfe45734072ed458aeba06851cd9"
+          "url": "https://github.com/crane-valley/kylix/commit/9d27b16a4851bfe45734072ed458aeba06851cd9"
         },
         "date": 1770784128399,
         "tool": "cargo",
@@ -6902,7 +6902,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: add --secret-file option to encaps/decaps commands (#43)\n\n* feat: add --secret-file option to encaps/decaps commands\n\nWrite shared secret to a file with restricted permissions (0o600 on\nUnix) instead of printing it to the console. When --secret-file is not\nprovided, the existing stdout/stderr behavior is preserved.\n\nCloses [H-2] from PLANS.md.\n\n* docs: add --secret-file usage example to README\n\n* refactor: change write_secret_file to accept &Path instead of &str\n\n* fix: address PR review comments for secret-file option\n\n- Change error messages from \"secret key file\" to \"secret file\" since\n  write_secret_file is now used for shared secrets too\n- Use .as_ref() instead of Path::new() for PathBuf conversion\n- Add stdout/stderr leak assertions to test_encaps_secret_file_without_output\n- Add Unix-only test_secret_file_permissions test (verifies 0o600)",
           "timestamp": "2026-02-11T16:12:54+09:00",
           "tree_id": "2486ed837e9715224a9b07610cd16449613e1899",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/11838bcfe2c34386b37642f9a12a79ee298d33f8"
+          "url": "https://github.com/crane-valley/kylix/commit/11838bcfe2c34386b37642f9a12a79ee298d33f8"
         },
         "date": 1770794365697,
         "tool": "cargo",
@@ -7088,7 +7088,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: split main.rs into modules (#44)\n\n* refactor: split main.rs into cli, io, macros, and commands modules\n\nSplit the 1256-line main.rs into a modular structure:\n- cli.rs: CLI definitions (Cli, Commands, Algorithm, OutputFormat)\n- macros.rs: 6 dispatch macros (kem_keygen!, dsa_keygen!, etc.)\n- io.rs: encode/decode helpers and write_secret_file\n- commands/: 7 command handlers (keygen, encaps, decaps, sign, verify, info, completions)\n- main.rs: entry point with mod declarations and match dispatch only\n\nNo functional changes. All 30 tests pass.\n\n* fix: address PR review comments for module split\n\n- Fully-qualify rng(), Zeroizing, anyhow!() in dispatch macros to\n  eliminate hidden caller-side import dependencies\n- Add sync_all() before rename in write_secret_file for crash safety\n- Clean up temp file on rename failure to avoid leaving secret material\n- Remove now-unused anyhow/rng imports from command modules and io.rs\n\n* fix: correct function names in unreachable branch comments\n\nUpdate comments referencing nonexistent `detect_kem_algorithm` to the\nactual method names: `detect_kem_from_pub_key` and `detect_kem_from_sec_key`.",
           "timestamp": "2026-02-11T17:56:33+09:00",
           "tree_id": "c773105bd37b109c9d9c6362b0aa8c8c466d62e2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/44223cf69489b058244a1d72eabacbb6f072d156"
+          "url": "https://github.com/crane-valley/kylix/commit/44223cf69489b058244a1d72eabacbb6f072d156"
         },
         "date": 1770800592852,
         "tool": "cargo",
@@ -7274,7 +7274,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: disambiguate input format with explicit --format option (#45)\n\n* feat: disambiguate input format with explicit --format option\n\nChange --format from OutputFormat (default hex) to Option<OutputFormat>.\nWhen explicitly specified, decode_input uses that format directly without\nfallback, preventing misdetection of base64 data as hex. When omitted,\nauto-detection (PEM -> hex -> base64) is preserved for backward\ncompatibility. Output defaults to hex when --format is not specified.\n\nAdd unit tests for decode_input with explicit/auto-detect modes and\nintegration tests for explicit format roundtrip, format mismatch error\nmessages, and default hex output verification.\n\n* fix: address PR review comments for format disambiguation\n\n- Validate -----END footer in decode_pem (Copilot + Gemini)\n- Use generic error message listing all formats: hex|base64|pem (Copilot)\n- Refactor None branch to if/else if/else expression (Gemini)\n- Use &Path instead of to_str().unwrap() in new integration tests (Copilot)\n- Use input-only help text for verify's --format arg (Copilot)\n\n* refactor: centralize default output format and add PEM validation task\n\n- Extract OutputFormat::DEFAULT constant to avoid repeating Hex default\n  across 4 command files (keygen, encaps, decaps, sign)\n- Add [L-6] PEM Label Validation to PLANS.md for future BEGIN/END\n  label mismatch detection in decode_pem\n\n* fix: address third round of PR review comments\n\n- Handle CRLF line endings in decode_pem by normalizing \\r (Copilot)\n- Replace OutputFormat::DEFAULT with #[derive(Default)] + #[default]\n  and use unwrap_or_default() for idiomatic Rust (Copilot)\n- Fix test_default_output_is_hex: add empty check and use\n  floor_char_boundary for safe string slicing (Copilot)\n\n* fix: clean up error message formatting and test assertion\n\n- Remove line continuation in error messages to avoid embedded\n  indentation spaces in output (Copilot)\n- Simplify test prefix slice to trimmed.get(..40).unwrap_or(trimmed)\n  instead of floor_char_boundary (Copilot)\n\n* fix: stricter PEM validation, Cow normalization, and error message cleanup\n\n- Validate PEM BEGIN/END labels match and reject malformed footers\n- Use Cow<str> for CRLF normalization in decode_pem\n- Extract format_mismatch_msg helper to deduplicate error strings\n- Improve auto-detect base64 fallback error to suggest --format\n\n* refactor: rename is_hex, add review-driven tests, update PLANS.md\n\n- Rename is_hex to is_all_hex_digits for clarity (checks characters,\n  not valid encoding)\n- Add unit tests: CRLF PEM line endings, empty input auto-detection\n- Add integration test: explicit PEM roundtrip (encaps/decaps)\n- PLANS.md: move [L-6] PEM label validation to Completed,\n  add [L-7] separate --in-format/--out-format flags\n\n* fix: address review round 3 — PEM parsing safety, error consistency\n\n- Use strip_prefix/strip_suffix for PEM label extraction instead of\n  byte-index slicing to prevent panics on non-ASCII labels\n- Add .context(format_mismatch_msg(\"pem\")) to explicit PEM arm for\n  consistent error messages across all format branches\n- Remove line-continuation backslash in format_mismatch_msg to avoid\n  embedded indentation whitespace in error output\n- Update keygen --format help text to \"Output encoding format\" since\n  keygen has no input to auto-detect\n\n* refactor: extract SUPPORTED_ENCODINGS constant for error messages\n\n* fix: lazy error alloc, comma-separated formats, auto-detect messages\n\n- Use with_context(|| ...) instead of context(...) to defer String\n  allocation to the error path only\n- Change format list from pipe-separated to comma-separated for\n  user-friendly CLI output\n- Add auto-detection context to PEM and hex error messages for\n  consistency with base64 fallback message\n\n* fix: address review findings for format disambiguation\n\n- Zeroize intermediate buffers in decode_pem (CRLF normalization,\n  base64 body join) to prevent secret key material from lingering\n  in memory\n- Validate PEM labels contain only alphanumeric, space, and hyphen\n  characters to reject control character injection\n- Reject empty input early in decode_input with a clear error message\n  instead of falling through to base64 producing empty bytes\n- Improve --format help text to clarify it controls both input and\n  output encoding, with no auto-detect fallback when specified\n- Document breaking --format behavior change in CHANGELOG\n- Add edge-case tests: empty input, whitespace-only input, empty PEM\n  body, invalid base64 in PEM, control chars in PEM label, mismatched\n  PEM labels, multi-line PEM body\n- Update PLANS.md: narrow [M-4] scope, add [L-8] auto-detection docs\n\n* fix: correct keygen --format help text to output-only context\n\nkeygen has no input decoding, so the help text should not mention\n\"input\" or \"auto-detect\". Updated to \"Encoding format for output files.\"",
           "timestamp": "2026-02-14T20:26:48+09:00",
           "tree_id": "59bc951968407b8a16e6f5e6d9f43b295cb5b80b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2c4e0a7227b46c98e5c039ad71e51f6d5a2047d2"
+          "url": "https://github.com/crane-valley/kylix/commit/2c4e0a7227b46c98e5c039ad71e51f6d5a2047d2"
         },
         "date": 1771068831205,
         "tool": "cargo",
@@ -7460,7 +7460,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: update README encoding formats for --format behavior (#46)\n\n* docs: update README encoding formats section for --format behavior\n\nRename \"Output Formats\" to \"Encoding Formats\" and document the new\n--format behavior from PR #45: explicit format controls both input\nand output, omitting it preserves auto-detection with hex default.\n\n* docs: clarify --format applies to all inputs and outputs",
           "timestamp": "2026-02-14T20:48:41+09:00",
           "tree_id": "465da745d16daaf548a594ba4976136582b14004",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bd360b1b5c7077262b9427260a0a507ac2057a4e"
+          "url": "https://github.com/crane-valley/kylix/commit/bd360b1b5c7077262b9427260a0a507ac2057a4e"
         },
         "date": 1771070115220,
         "tool": "cargo",
@@ -7646,7 +7646,7 @@ window.BENCHMARK_DATA = {
           "message": "security: zeroize intermediate buffers in encode_output PEM path (#47)\n\n* security: zeroize intermediate buffers in encode_output PEM path\n\nWrap `b64` (base64 string) and `wrapped` (line-wrapped body) in\n`Zeroizing<String>` so that secret key material encoded as PEM is\ncleared from memory when these temporaries are dropped.\n\nThe decode side (`decode_pem`) was already fixed in PR #45.\n\n* fix: address PR review comments\n\n- Remove inaccurate \"all current callers already do this\" from doc\n  comment (only sensitive-data callers wrap in Zeroizing)\n- Move zeroize entries from Added to Security section in CHANGELOG\n  per Keep a Changelog standard",
           "timestamp": "2026-02-14T22:50:22+09:00",
           "tree_id": "261584810fb9be7f41e2c9c9e48e329069eb7c6c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c7cbcc57ebf3d6318162c6e6ce1e17b478766d8d"
+          "url": "https://github.com/crane-valley/kylix/commit/c7cbcc57ebf3d6318162c6e6ce1e17b478766d8d"
         },
         "date": 1771077417751,
         "tool": "cargo",
@@ -7832,7 +7832,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.57 to 4.5.58 (#48)",
           "timestamp": "2026-02-17T10:27:13+09:00",
           "tree_id": "6d2aa297356caef82db551a76a07c2b270caa6ef",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/11369d21bc835ee9f46e67667a2f587d8b6f3cd5"
+          "url": "https://github.com/crane-valley/kylix/commit/11369d21bc835ee9f46e67667a2f587d8b6f3cd5"
         },
         "date": 1771292046686,
         "tool": "cargo",
@@ -8018,7 +8018,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.24.0 to 3.25.0 (#49)",
           "timestamp": "2026-02-17T10:27:32+09:00",
           "tree_id": "49c2981faa302d4bf774b7fdcb07c8829c902653",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ead1e5d7a9fa11f2a019b84d2b202ae8f7f1b333"
+          "url": "https://github.com/crane-valley/kylix/commit/ead1e5d7a9fa11f2a019b84d2b202ae8f7f1b333"
         },
         "date": 1771292056030,
         "tool": "cargo",
@@ -8204,7 +8204,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump predicates from 3.1.3 to 3.1.4 (#50)",
           "timestamp": "2026-02-17T10:28:10+09:00",
           "tree_id": "933cd4cd114a389b2413d735b6a41afbdb8cefaf",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/483172b6ab78879e05de826a9a8afc19b1be3948"
+          "url": "https://github.com/crane-valley/kylix/commit/483172b6ab78879e05de826a9a8afc19b1be3948"
         },
         "date": 1771292092418,
         "tool": "cargo",
@@ -8390,7 +8390,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap_complete from 4.5.65 to 4.5.66 (#51)",
           "timestamp": "2026-02-17T10:28:33+09:00",
           "tree_id": "ddae72b52d05adf3d281354f3d43c62447aa170f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/98e57bd88e3a23b6d0f875e2666139f30303a14a"
+          "url": "https://github.com/crane-valley/kylix/commit/98e57bd88e3a23b6d0f875e2666139f30303a14a"
         },
         "date": 1771292122573,
         "tool": "cargo",
@@ -8576,7 +8576,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump keccak in the cargo group across 1 directory (#52)\n\nBumps the cargo group with 1 update in the / directory: [keccak](https://github.com/RustCrypto/sponges).\n\n\nUpdates `keccak` from 0.1.5 to 0.1.6\n- [Commits](https://github.com/RustCrypto/sponges/compare/keccak-v0.1.5...keccak-v0.1.6)\n\n---\nupdated-dependencies:\n- dependency-name: keccak\n  dependency-version: 0.1.6\n  dependency-type: indirect\n  dependency-group: cargo\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-21T18:53:53+09:00",
           "tree_id": "a8eb35f7300e91f99170a8022f41f49188e38edb",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e5822307787a446e9604cdc70811e62ad0543843"
+          "url": "https://github.com/crane-valley/kylix/commit/e5822307787a446e9604cdc70811e62ad0543843"
         },
         "date": 1771668028946,
         "tool": "cargo",
@@ -8762,7 +8762,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.101 to 1.0.102 (#53)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.101 to 1.0.102.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.101...1.0.102)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.102\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-23T10:12:40+09:00",
           "tree_id": "fd9e44b107cf11619283626ed6328ad621e44baf",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5760dceac943dce72716c08b2690f7e6d3e9bdb3"
+          "url": "https://github.com/crane-valley/kylix/commit/5760dceac943dce72716c08b2690f7e6d3e9bdb3"
         },
         "date": 1771809571352,
         "tool": "cargo",
@@ -8948,7 +8948,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.58 to 4.5.60 (#54)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.58 to 4.5.60.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.58...clap_complete-v4.5.60)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.60\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-23T10:12:52+09:00",
           "tree_id": "08b1af01fbe62a06373b05a820276d2924301300",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/24884050d80fe4a94e93cdd1a233e85d1c8bfd95"
+          "url": "https://github.com/crane-valley/kylix/commit/24884050d80fe4a94e93cdd1a233e85d1c8bfd95"
         },
         "date": 1771809578819,
         "tool": "cargo",
@@ -9134,7 +9134,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/upload-artifact from 6 to 7 (#56)\n\nBumps [actions/upload-artifact](https://github.com/actions/upload-artifact) from 6 to 7.\n- [Release notes](https://github.com/actions/upload-artifact/releases)\n- [Commits](https://github.com/actions/upload-artifact/compare/v6...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/upload-artifact\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:27+09:00",
           "tree_id": "85d9f459296dbb6012f069b9e555e3050dc3943f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c805ad4347e4870833d1ab6449165c9f3c145e7e"
+          "url": "https://github.com/crane-valley/kylix/commit/c805ad4347e4870833d1ab6449165c9f3c145e7e"
         },
         "date": 1772539641044,
         "tool": "cargo",
@@ -9320,7 +9320,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/download-artifact from 7 to 8 (#55)\n\nBumps [actions/download-artifact](https://github.com/actions/download-artifact) from 7 to 8.\n- [Release notes](https://github.com/actions/download-artifact/releases)\n- [Commits](https://github.com/actions/download-artifact/compare/v7...v8)\n\n---\nupdated-dependencies:\n- dependency-name: actions/download-artifact\n  dependency-version: '8'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:18+09:00",
           "tree_id": "9660a1246aefbcc9a58a29d6ec9d5e673d95ee58",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5a2e8c46201a375f1d9000ecdc16219df4317e11"
+          "url": "https://github.com/crane-valley/kylix/commit/5a2e8c46201a375f1d9000ecdc16219df4317e11"
         },
         "date": 1772539651203,
         "tool": "cargo",
@@ -9506,7 +9506,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.25.0 to 3.26.0 (#57)\n\nBumps [tempfile](https://github.com/Stebalien/tempfile) from 3.25.0 to 3.26.0.\n- [Changelog](https://github.com/Stebalien/tempfile/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/Stebalien/tempfile/commits/v3.26.0)\n\n---\nupdated-dependencies:\n- dependency-name: tempfile\n  dependency-version: 3.26.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:37+09:00",
           "tree_id": "d4921863acd5fc48a81eead7ee5e483561436e10",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/17845ac606ffb028bb880c57cf1425e33728363d"
+          "url": "https://github.com/crane-valley/kylix/commit/17845ac606ffb028bb880c57cf1425e33728363d"
         },
         "date": 1772539650914,
         "tool": "cargo",
@@ -9692,7 +9692,7 @@ window.BENCHMARK_DATA = {
           "message": "fix(ci): pin benchmark action to SHA and drop excess permission (#61)\n\nPin benchmark-action/github-action-benchmark from mutable @v1 tag to\nimmutable commit SHA (v1.21.0) to mitigate supply-chain risk. The v1\ntag combined with contents:write + auto-push enabled arbitrary code\nexecution if the upstream action was compromised.\n\nAlso remove deployments:write from bench-track job — gh-pages push\nonly requires contents:write.",
           "timestamp": "2026-03-09T23:51:46+09:00",
           "tree_id": "e1dcae11c48ba5f768f4d428ac2182a126761dec",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/212f9ef99bcc37c9876fab31501da567ca2c7721"
+          "url": "https://github.com/crane-valley/kylix/commit/212f9ef99bcc37c9876fab31501da567ca2c7721"
         },
         "date": 1773068326571,
         "tool": "cargo",
@@ -9878,7 +9878,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: expand CLAUDE.md with CLI design patterns (#60)\n\n* docs: expand CLAUDE.md with CLI design patterns and guidelines\n\nAdd CLI design documentation: subcommand structure, input format auto-detection,\noutput security (zeroization), module layout, and benchmarking guidelines.\n\n* docs: fix review findings in CLAUDE.md\n\n- Fix auto-detection description: hex check uses even length, not\n  expected algorithm/key size\n- Document actual CLI behavior for secret output (decaps/encaps\n  print to stdout in certain cases) vs design intent\n\n* docs: fix round-2 review finding\n\n* docs: fix round-3 review findings",
           "timestamp": "2026-03-10T00:56:42+09:00",
           "tree_id": "0049646bd32bcd410f7324bb1a806222db642658",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/eb7c75116f17c33842fb47cd17e2b10cdf96ef37"
+          "url": "https://github.com/crane-valley/kylix/commit/eb7c75116f17c33842fb47cd17e2b10cdf96ef37"
         },
         "date": 1773072201829,
         "tool": "cargo",
@@ -10064,7 +10064,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump which from 8.0.0 to 8.0.2 (#59)\n\nBumps [which](https://github.com/harryfei/which-rs) from 8.0.0 to 8.0.2.\n- [Release notes](https://github.com/harryfei/which-rs/releases)\n- [Changelog](https://github.com/harryfei/which-rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/harryfei/which-rs/compare/8.0.0...8.0.2)\n\n---\nupdated-dependencies:\n- dependency-name: which\n  dependency-version: 8.0.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-10T20:33:33+09:00",
           "tree_id": "d5fe8acaf01aaf076a854d4ef72a4f695e751b55",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/86d06fa6e59329a8a153267a938ec60882ef839a"
+          "url": "https://github.com/crane-valley/kylix/commit/86d06fa6e59329a8a153267a938ec60882ef839a"
         },
         "date": 1773142818251,
         "tool": "cargo",
@@ -10250,7 +10250,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: add --key-format flag for cross-format key decoding (#62)\n\n* feat: add --key-format flag for cross-format key decoding (#48)\n\nAdd `--key-format` flag to encaps, decaps, sign, and verify commands.\nThis flag overrides `--format` for key file decoding only, enabling\ncross-format workflows (e.g. PEM keys with hex ciphertext).\n\nResolution logic: `key_format.or(format)` for key files, `format`\nfor all other artifacts. Error messages reference `--key-format`\nwhen the flag was explicitly provided.\n\n* fix: replace inner error when --key-format is active\n\nWhen --key-format is used and key decoding fails, use map_err to\nreplace the inner error entirely instead of chaining with\nwith_context. This prevents the confusing \"remove --format\" message\nfrom decode_input when the relevant flag is --key-format.\n\nAlso update --format doc comments to note the --key-format exception,\nand move [L-7] to the Completed section in PLANS.md.",
           "timestamp": "2026-03-10T22:06:36+09:00",
           "tree_id": "4e48621c647d0be42e7443a729182d8a8e2a147b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/99b0f322ec74b78fac1e483552fecdf75c3255d8"
+          "url": "https://github.com/crane-valley/kylix/commit/99b0f322ec74b78fac1e483552fecdf75c3255d8"
         },
         "date": 1773148390419,
         "tool": "cargo",
@@ -10436,7 +10436,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: source kylix-pqc from a pinned Git revision (#70)\n\n* fix: source kylix-pqc from pinned Git revision\n\n* fix: satisfy Rust 1.97 Clippy",
           "timestamp": "2026-07-27T12:43:17+09:00",
           "tree_id": "e06ad53aed9587e4e569235304df6cc0c5faa020",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/27fdaeed716929d279d9acbcd36d9d0ece6d9875"
+          "url": "https://github.com/crane-valley/kylix/commit/27fdaeed716929d279d9acbcd36d9d0ece6d9875"
         },
         "date": 1785124235735,
         "tool": "cargo",
@@ -10622,7 +10622,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.26.0 to 3.27.0 (#66)\n\nBumps [tempfile](https://github.com/Stebalien/tempfile) from 3.26.0 to 3.27.0.\n- [Changelog](https://github.com/Stebalien/tempfile/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/Stebalien/tempfile/compare/v3.26.0...v3.27.0)\n\n---\nupdated-dependencies:\n- dependency-name: tempfile\n  dependency-version: 3.27.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T14:58:44+09:00",
           "tree_id": "47497410e1c4c17ca937785069226b60ab0779b6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/22b43ddab845dea588237e9cc2e5923d4eef3342"
+          "url": "https://github.com/crane-valley/kylix/commit/22b43ddab845dea588237e9cc2e5923d4eef3342"
         },
         "date": 1785132287945,
         "tool": "cargo",
@@ -10808,7 +10808,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump benchmark-action/github-action-benchmark (#68)\n\nBumps [benchmark-action/github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) from 1.21.0 to 1.22.1.\n- [Release notes](https://github.com/benchmark-action/github-action-benchmark/releases)\n- [Changelog](https://github.com/benchmark-action/github-action-benchmark/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/benchmark-action/github-action-benchmark/compare/a7bc2366eda11037936ea57d811a43b3418d3073...52576c92bccf6ac60c8223ec7eb2565637cae9ba)\n\n---\nupdated-dependencies:\n- dependency-name: benchmark-action/github-action-benchmark\n  dependency-version: 1.22.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T14:59:48+09:00",
           "tree_id": "30b656fa69b0a281a8e3fd265339ea40a20a8e1c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2c8ff1633c72a59ecf3c722eb5a4cde91fa5b8db"
+          "url": "https://github.com/crane-valley/kylix/commit/2c8ff1633c72a59ecf3c722eb5a4cde91fa5b8db"
         },
         "date": 1785132336635,
         "tool": "cargo",
@@ -10994,7 +10994,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/checkout from 6 to 7 (#69)\n\nBumps [actions/checkout](https://github.com/actions/checkout) from 6 to 7.\n- [Release notes](https://github.com/actions/checkout/releases)\n- [Changelog](https://github.com/actions/checkout/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/actions/checkout/compare/v6...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/checkout\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T15:07:10+09:00",
           "tree_id": "38bb812c26eaac85f408544e714bb4081f0a6190",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/19cef1e3437a86d57f09772c637aabfad32e0abc"
+          "url": "https://github.com/crane-valley/kylix/commit/19cef1e3437a86d57f09772c637aabfad32e0abc"
         },
         "date": 1785132833164,
         "tool": "cargo",
@@ -11180,7 +11180,7 @@ window.BENCHMARK_DATA = {
           "message": "Update README.md (#71)",
           "timestamp": "2026-07-27T15:50:40+09:00",
           "tree_id": "0cee2fde460756383d5de1d460e8f0e8a3c7ea14",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6d61a1ef1f15a478c0496be597f0d34b9a3725bf"
+          "url": "https://github.com/crane-valley/kylix/commit/6d61a1ef1f15a478c0496be597f0d34b9a3725bf"
         },
         "date": 1785135433997,
         "tool": "cargo",
@@ -11366,7 +11366,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: split benchmark implementation by responsibility (#72)\n\n* refactor: split benchmark implementation by responsibility\n\n* fix: fail benchmark runs on cryptographic errors\n\n* fix: preserve fractional benchmark timings\n\n* fix: report missing liboqs signature runner",
           "timestamp": "2026-07-28T00:39:00+09:00",
           "tree_id": "28b9dbcadaeaead4a3eb057c318a7aa5ca062ad8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/dbb946a6f9c61af199e4ad06b912ce6f83eba797"
+          "url": "https://github.com/crane-valley/kylix/commit/dbb946a6f9c61af199e4ad06b912ce6f83eba797"
         },
         "date": 1785167149151,
         "tool": "cargo",
@@ -11552,7 +11552,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump benchmark-action/github-action-benchmark (#73)\n\nBumps [benchmark-action/github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) from 1.22.1 to 1.22.2.\n- [Release notes](https://github.com/benchmark-action/github-action-benchmark/releases)\n- [Changelog](https://github.com/benchmark-action/github-action-benchmark/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/benchmark-action/github-action-benchmark/compare/52576c92bccf6ac60c8223ec7eb2565637cae9ba...4322e5726e6334590d251fc4f92bec0efafc45dc)\n\n---\nupdated-dependencies:\n- dependency-name: benchmark-action/github-action-benchmark\n  dependency-version: 1.22.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-10-09T23:49:04-07:00",
           "tree_id": "a5baabb76a51d0e9c65e55e1fb1964514c9b5d60",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6568c4c0bdbe33a4b4727bb2e46a33b4cc650f3b"
+          "url": "https://github.com/crane-valley/kylix/commit/6568c4c0bdbe33a4b4727bb2e46a33b4cc650f3b"
         },
         "date": 1791615360844,
         "tool": "cargo",
@@ -11738,7 +11738,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: move kylix-pqc to the FIPS-conformant main revision (#74)\n\nThe v0.4.5 pin predates the library's pure-signature domain separation, the FIPS 203 decapsulation-key hash check, the ML-DSA ct0 norm check and the secret-handling fixes. Pin kylix main 0bc9d97 (0.5.0, untagged) and move to the renamed ML-DSA variant modules.\n\nBREAKING: signatures made by 0.5.3 and earlier no longer verify against the content they were made over; re-sign with this build. Key files are unchanged.\n\nTests use NIST ACVP external/pure vectors with an empty context, so they fail on the old pin.",
           "timestamp": "2026-12-06T22:51:50+09:00",
           "tree_id": "bde9c86c52c9de0841ee733dcfc98ee03dc1159c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0fc948035527f0ba1c6a0504f45c20206264ca7d"
+          "url": "https://github.com/crane-valley/kylix/commit/0fc948035527f0ba1c6a0504f45c20206264ca7d"
         },
         "date": 1796565475605,
         "tool": "cargo",
@@ -11924,7 +11924,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: harden workflows, verify release tooling, and attest release artifacts (#76)\n\n* ci: harden workflows, verify release tooling, and attest release artifacts\n\nGive every job the least token it needs (only the release host job can write), pin all actions by commit SHA, drop persisted checkout credentials, and pass tag and dist arguments to shells through env. Verify the cargo-dist installer and the Windows archive by SHA-256 before running them, restrict release tags to v*, and attest both platform archives and the installer scripts. Split benchmark publishing away from jobs that run dependency code, pin liboqs, build with --locked, add a cargo audit workflow, and update rand and crossbeam-epoch for open advisories.\n\n* fix(ci): clear cached Criterion state before benchmark runs\n\nrust-cache keeps target/criterion as directories without their files. On a cache hit Criterion finds an empty base directory and prints a baseline load error into each bencher line, so github-action-benchmark finds no result and the Compare jobs fail on every push after the first.",
           "timestamp": "2026-12-07T08:07:51+09:00",
           "tree_id": "d600c766b3099e2b5b89a61410ecdbe4ccf419f3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/acc8e2bad4d0681e5d77f544380ba5b13d0dd747"
+          "url": "https://github.com/crane-valley/kylix/commit/acc8e2bad4d0681e5d77f544380ba5b13d0dd747"
         },
         "date": 1796598891530,
         "tool": "cargo",
@@ -12110,7 +12110,7 @@ window.BENCHMARK_DATA = {
           "message": "fix!: keep shared secrets off stdout and write secret files owner-only on every platform (#77)\n\n* fix!: keep shared secrets off stdout and write secret files owner-only on every platform\n\nencaps and decaps printed the shared secret to stdout; it now goes to --secret-file or, labelled, to stderr. Secret files are staged in an owner-only temp file and renamed into place on Windows as well as Unix (protected owner-only DACL, warning on volumes without ACLs), temp files are removed on failure, and keygen stages both files before replacing either. PEM input must carry the label the operation expects, PEM text for secrets is built in one zeroized allocation, a hex key read as base64 gets a pointed error, and sign/verify --algo accept only signature algorithms.\n\nBREAKING CHANGE: the shared secret is no longer written to stdout, and PEM inputs with a label that does not match the operation are rejected.\n\n* fix(cli): print the shared secret only to a terminal\n\nWithout --secret-file, encaps and decaps wrote the shared secret to stderr, which a CI log or a 2> redirect captures with exit code 0. They now print it only when stderr is a terminal (decaps: stdout too) and otherwise refuse before doing any work.\n\nencaps writes the secret to its owner-only temp file before the ciphertext is emitted and renames it afterwards, so an unwritable secret path fails first and a failed ciphertext write leaves an existing secret file unchanged. --secret-file may not be the same file as another input or output of the command, checked again once the ciphertext file exists. Secret-key decode errors no longer quote the offending character or its position.",
           "timestamp": "2026-12-07T08:29:38+09:00",
           "tree_id": "343a293dad3ca13dc357486b99513be86aaa2c26",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6a5e2b9c8fb87bee730eea789e9d6d87c0d9a4ee"
+          "url": "https://github.com/crane-valley/kylix/commit/6a5e2b9c8fb87bee730eea789e9d6d87c0d9a4ee"
         },
         "date": 1796600165424,
         "tool": "cargo",
@@ -12296,7 +12296,7 @@ window.BENCHMARK_DATA = {
           "message": "fix(deps): update serde_json to 1.0.157 (#86)\n\nUpdate the locked serde_json release to address RUSTSEC-2026-0649, RUSTSEC-2026-0650, and RUSTSEC-2026-0659. The published registry checksum matches the downloaded crate and Cargo.lock.",
           "timestamp": "2026-12-14T14:37:51+09:00",
           "tree_id": "15ef04c9e33138c2b7313b5db5d16aad5fe3ac5e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0851742eb214f4de7998a606d9cc7480e19e95ac"
+          "url": "https://github.com/crane-valley/kylix/commit/0851742eb214f4de7998a606d9cc7480e19e95ac"
         },
         "date": 1797227103406,
         "tool": "cargo",
@@ -12482,7 +12482,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump serde to 1.0.230 (#84)\n\nUpdate the locked serde family without changing serde_json 1.0.157. Verified the CLI binary with `cargo +1.75.0 check --locked -p kylix-cli --bin kylix` on Windows.",
           "timestamp": "2026-12-14T15:58:47+09:00",
           "tree_id": "ce5c9ce2c84c999dd6cb4f426652dd7be0ccd30c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a8dfbf89fb2804fa5c22fb98e5e2e147fad98722"
+          "url": "https://github.com/crane-valley/kylix/commit/a8dfbf89fb2804fa5c22fb98e5e2e147fad98722"
         },
         "date": 1797231944406,
         "tool": "cargo",
@@ -12668,7 +12668,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update the cargo-audit installer (#83)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.87.21 to 2.90.13.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/4cef1412cce204788f482e778a0b9187f9626a29...b581dad4aab2de49d9f6c9a8dfadeeef765c8960)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.90.13\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:07:50+09:00",
           "tree_id": "9968accb97c3306046e2fccdf4234ec3396b7977",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d38580405deaebb7379d0b23313269dd915f3a3f"
+          "url": "https://github.com/crane-valley/kylix/commit/d38580405deaebb7379d0b23313269dd915f3a3f"
         },
         "date": 1797232450231,
         "tool": "cargo",
@@ -12854,7 +12854,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update the benchmark nightly toolchain pin (#79)\n\nUpdates the requirements on [dtolnay/rust-toolchain](https://github.com/dtolnay/rust-toolchain) to permit the latest version.\n- [Release notes](https://github.com/dtolnay/rust-toolchain/releases)\n- [Commits](https://github.com/dtolnay/rust-toolchain/commits/39008827e6b4319a349e9a42dfc90579dd25f1ca)\n\n---\nupdated-dependencies:\n- dependency-name: dtolnay/rust-toolchain\n  dependency-version: 39008827e6b4319a349e9a42dfc90579dd25f1ca\n  dependency-type: direct:production\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:08:18+09:00",
           "tree_id": "4d509a7e5aed4b097c88f289369c01cae43dd72f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b55cefe76118ddcef4b89d11a7baf2388a79f39d"
+          "url": "https://github.com/crane-valley/kylix/commit/b55cefe76118ddcef4b89d11a7baf2388a79f39d"
         },
         "date": 1797232475600,
         "tool": "cargo",
@@ -13040,7 +13040,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update release build-provenance attestation (#78)\n\nBumps [actions/attest-build-provenance](https://github.com/actions/attest-build-provenance) from 2.4.0 to 4.2.2.\n- [Release notes](https://github.com/actions/attest-build-provenance/releases)\n- [Changelog](https://github.com/actions/attest-build-provenance/blob/main/RELEASE.md)\n- [Commits](https://github.com/actions/attest-build-provenance/compare/e8998f949152b193b063cb0ec769d69d929409be...4d101475d8b20a2381f78447822ac1eab6504dd8)\n\n---\nupdated-dependencies:\n- dependency-name: actions/attest-build-provenance\n  dependency-version: 4.2.2\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:10:39+09:00",
           "tree_id": "fd06b14ebbe5b732b10e9f7666315a47bd36dfe2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/69ae34c5bafd89664f9e8b312f609368afe654c2"
+          "url": "https://github.com/crane-valley/kylix/commit/69ae34c5bafd89664f9e8b312f609368afe654c2"
         },
         "date": 1797232617775,
         "tool": "cargo",
@@ -13226,7 +13226,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: filter Dependabot releases incompatible with Rust 1.75 (#87)\n\nAdd finite Cargo update exclusions for 21 published versions of zeroize, windows-sys, assert_cmd, and clap_complete known to require Rust 1.85. Leave other releases, Actions updates, the lockfile, and the existing audit workflow unchanged.",
           "timestamp": "2026-12-14T16:52:03+09:00",
           "tree_id": "5ea5e47140e8a82e76122f68dcdc4ffd33885f47",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d57925e3a6700ea7184f416858a80e3f310e60cf"
+          "url": "https://github.com/crane-valley/kylix/commit/d57925e3a6700ea7184f416858a80e3f310e60cf"
         },
         "date": 1797235091582,
         "tool": "cargo",
@@ -13412,7 +13412,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.102 to 1.0.105 (#88)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.102 to 1.0.105.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.102...1.0.105)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.105\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:33:08+09:00",
           "tree_id": "cbc3d0b922420f828a922dcc61d7c5e9e1bc2b43",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fddb911eefae4980e7d103502023234b1e038ccc"
+          "url": "https://github.com/crane-valley/kylix/commit/fddb911eefae4980e7d103502023234b1e038ccc"
         },
         "date": 1797766805754,
         "tool": "cargo",
@@ -13598,7 +13598,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.90.13 to 2.90.19 (#89)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.90.13 to 2.90.19.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/b581dad4aab2de49d9f6c9a8dfadeeef765c8960...b1bff72f9b577aab3eca17ec2d85fb5926c2c457)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.90.19\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:34:09+09:00",
           "tree_id": "e626f0db318bb8680408231db108d39a6c8a9439",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c0145e12ad35d612d2ac865475cd2eecdaab353d"
+          "url": "https://github.com/crane-valley/kylix/commit/c0145e12ad35d612d2ac865475cd2eecdaab353d"
         },
         "date": 1797766826970,
         "tool": "cargo",
@@ -13784,7 +13784,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump base64 from 0.22.1 to 0.23.1 (#91)\n\nBumps [base64](https://github.com/marshallpierce/rust-base64) from 0.22.1 to 0.23.1.\n- [Changelog](https://github.com/marshallpierce/rust-base64/blob/master/RELEASE-NOTES.md)\n- [Commits](https://github.com/marshallpierce/rust-base64/compare/v0.22.1...v0.23.1)\n\n---\nupdated-dependencies:\n- dependency-name: base64\n  dependency-version: 0.23.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:35:26+09:00",
           "tree_id": "3405c457d51c8164de0ffa6c3443c43cb86976bd",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5859d3775486e1a7fbfc00de850f1dd73ebc2f4b"
+          "url": "https://github.com/crane-valley/kylix/commit/5859d3775486e1a7fbfc00de850f1dd73ebc2f4b"
         },
         "date": 1797766919142,
         "tool": "cargo",
@@ -13970,7 +13970,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump which from 8.0.2 to 8.0.7 (#92)\n\nBumps [which](https://github.com/harryfei/which-rs) from 8.0.2 to 8.0.7.\n- [Release notes](https://github.com/harryfei/which-rs/releases)\n- [Changelog](https://github.com/harryfei/which-rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/harryfei/which-rs/compare/8.0.2...8.0.7)\n\n---\nupdated-dependencies:\n- dependency-name: which\n  dependency-version: 8.0.7\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:35:57+09:00",
           "tree_id": "7287819b8f4007dcfee6cbf92f9a10beeb91f911",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/8819f1459844526ba5ba2a94d032f1f5d999c185"
+          "url": "https://github.com/crane-valley/kylix/commit/8819f1459844526ba5ba2a94d032f1f5d999c185"
         },
         "date": 1797766943543,
         "tool": "cargo",
@@ -14156,7 +14156,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: protect CLI inputs, clarify benchmark defaults and update Kylix (#93)\n\n* fix: protect CLI inputs, clarify benchmark defaults and update Kylix\n\n* fix: preserve Windows device I/O and check outputs before reading messages",
           "timestamp": "2026-12-20T20:47:57+09:00",
           "tree_id": "bce94a00781f9d9f24379e8574e68bc084d0441f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6d6767560508c9638c41a165f9568ce2343bcc69"
+          "url": "https://github.com/crane-valley/kylix/commit/6d6767560508c9638c41a165f9568ce2343bcc69"
         },
         "date": 1797767644340,
         "tool": "cargo",
@@ -14342,7 +14342,7 @@ window.BENCHMARK_DATA = {
           "message": "build: raise the CLI workspace MSRV to Rust 1.85 and check it in CI (#94)",
           "timestamp": "2026-12-20T20:50:05+09:00",
           "tree_id": "70f07ff66272881387306c1325026aa08bb26010",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/01fdc866cc7d4272d89295773afa137d8c8a8c9e"
+          "url": "https://github.com/crane-valley/kylix/commit/01fdc866cc7d4272d89295773afa137d8c8a8c9e"
         },
         "date": 1797767793606,
         "tool": "cargo",
@@ -14528,7 +14528,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump clap_complete from 4.5.66 to 4.6.9 (#90)\n\nUpdate the locked clap_complete version to 4.6.9. Verified the default CLI and all-feature builds on Rust 1.85.0.",
           "timestamp": "2026-12-20T20:57:08+09:00",
           "tree_id": "78be6853f12886f3482700b6ac222ade2749690e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/38fe3d2547cec61cd6afa7971abb1d0e758b2d10"
+          "url": "https://github.com/crane-valley/kylix/commit/38fe3d2547cec61cd6afa7971abb1d0e758b2d10"
         },
         "date": 1797768214731,
         "tool": "cargo",
@@ -14714,7 +14714,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.90.19 to 2.91.3 (#95)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.90.19 to 2.91.3.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/b1bff72f9b577aab3eca17ec2d85fb5926c2c457...501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.3\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T21:00:47+09:00",
           "tree_id": "2d41dbb1995a3aa2c12472db26bdd6903a58cf99",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2e4cefd2a7864f73cbd440168b9df2aaabb72f77"
+          "url": "https://github.com/crane-valley/kylix/commit/2e4cefd2a7864f73cbd440168b9df2aaabb72f77"
         },
         "date": 1797768440786,
         "tool": "cargo",
@@ -14900,7 +14900,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: follow Kylix Rust 1.85 migration and update rand to 0.10 (#96)",
           "timestamp": "2026-12-20T21:35:26+09:00",
           "tree_id": "a393e1010e7c65633a633871b791185b492cb724",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/183b772bfc3e538e3a0489b4e1311b8eaa6a3204"
+          "url": "https://github.com/crane-valley/kylix/commit/183b772bfc3e538e3a0489b4e1311b8eaa6a3204"
         },
         "date": 1797770524623,
         "tool": "cargo",
@@ -15086,7 +15086,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to e09a17a for ML-KEM optimizations (#97)",
           "timestamp": "2026-12-20T23:26:59+09:00",
           "tree_id": "133a9f19f0394128eb04666a418928c8779ad90b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b83636e54a352590f99169a3ded1d3843d4ce4ec"
+          "url": "https://github.com/crane-valley/kylix/commit/b83636e54a352590f99169a3ded1d3843d4ce4ec"
         },
         "date": 1797777182549,
         "tool": "cargo",
@@ -15272,7 +15272,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 74415e0 for ML-KEM optimizations (#98)",
           "timestamp": "2026-12-21T07:18:48+09:00",
           "tree_id": "72c3fbbaa9d22ec70eff75e40c36e25edbbdc9d3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/98239a9b3273ebe4c0bd7790862c3656b2810346"
+          "url": "https://github.com/crane-valley/kylix/commit/98239a9b3273ebe4c0bd7790862c3656b2810346"
         },
         "date": 1797805515385,
         "tool": "cargo",
@@ -15458,7 +15458,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 5e1ada3 for x86-64 ML-KEM optimizations (#99)",
           "timestamp": "2026-12-21T08:58:40+09:00",
           "tree_id": "1678027b2bb4f25ae1e381be1c07a1bc136450af",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2d3354747355a6bea0cd8df8ae2a45769391e48a"
+          "url": "https://github.com/crane-valley/kylix/commit/2d3354747355a6bea0cd8df8ae2a45769391e48a"
         },
         "date": 1797811505841,
         "tool": "cargo",
@@ -15644,7 +15644,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump clap_complete from 4.6.9 to 4.6.12 (#100)\n\nBumps [clap_complete](https://github.com/clap-rs/clap) from 4.6.9 to 4.6.12.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.6.9...clap_complete-v4.6.12)\n\n---\nupdated-dependencies:\n- dependency-name: clap_complete\n  dependency-version: 4.6.12\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-21T09:15:30+09:00",
           "tree_id": "38714ce0cf4eb3793d548fba79e88fafb9a08905",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0526ad5e5ff8ae7c00c95368ae6790392433a9c4"
+          "url": "https://github.com/crane-valley/kylix/commit/0526ad5e5ff8ae7c00c95368ae6790392433a9c4"
         },
         "date": 1797812542877,
         "tool": "cargo",
@@ -15830,7 +15830,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to d75f92a for ML-KEM optimizations (#101)\n\nPin all five Kylix crates to the reviewed 0.5.0 revision from crane-valley/kylix#263 and update the unreleased changelog entry.",
           "timestamp": "2026-12-21T12:45:33+09:00",
           "tree_id": "3d85fb0da4317d54e18050fcda70612ebe09c980",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e7ba7bca999e305bf3b6d0716e885fe106050dbc"
+          "url": "https://github.com/crane-valley/kylix/commit/e7ba7bca999e305bf3b6d0716e885fe106050dbc"
         },
         "date": 1797825120255,
         "tool": "cargo",
@@ -16016,7 +16016,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: compare CLI benchmarks on the same runner in alternating pairs (#102)\n\n* ci: compare CLI benchmarks on the same runner in alternating pairs\n\n* ci: compare against the PR test merge and verify manual runs\n\n* ci: resolve the exact base from the test merge first parent",
           "timestamp": "2026-12-21T12:59:09+09:00",
           "tree_id": "d92e30ab09a3d65dc8f1dc8745d09fce34295f41",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/4e29d26c16a9dc26dc3b733a54cc1c10c7a90ea7"
+          "url": "https://github.com/crane-valley/kylix/commit/4e29d26c16a9dc26dc3b733a54cc1c10c7a90ea7"
         },
         "date": 1797825922139,
         "tool": "cargo",
@@ -16202,7 +16202,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 4ca1a5d and align rustversion (#103)",
           "timestamp": "2026-12-21T14:09:42+09:00",
           "tree_id": "3378cb91f54af159201fb7bc5021c280ad303836",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/795393fbba49d998ac17daf13258cc433512436a"
+          "url": "https://github.com/crane-valley/kylix/commit/795393fbba49d998ac17daf13258cc433512436a"
         },
         "date": 1797830183319,
         "tool": "cargo",
@@ -16388,7 +16388,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: report CPU models and five-trial ML-KEM benchmark medians (#104)\n\nRun the ML-KEM-768 comparison five times with 30,000 Kylix iterations per operation. Validate both libraries’ JSON measurements and show the CPU model, per-operation medians and individual trials in the CI summary and PR comment.",
           "timestamp": "2026-12-21T14:22:37+09:00",
           "tree_id": "7a08a5567a0953e27ea43b118201efa8a0a7c682",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/f146c8342f6f1fee48813a37c444312fcabffa7a"
+          "url": "https://github.com/crane-valley/kylix/commit/f146c8342f6f1fee48813a37c444312fcabffa7a"
         },
         "date": 1797830950414,
         "tool": "cargo",
@@ -16574,7 +16574,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: compare all three ML-KEM parameter sets with liboqs (#105)\n\nRun all three parameter sets in each of five trials. Validate the requested algorithm, report separate medians and count strict Kylix wins across the nine comparisons.",
           "timestamp": "2026-12-21T15:44:03+09:00",
           "tree_id": "dcd04a47ad403d92feccdc74c7326a06c5708ca2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e2193fe10ca3a3433ff09458a0ab1a752d67dc54"
+          "url": "https://github.com/crane-valley/kylix/commit/e2193fe10ca3a3433ff09458a0ab1a752d67dc54"
         },
         "date": 1797835823362,
         "tool": "cargo",
@@ -16760,7 +16760,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to ddec315 for ML-KEM optimizations (#106)\n\nPin the workspace and all five locked Kylix packages to the merge of crane-valley/kylix#264. Keep the 0.5.0 version and benchmark configuration unchanged.",
           "timestamp": "2026-12-21T19:28:25+09:00",
           "tree_id": "51c8994a4f03d728c295d61602ea41831d5eb74a",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d5712a0186318e07b4dc18a96dc7004e02f64f6c"
+          "url": "https://github.com/crane-valley/kylix/commit/d5712a0186318e07b4dc18a96dc7004e02f64f6c"
         },
         "date": 1797849289983,
         "tool": "cargo",
@@ -16946,7 +16946,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: post only external benchmark results from the current run attempt (#107)\n\nScope report artifacts to the current workflow attempt and use distinct platform filenames. Link each PR comment to the producing attempt and skip platforms without a fresh report.",
           "timestamp": "2026-12-21T20:11:52+09:00",
           "tree_id": "7cee6a4c9854e828285787aee3d31751792809d9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/637b862fa30f068b8547e3db794f10cd44270325"
+          "url": "https://github.com/crane-valley/kylix/commit/637b862fa30f068b8547e3db794f10cd44270325"
         },
         "date": 1797851922512,
         "tool": "cargo",
@@ -17132,7 +17132,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 87750df for ML-KEM-1024 encapsulation (#108)\n\nRefresh all five Kylix Git sources and the unreleased dependency note. Print Linux CPU flags in the external comparison job to distinguish runners with different SIMD support.",
           "timestamp": "2026-12-22T05:18:29+09:00",
           "tree_id": "33a61e7ad17144983914ed523b84304b409f11c3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c766d54e67b26bdb6e0f27c7a97cb7a0bd31b11c"
+          "url": "https://github.com/crane-valley/kylix/commit/c766d54e67b26bdb6e0f27c7a97cb7a0bd31b11c"
         },
         "date": 1797884690102,
         "tool": "cargo",
@@ -17318,7 +17318,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to b537433 for AVX2 ML-KEM improvements (#109)\n\nPin the five Kylix packages to the 0.5.0 revision from crane-valley/kylix#267 and update the unreleased dependency note.",
           "timestamp": "2026-12-22T12:28:34+09:00",
           "tree_id": "3cc003c3abe6ede47f67cbac8d6fa682f22f7946",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/93bd3be1568762dce522d2a48f11c6d396a23144"
+          "url": "https://github.com/crane-valley/kylix/commit/93bd3be1568762dce522d2a48f11c6d396a23144"
         },
         "date": 1797910500029,
         "tool": "cargo",
@@ -17504,7 +17504,7 @@ window.BENCHMARK_DATA = {
           "message": "Compare all ML-DSA parameter sets with liboqs in CI (#110)\n\nReport independent ML-DSA and ML-KEM medians for five trials. Map speed_sig keypair to keygen, align the liboqs time budgets and vary 50-byte ML-DSA signing inputs.",
           "timestamp": "2026-12-22T14:56:56+09:00",
           "tree_id": "0f03d3d4c078577d235c5bc9ff180ee0a818d3e3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a404725a07f4fdb84e9c6b9c282a2b28d683f163"
+          "url": "https://github.com/crane-valley/kylix/commit/a404725a07f4fdb84e9c6b9c282a2b28d683f163"
         },
         "date": 1797919400362,
         "tool": "cargo",
@@ -17690,7 +17690,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 7379ae3 for ML-DSA improvements (#111)\n\nPin the five Kylix packages to 7379ae34cbff1ac3dc05ef96d9a6028fd92ab45f and update the unreleased dependency note. The package version remains 0.5.0. Include the existing rustversion dependency for ML-DSA.",
           "timestamp": "2026-12-23T17:04:23+09:00",
           "tree_id": "be7f92bc95ec20a7f37d11b8abdba21b440d025e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5db31c5661b035607f03a9656b35932e992fd5fc"
+          "url": "https://github.com/crane-valley/kylix/commit/5db31c5661b035607f03a9656b35932e992fd5fc"
         },
         "date": 1798013467858,
         "tool": "cargo",
@@ -17876,7 +17876,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 4a31eba for faster ML-DSA verification (#112)\n\nPin all five Kylix packages to 4a31eba and refresh the unreleased changelog. Keep the CLI and benchmark harness unchanged.",
           "timestamp": "2026-12-24T08:58:38+09:00",
           "tree_id": "117788e86652cf3e18bf5bd176062207601358ef",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/367f9bfceba862dcd0bcd31b7a601a7c3925a4be"
+          "url": "https://github.com/crane-valley/kylix/commit/367f9bfceba862dcd0bcd31b7a601a7c3925a4be"
         },
         "date": 1798070693521,
         "tool": "cargo",
@@ -18062,7 +18062,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to ad99529 for faster ML-DSA signing (#113)\n\nPin all five Kylix Git sources to the revision merged in crane-valley/kylix#271. Retain version 0.5.0 and update the unreleased changelog entry.",
           "timestamp": "2026-12-24T21:33:02+09:00",
           "tree_id": "a1d77383c7293abd86e50da41a542f0a7bb0b80e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/83df6f5c9540bc51930a31176e9527f5da6324f6"
+          "url": "https://github.com/crane-valley/kylix/commit/83df6f5c9540bc51930a31176e9527f5da6324f6"
         },
         "date": 1798115971078,
         "tool": "cargo",
@@ -18248,7 +18248,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 73320f3 for ML-KEM and SLH-DSA (#114)\n\nPin kylix-pqc and the four related Git sources to 73320f33b261d5079a1431d2019b6499ab95105f from crane-valley/kylix#274. Update the unreleased changelog entry.",
           "timestamp": "2026-12-26T09:31:30+09:00",
           "tree_id": "0c318710947a83c17b6e58b93b6a62ec6b7b6419",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/39a3383dab1e6aa27a1c648625ad0a2b36a01faf"
+          "url": "https://github.com/crane-valley/kylix/commit/39a3383dab1e6aa27a1c648625ad0a2b36a01faf"
         },
         "date": 1798245518489,
         "tool": "cargo",
@@ -18434,7 +18434,7 @@ window.BENCHMARK_DATA = {
           "message": "feat(cli): stream ML-DSA message files during signing and verification (#115)",
           "timestamp": "2026-12-26T09:55:24+09:00",
           "tree_id": "3f999e4ce774ccf2c2d83e330b2155d705f7384d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2445ced8a7b1a741e57a297af92937fc4bdf95fa"
+          "url": "https://github.com/crane-valley/kylix/commit/2445ced8a7b1a741e57a297af92937fc4bdf95fa"
         },
         "date": 1798246918632,
         "tool": "cargo",
@@ -18620,7 +18620,7 @@ window.BENCHMARK_DATA = {
           "message": "perf(cli): use the lower-allocation ML-DSA signer from Kylix (#116)",
           "timestamp": "2026-12-26T11:21:26+09:00",
           "tree_id": "6084e8897d79c19f3a64b3e106eb8f87579280c6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d16f27ec76a1d9a6e693efc174e60530c2eb414c"
+          "url": "https://github.com/crane-valley/kylix/commit/d16f27ec76a1d9a6e693efc174e60530c2eb414c"
         },
         "date": 1798252075034,
         "tool": "cargo",
@@ -18806,7 +18806,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: recheck apparent benchmark slowdowns against same-binary controls (#117)\n\nRecheck screen increases on the same runner using balanced blocks and controls. Retain raw timings and classify incomplete measurements separately. Keep PR alerts advisory and require a repeated doubling.",
           "timestamp": "2026-12-26T17:40:20+09:00",
           "tree_id": "636a76bdd61c09d733509f77102e261831fc60b6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d25810727000e623de6bd1924b92c2d02f776c34"
+          "url": "https://github.com/crane-valley/kylix/commit/d25810727000e623de6bd1924b92c2d02f776c34"
         },
         "date": 1798274795231,
         "tool": "cargo",
@@ -18992,7 +18992,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: use faster SLH-DSA SHAKE verification from Kylix (#118)\n\nUpdate the workspace dependency and all five lockfile entries to crane-valley/kylix#277. Keep the CLI interface and benchmark driver unchanged.",
           "timestamp": "2026-12-27T00:54:41+09:00",
           "tree_id": "3250f6fc90bb9b001d1894105755e496bc89bfb8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/3e25e8b37db2da67ae8a9288d9e7c6c781db99dc"
+          "url": "https://github.com/crane-valley/kylix/commit/3e25e8b37db2da67ae8a9288d9e7c6c781db99dc"
         },
         "date": 1798300895001,
         "tool": "cargo",
@@ -19178,7 +19178,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: trim redundant agent instructions (#120)",
           "timestamp": "2026-12-28T22:54:53+09:00",
           "tree_id": "a2fa22bc2b21327400f771f339e1d51610156e35",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/43f95d810b2f2971805ad6b9d0f3acc171445e6a"
+          "url": "https://github.com/crane-valley/kylix/commit/43f95d810b2f2971805ad6b9d0f3acc171445e6a"
         },
         "date": 1798466489494,
         "tool": "cargo",
@@ -19364,7 +19364,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.91.3 to 2.91.8 (#119)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.91.3 to 2.91.8.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c...f3a5dec8ce3745cc672898b7480dc5425573cb87)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.8\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-30T14:42:45+09:00",
           "tree_id": "564f9fc17dd02f2c09731e7d2381d10c33ee49d9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cee37d94416a7b7e09345b1a44914da9794b52d8"
+          "url": "https://github.com/crane-valley/kylix/commit/cee37d94416a7b7e09345b1a44914da9794b52d8"
         },
         "date": 1798609738533,
         "tool": "cargo",
@@ -19550,7 +19550,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: pin the reviewed Kylix source and retire installer links (#121)\n\n* deps: pin the reviewed Kylix source and retire installer links\n\n* docs: identify fixed source builds and explain legacy compatibility\n\n* docs: verify CLI ancestry and clarify migration checks\n\n* docs: print the source revision only after validating its history\n\n* docs: inspect the changelog and dependencies at the same revision",
           "timestamp": "2026-12-30T15:39:08+09:00",
           "tree_id": "32b57611f909cd218e2670df49c373de32af37f7",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/f30f4e6d7eaee1223be8d26badf0bcbde7a4a6d1"
+          "url": "https://github.com/crane-valley/kylix/commit/f30f4e6d7eaee1223be8d26badf0bcbde7a4a6d1"
         },
         "date": 1798613140274,
         "tool": "cargo",
@@ -19736,7 +19736,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: simplify CLI installation and document current fixes (#122)",
           "timestamp": "2026-12-30T16:57:35+09:00",
           "tree_id": "99e1ecf427622fb0ad5ec039a4b885e3205ac7e5",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/897572f78082ec7ead298e0aecb36fb277413791"
+          "url": "https://github.com/crane-valley/kylix/commit/897572f78082ec7ead298e0aecb36fb277413791"
         },
         "date": 1798617855339,
         "tool": "cargo",
@@ -19922,7 +19922,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: refuse to sign with an SLH-DSA key of another parameter set (#123)\n\nSLH-DSA sets of one security level (-s and -f, SHAKE and SHA2) have equal\nkey sizes and the key files do not name the set. Signing with the wrong\n--algo exited 0 and wrote a signature that nobody could verify.\n\nVerify every new SLH-DSA signature with the public key stored in the\nsigning key before encoding or writing it. On a mismatch, exit with code 1,\ncreate no output file and leave an existing one unchanged.\n\nChecking after signing was preferred over recomputing PK.root first. The\nlibrary has no public function for that, and for the -s sets it costs a\nwhole top-layer tree, against 1 to 3 ms for one verification. Verification\nalso covers the finished signature. ML-DSA needs no such check because its\nsets have different key sizes.\n\nkylix verify now names both sizes when a signature does not fit --algo.\nThe check itself, its position and its exit code are unchanged. The error\nfor a missing --algo asks for the set the key was generated for.",
           "timestamp": "2026-12-30T17:48:45+09:00",
           "tree_id": "78081ca6f875da210ff170314274d383dd34d6bb",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bc138769301f2ce3be9d311f1b6d2abded8377bb"
+          "url": "https://github.com/crane-valley/kylix/commit/bc138769301f2ce3be9d311f1b6d2abded8377bb"
         },
         "date": 1798620916726,
         "tool": "cargo",
@@ -20108,7 +20108,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: remove comments that restate the code (#124)\n\nKeep a comment only where it explains why unusual code is the way it is and a reader could not tell from the code. Remove all others, doc comments and Python docstrings included. Behavior does not change.\n\nKept: SAFETY preconditions, zeroization and secret-output reasons, Windows file quirks, the SLH-DSA check after signing, OpenSSL and liboqs output quirks, CI workarounds. Doc comments on clap types stay because they are the --help text. release.yml and dist-workspace.toml are not touched.\n\nREADME.md and docs/adr already record the other removed reasons that still matter, such as key pair replacement, the terminal rule for shared secrets and the benchmark recheck method.",
           "timestamp": "2026-12-30T19:11:16+09:00",
           "tree_id": "e2c01fcbc0519228d43b834dad671d7af3214ce7",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cec4cdecb31ddb5e4c6d92b1331f8d3d14920ecd"
+          "url": "https://github.com/crane-valley/kylix/commit/cec4cdecb31ddb5e4c6d92b1331f8d3d14920ecd"
         },
         "date": 1798625847919,
         "tool": "cargo",
@@ -20294,7 +20294,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: read SPKI and PKCS#8 key files (#126)\n\nencaps, decaps, sign and verify accept standard key files, as PEM or as\nhex or base64 of the DER, through the key API of the library. The object\nidentifier selects the algorithm, so SLH-DSA keys need no --algo, and a\ncontradicting --algo is refused before the message is read. keygen still\nwrites the previous files. docs/adr/0003 records the decision.\n\nHex and base64 have no label. Input is read as a standard key if it has\nthe structure of one or contains a NIST key identifier near its start,\nbecause a damaged one can have the length of an old raw key.\n\nOld private keys keep the length check only. Releases up to 0.5.3 made a\nsmall share of ML-DSA keys that differ from FIPS 204. They sign and\nverify, but the consistency check of the library rejects them. The test\nfixture is such a key, made with the library code before its fix.\n\nMove kylix-pqc to 50bcd5d740dd656d2c79cea7a3d3eec480ed9f5c for this API.\nIt also signs faster with SLH-DSA-SHAKE; signatures stay byte-identical.",
           "timestamp": "2026-12-30T20:46:58+09:00",
           "tree_id": "1dab5fac0fb0bf0264e71e2f27b07caf91847659",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/531a2729423f46b97b9d3154f6888eb13b2d1e4a"
+          "url": "https://github.com/crane-valley/kylix/commit/531a2729423f46b97b9d3154f6888eb13b2d1e4a"
         },
         "date": 1798631621915,
         "tool": "cargo",
@@ -20480,7 +20480,7 @@ window.BENCHMARK_DATA = {
           "message": "feat!: write SPKI and PKCS#8 key files in keygen (#127)\n\nkeygen writes standard PEM files, SubjectPublicKeyInfo and PKCS#8,\ninstead of raw key bytes in hex. With -f hex or -f base64 it writes the\nsame DER. An ML-KEM or ML-DSA private key is stored as its seed. The\nfiles name their parameter set, so SLH-DSA keys need no --algo, and\nOpenSSL can use them. Versions up to 0.5.3 cannot read them.\n\n--format no longer affects how key files are read, because PEM keys and\nhex signatures are now the defaults. The encoding of a key is detected,\nand --key-format enforces one.\n\nOld key files stay readable. sign and decaps print a warning after they\nhave used one, and verify and encaps a note with --verbose. The notice\ncomes last, so a rejected key is never said to work.\n\nThe new fixtures are key pairs of all 12 parameter sets made by the\nreleased 0.5.3 Windows binary. docs/adr/0003 records the decision.",
           "timestamp": "2026-12-30T21:41:05+09:00",
           "tree_id": "82be155bc582fb7e3cd49881e4d8728990bff17b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/28007fdb6e0d7cde352501164d7ee77637564b9e"
+          "url": "https://github.com/crane-valley/kylix/commit/28007fdb6e0d7cde352501164d7ee77637564b9e"
         },
         "date": 1798634840126,
         "tool": "cargo",
@@ -20666,7 +20666,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: use the algorithm type of the library (#128)\n\nThe CLI had its own enum with the names, families and sizes of the 12\nparameter sets, a mapping to the library type, and four functions that\nfound the set of an old key by its size. The library type has these\nfacts now. The CLI keeps one table with what the library does not know:\nwhich sets it offers, their NIST level and the words in the help.\n\nThe table also decides what is supported. The library type has variants\nfor the SLH-DSA SHA2 sets, and another crate in the build can enable\nthem, so a key that names one is refused before any operation.\n\nThe typed keys, ciphertexts and signatures share no trait for their byte\nconversions. Two macros therefore stay as the only place that maps a set\nto its module. They return an error for other variants.\n\nkylix info now names PEM as the default for key files.",
           "timestamp": "2026-12-30T22:14:41+09:00",
           "tree_id": "bbc832eb632da650492bb48ca98d9ccd1894a7ac",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cf824c45f20ca7957f649f80fd01c467d534bda1"
+          "url": "https://github.com/crane-valley/kylix/commit/cf824c45f20ca7957f649f80fd01c467d534bda1"
         },
         "date": 1798636861648,
         "tool": "cargo",
@@ -20852,7 +20852,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.91.8 to 2.91.10 (#125)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.91.8 to 2.91.10.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/f3a5dec8ce3745cc672898b7480dc5425573cb87...fa9a24974447b01f323a039fb99616ba813a2037)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.10\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-30T22:58:56+09:00",
           "tree_id": "e9c695e7ef4a086b747033dca2019109947d59e0",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6f2898328c33b232450aae3563077e7db5837531"
+          "url": "https://github.com/crane-valley/kylix/commit/6f2898328c33b232450aae3563077e7db5837531"
         },
         "date": 1798639515238,
         "tool": "cargo",
@@ -21040,7 +21040,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/upload-artifact from 4 to 6 (#4)\n\nBumps [actions/upload-artifact](https://github.com/actions/upload-artifact) from 4 to 6.\n- [Release notes](https://github.com/actions/upload-artifact/releases)\n- [Commits](https://github.com/actions/upload-artifact/compare/v4...v6)\n\n---\nupdated-dependencies:\n- dependency-name: actions/upload-artifact\n  dependency-version: '6'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:18:57+09:00",
           "tree_id": "c5e4c899b513015cc551e7b2969b3e1aa7bc752b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2030bd8d78cd4e9b0059b07b0db606879b50584b"
+          "url": "https://github.com/crane-valley/kylix/commit/2030bd8d78cd4e9b0059b07b0db606879b50584b"
         },
         "date": 1769523928427,
         "tool": "cargo",
@@ -21226,7 +21226,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/checkout from 4 to 6 (#6)\n\nBumps [actions/checkout](https://github.com/actions/checkout) from 4 to 6.\n- [Release notes](https://github.com/actions/checkout/releases)\n- [Changelog](https://github.com/actions/checkout/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/actions/checkout/compare/v4...v6)\n\n---\nupdated-dependencies:\n- dependency-name: actions/checkout\n  dependency-version: '6'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:20:52+09:00",
           "tree_id": "e27b554b6e1e692f37b751b27e6dd6be7ead458b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5b6b8e24f59146563ef28ee44450ff32fbbb9225"
+          "url": "https://github.com/crane-valley/kylix/commit/5b6b8e24f59146563ef28ee44450ff32fbbb9225"
         },
         "date": 1769524039270,
         "tool": "cargo",
@@ -21412,7 +21412,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/download-artifact from 4 to 7 (#7)\n\nBumps [actions/download-artifact](https://github.com/actions/download-artifact) from 4 to 7.\n- [Release notes](https://github.com/actions/download-artifact/releases)\n- [Commits](https://github.com/actions/download-artifact/compare/v4...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/download-artifact\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:22:00+09:00",
           "tree_id": "71bbb00f4c3b07b97203bd49fc08378d95d771a9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c624ed1bc5f5a70f01cfb472705ede06dc7d2ab0"
+          "url": "https://github.com/crane-valley/kylix/commit/c624ed1bc5f5a70f01cfb472705ede06dc7d2ab0"
         },
         "date": 1769524106846,
         "tool": "cargo",
@@ -21598,7 +21598,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: add packages:write permission to release workflow (#8)",
           "timestamp": "2026-01-28T00:04:37+09:00",
           "tree_id": "36ea56bda936ff7465690d176a6d96d89030e52d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/1f40e6825c1d38761f422b901003e7efdb0dfc00"
+          "url": "https://github.com/crane-valley/kylix/commit/1f40e6825c1d38761f422b901003e7efdb0dfc00"
         },
         "date": 1769526639332,
         "tool": "cargo",
@@ -21784,7 +21784,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: allow dirty CI for Dependabot updates (#9)",
           "timestamp": "2026-01-28T00:11:57+09:00",
           "tree_id": "f341f9342e6a714db8426662179c8f5b0cc4a977",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/208b4429e794c3d35ea86a9aca6c121ac8c02678"
+          "url": "https://github.com/crane-valley/kylix/commit/208b4429e794c3d35ea86a9aca6c121ac8c02678"
         },
         "date": 1769527080741,
         "tool": "cargo",
@@ -21970,7 +21970,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add CI, release, and license badges (#11)",
           "timestamp": "2026-01-28T01:05:34+09:00",
           "tree_id": "028aafd6279d8e771c171b9cc6540df69f5d9190",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bc62604b92c62c3ea40d157ddc976ba9f46997dd"
+          "url": "https://github.com/crane-valley/kylix/commit/bc62604b92c62c3ea40d157ddc976ba9f46997dd"
         },
         "date": 1769530290259,
         "tool": "cargo",
@@ -22156,7 +22156,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add website badge (#12)\n\n* docs: add website badge\n\n* docs: use dynamic website badge showing online status\n\nApply reviewer suggestion to use shields.io dynamic badge\nthat displays the website's active status instead of a static badge.",
           "timestamp": "2026-01-28T08:54:32+09:00",
           "tree_id": "ef366c70250e901009fa0bc188d244a02d9092e8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/761132bc2464584799699f4aa83c906c697f26b9"
+          "url": "https://github.com/crane-valley/kylix/commit/761132bc2464584799699f4aa83c906c697f26b9"
         },
         "date": 1769558430255,
         "tool": "cargo",
@@ -22342,7 +22342,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use URL-encoded format for shields.io website badge (#13)\n\n* docs: add website badge\n\n* docs: use dynamic website badge showing online status\n\nApply reviewer suggestion to use shields.io dynamic badge\nthat displays the website's active status instead of a static badge.\n\n* fix: use URL-encoded format for shields.io website badge\n\nUse official shields.io generator format with query parameter\nand URL encoding instead of path-based format.",
           "timestamp": "2026-01-28T09:14:30+09:00",
           "tree_id": "41f26597b74c752dc816c31159529816a7a95d9c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fe905c163449de6ca3f5cb6b345dea736a3cebdd"
+          "url": "https://github.com/crane-valley/kylix/commit/fe905c163449de6ca3f5cb6b345dea736a3cebdd"
         },
         "date": 1769559629665,
         "tool": "cargo",
@@ -22528,7 +22528,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add PLANS.md with CLI development roadmap (#14)\n\n* docs: add PLANS.md with CLI development roadmap\n\nMove CLI-related tasks from kylix repository to track development\npriorities including bench compare CI, function refactoring, and\ncode quality improvements.\n\n* docs: simplify PLANS.md\n\nRemove redundant sections and consolidate task list.",
           "timestamp": "2026-01-28T11:38:11+09:00",
           "tree_id": "9dab9097dfd49e7d829f5603699f2bac7cf88553",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/eec1ad3db417af3b1c551ed425600cf0312a7a95"
+          "url": "https://github.com/crane-valley/kylix/commit/eec1ad3db417af3b1c551ed425600cf0312a7a95"
         },
         "date": 1769568259833,
         "tool": "cargo",
@@ -22714,7 +22714,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use fixed seed for ML-DSA benchmark stability (#15)\n\n* fix: use fixed seed for ML-DSA benchmark stability\n\nUse a seeded RNG for keygen in sign/verify benchmarks to eliminate\nvariance from rejection sampling. The same key is now generated\nacross benchmark runs, ensuring consistent rejection sampling paths.\n\nThis addresses the benchmark instability seen in CI where ML-DSA-65\nsign times varied significantly (e.g., 170ms vs 674ms).\n\n* fix: use fixed seed for ML-KEM benchmark consistency\n\nApply the same seeded RNG approach to ML-KEM benchmarks for\nconsistency with ML-DSA and improved reproducibility across\nCI runs.\n\n* fix: use fixed seed for SLH-DSA benchmark consistency\n\nApply the same seeded RNG approach to SLH-DSA benchmarks for\nconsistency across all algorithm benchmarks.\n\n* ci: reduce benchmark alert threshold to 150%\n\nWith fixed seeds eliminating rejection sampling variance, we can\nuse a stricter threshold to detect actual performance regressions.\n\n* style: consolidate imports and simplify comments\n\nAddress review feedback:\n- Consolidate rand imports into single use statement\n- Remove misleading hex comment from seed value",
           "timestamp": "2026-01-28T12:25:08+09:00",
           "tree_id": "59726eda5aada9da1c4a668bab1d4bb3805f5b81",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bfb26e7c8fb5d48d4ab59c5f56bf935cb5471199"
+          "url": "https://github.com/crane-valley/kylix/commit/bfb26e7c8fb5d48d4ab59c5f56bf935cb5471199"
         },
         "date": 1769571068682,
         "tool": "cargo",
@@ -22900,7 +22900,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add security warning to README (#16)\n\n* docs: add security warning to README\n\nAdd a prominent warning that this CLI uses the experimental Kylix\nlibrary which has NOT been audited and is NOT intended for production\nuse. Link to the security policy in the main kylix repository.\n\n* docs: move security warning to top of README\n\nMove the Security section right after the intro paragraph so users\nsee the warning before proceeding with installation or usage.",
           "timestamp": "2026-01-28T12:39:02+09:00",
           "tree_id": "46a4b4238b20e92ee030d906d4a52b53447cb117",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fb3d7e3051e146f4f1cac9559b20fcf358ff9a12"
+          "url": "https://github.com/crane-valley/kylix/commit/fb3d7e3051e146f4f1cac9559b20fcf358ff9a12"
         },
         "date": 1769571899763,
         "tool": "cargo",
@@ -23086,7 +23086,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: update PLANS.md with refactoring analysis (#18)\n\n- Remove is_dsa() task (addressed in PR #17)\n- Document Long Functions dependency on kylix-pqc trait unification\n- Document Error Patterns as Won't Fix (library API design)",
           "timestamp": "2026-01-28T13:44:09+09:00",
           "tree_id": "d2aa0065c9fce90615fb654c69ee5aa2647172f0",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/207159354d2fe1b564512a60186207b6d4cd3862"
+          "url": "https://github.com/crane-valley/kylix/commit/207159354d2fe1b564512a60186207b6d4cd3862"
         },
         "date": 1769575806189,
         "tool": "cargo",
@@ -23272,7 +23272,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: remove unused is_dsa() method (#17)\n\nThe method was marked with #[allow(dead_code)] and never called.\nIt can be replaced with !is_kem() if needed in the future.",
           "timestamp": "2026-01-28T13:44:29+09:00",
           "tree_id": "95f0f4dc67ac79dc982a994cf3b2fe0374635d14",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/881702a7a61af774f46b98becb35350d08d9493f"
+          "url": "https://github.com/crane-valley/kylix/commit/881702a7a61af774f46b98becb35350d08d9493f"
         },
         "date": 1769575832627,
         "tool": "cargo",
@@ -23458,7 +23458,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: remove manual release tag restriction from CLAUDE.md (#19)",
           "timestamp": "2026-01-28T16:54:43+09:00",
           "tree_id": "701446da2f889c710bb34998724b2c892201b832",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b212738997e2a846f8169a50b28de55a7b302dc0"
+          "url": "https://github.com/crane-valley/kylix/commit/b212738997e2a846f8169a50b28de55a7b302dc0"
         },
         "date": 1769587243051,
         "tool": "cargo",
@@ -23644,7 +23644,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: update kylix-pqc to v0.4.3 (#20)\n\n- Update Cargo.lock to kylix-pqc v0.4.3\n- Adapt to breaking change: SLH-DSA SigningKey::to_bytes() now returns\n  Zeroizing<Vec<u8>>\n- Use Zeroizing<Vec<u8>> for all secret key bytes in keygen\n- Remove manual zeroize() call (Zeroizing handles it automatically)",
           "timestamp": "2026-01-28T17:01:53+09:00",
           "tree_id": "6b1c4c5a33b83650b4e845d19a32a32caf9e71da",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b3432cc813834676d9b62fdb359eb67127db2ab1"
+          "url": "https://github.com/crane-valley/kylix/commit/b3432cc813834676d9b62fdb359eb67127db2ab1"
         },
         "date": 1769587672372,
         "tool": "cargo",
@@ -23830,7 +23830,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: release v0.5.1 (#21)\n\n- Update version to 0.5.1\n- Update CHANGELOG with v0.5.1 release notes",
           "timestamp": "2026-01-28T17:06:20+09:00",
           "tree_id": "af74b353512cfd55a58b715830227f71c3f0b959",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/980c7de0df4eb4681c10bc7689bdc0ef7d7d30c5"
+          "url": "https://github.com/crane-valley/kylix/commit/980c7de0df4eb4681c10bc7689bdc0ef7d7d30c5"
         },
         "date": 1769587941858,
         "tool": "cargo",
@@ -24016,7 +24016,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: clarify release process in CLAUDE.md (#22)\n\n* docs: clarify release process in CLAUDE.md\n\ncargo-dist creates the GitHub Release automatically from a tag.\nDo not use `gh release create` as it conflicts with cargo-dist.\n\n* docs: clarify version/tag relationship per review",
           "timestamp": "2026-01-28T17:13:46+09:00",
           "tree_id": "b36733c3bd75346adc4086c311cbc42b65789e21",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bd93f8d240d2d123889d3f4b0a37ece46d5d223d"
+          "url": "https://github.com/crane-valley/kylix/commit/bd93f8d240d2d123889d3f4b0a37ece46d5d223d"
         },
         "date": 1769588384440,
         "tool": "cargo",
@@ -24202,7 +24202,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add shell completions usage examples to README (#23)\n\n* docs: add shell completions usage examples to README\n\n* docs: add mkdir -p and separate PowerShell code block",
           "timestamp": "2026-01-28T17:36:17+09:00",
           "tree_id": "757a72f96a9be288357f1871dec03e2b0e2887d5",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/069b54fed9eb41cd6e9168e5201e8bebf1a7adf6"
+          "url": "https://github.com/crane-valley/kylix/commit/069b54fed9eb41cd6e9168e5201e8bebf1a7adf6"
         },
         "date": 1769589734084,
         "tool": "cargo",
@@ -24388,7 +24388,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: increase benchmark alert threshold to 200% (#24)",
           "timestamp": "2026-01-28T17:40:50+09:00",
           "tree_id": "0946a284fe32701d76173e5b4cfe0c3e81bf5c93",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6a6bdb5181e2873826ac549a06427d55abc70579"
+          "url": "https://github.com/crane-valley/kylix/commit/6a6bdb5181e2873826ac549a06427d55abc70579"
         },
         "date": 1769590007696,
         "tool": "cargo",
@@ -24574,7 +24574,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: improve external tool detection with environment variables (#25)\n\n* refactor: improve external tool detection with environment variables\n\n- Add OPENSSL_DIR and OPENSSL_ROOT_DIR environment variable support\n- Add LIBOQS_DIR environment variable support\n- Remove hardcoded vcpkg paths (C:\\vcpkg, D:\\vcpkg, E:\\vcpkg)\n- Remove hardcoded FireDaemon OpenSSL path on Windows\n\nDetection priority:\n- OpenSSL: OPENSSL_DIR/OPENSSL_ROOT_DIR → PATH → platform fallbacks\n- liboqs: LIBOQS_SPEED_KEM → LIBOQS_DIR → PATH → VCPKG_ROOT\n\n* docs: update PLANS.md with tool detection refactor status\n\n* style: apply cargo fmt\n\n* refactor: use std::env::consts::EXE_SUFFIX for portable exe names\n\n* refactor: simplify path collection by removing redundant exists() checks",
           "timestamp": "2026-01-28T19:02:20+09:00",
           "tree_id": "a3b704bb1e7408970b532ab915bfa4c7ee7935aa",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5cd277b2998f13334f32a5e465a21835c2636da8"
+          "url": "https://github.com/crane-valley/kylix/commit/5cd277b2998f13334f32a5e465a21835c2636da8"
         },
         "date": 1769594900224,
         "tool": "cargo",
@@ -24760,7 +24760,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: clarify secret key memory protection in changelog (#26)\n\n* docs: clarify secret key memory protection in changelog\n\n- Newly generated keys use Zeroizing<Vec<u8>>\n- Keys read from files are explicitly zeroized after use\n\nAddresses review comment from PR #21\n\n* docs: use sub-bullets for clarity",
           "timestamp": "2026-01-28T20:52:57+09:00",
           "tree_id": "3ab3c7445dc3833533776244374c845d8cedc515",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/dab40511e863568f6bf323a555c065a22f87a89a"
+          "url": "https://github.com/crane-valley/kylix/commit/dab40511e863568f6bf323a555c065a22f87a89a"
         },
         "date": 1769601534935,
         "tool": "cargo",
@@ -24946,7 +24946,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: add external tool comparison workflow (#27)\n\n* ci: add external tool comparison workflow\n\nAdd CI job to test liboqs detection and benchmark comparison on\nLinux and macOS. This validates the tool detection refactoring\nfrom PR #25 works correctly in CI environments.\n\nThe workflow:\n- Builds liboqs from source on ubuntu-latest and macos-latest\n- Sets LIBOQS_DIR environment variable\n- Runs `kylix bench --compare --with liboqs` to verify detection\n\n* ci: post external tool benchmark results to PR comment\n\n- Add pull-requests: write permission to external-tool-compare job\n- Output benchmark results in markdown format\n- Post results as PR comment using gh CLI\n\n* fix: show OpenSSL note only when OpenSSL is detected\n\nThe benchmark comparison output previously always displayed a note\nabout OpenSSL process overhead, even when OpenSSL was not detected.\nNow the note is only shown when OpenSSL benchmarks are included in\nthe comparison results.\n\n* docs: update PLANS.md with current progress\n\n* ci: add explicit liboqs detection verification\n\n- Add step to verify speed_kem binary exists after build\n- Check benchmark output contains \"liboqs\" to confirm detection\n- Fail CI if liboqs is not detected (addresses review feedback)\n\n* fix: remove ANSI color codes from PR comment output\n\n* ci: skip PR comment for forked PRs",
           "timestamp": "2026-01-28T23:09:37+09:00",
           "tree_id": "5ce130b2885a346b36b9b822537861b54741763a",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c1a1abd813f30d17c593dee09cbc0d8865a41bca"
+          "url": "https://github.com/crane-valley/kylix/commit/c1a1abd813f30d17c593dee09cbc0d8865a41bca"
         },
         "date": 1769609738575,
         "tool": "cargo",
@@ -25132,7 +25132,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: mark Bench Compare CI as completed (#28)",
           "timestamp": "2026-02-02T21:29:48+09:00",
           "tree_id": "b5204c84971049b36b57319b9d7582a5c54ef34c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ad42372f44c6d67f31c0a4c2f41a97c6f02aaf4a"
+          "url": "https://github.com/crane-valley/kylix/commit/ad42372f44c6d67f31c0a4c2f41a97c6f02aaf4a"
         },
         "date": 1770035748340,
         "tool": "cargo",
@@ -25318,7 +25318,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.54 to 4.5.56 (#30)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.54 to 4.5.56.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.54...clap_complete-v4.5.56)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.56\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-02T21:30:52+09:00",
           "tree_id": "11378311c016c24fb4472357d2b48e25c5219396",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/581ff0bdc2f2de0bdc914785baff731d7056a0e3"
+          "url": "https://github.com/crane-valley/kylix/commit/581ff0bdc2f2de0bdc914785baff731d7056a0e3"
         },
         "date": 1770035827917,
         "tool": "cargo",
@@ -25504,7 +25504,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump kylix-pqc from 0.4.3 to 0.4.4 (#29)\n\n* deps(deps): bump kylix-pqc from 0.4.3 to 0.4.4\n\nBumps [kylix-pqc](https://github.com/crane-valley/kylix) from 0.4.3 to 0.4.4.\n- [Release notes](https://github.com/crane-valley/kylix/releases)\n- [Changelog](https://github.com/crane-valley/kylix/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/crane-valley/kylix/compare/v0.4.3...v0.4.4)\n\n---\nupdated-dependencies:\n- dependency-name: kylix-pqc\n  dependency-version: 0.4.4\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\n\n* fix: update SLH-DSA API calls for kylix-pqc 0.4.4\n\n- Replace `to_bytes()` with `as_bytes().to_vec()` for key serialization\n- Replace `ok_or_else()` with `map_err()` for `from_bytes()` which now\n  returns `Result` instead of `Option`\n- Replace `sig.as_ref()` with `sig.as_bytes()` for consistency\n\n* docs: update PLANS.md for kylix-pqc 0.4.4 API unification\n\nMark match arm dedup as unblocked now that all algorithms share\nconsistent as_bytes()/from_bytes() -> Result API.\n\n---------\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-02-02T21:57:59+09:00",
           "tree_id": "3c716ff0c3d41776af43c3467933efd9af4c651d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ba6de3fa1a272881559bea8a79e12118bdd88f80"
+          "url": "https://github.com/crane-valley/kylix/commit/ba6de3fa1a272881559bea8a79e12118bdd88f80"
         },
         "date": 1770037443354,
         "tool": "cargo",
@@ -25690,7 +25690,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: deduplicate match arms with dispatch macros (#31)\n\n* refactor: deduplicate match arms with dispatch macros\n\nAdd 6 macros (kem_keygen!, dsa_keygen!, kem_encaps!, kem_decaps!,\ndsa_sign!, dsa_verify!) that extract the per-algorithm boilerplate\nfrom cmd_keygen, cmd_encaps, cmd_decaps, cmd_sign, and cmd_verify.\n\nReduces 36 near-identical multi-line match arms to one-liner macro\ninvocations (-234/+166 lines net reduction in main.rs).\n\n* docs: update PLANS.md - match arm dedup completed (PR #31)",
           "timestamp": "2026-02-02T23:29:51+09:00",
           "tree_id": "a815c955d935d1323b7ce9a7c097b38aef04047d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/14c6725e5bb8fdfef7a1e7aa9cb11d4e10c2fb91"
+          "url": "https://github.com/crane-valley/kylix/commit/14c6725e5bb8fdfef7a1e7aa9cb11d4e10c2fb91"
         },
         "date": 1770042952549,
         "tool": "cargo",
@@ -25876,7 +25876,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: bump version to 0.5.2 (#32)\n\n* chore: bump version to 0.5.2\n\nUpdate for kylix-pqc v0.4.4 API changes and dispatch macro refactor.\n\n* docs: merge Refactored into Changed section in CHANGELOG\n\nKeep a Changelog standard only defines Added, Changed, Deprecated,\nRemoved, Fixed, and Security categories.",
           "timestamp": "2026-02-03T00:27:55+09:00",
           "tree_id": "b6ffae839b427da29811f75dfc0343bd3e3db420",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a181b62b4bd3d3abc36f0095afba4af9966c079d"
+          "url": "https://github.com/crane-valley/kylix/commit/a181b62b4bd3d3abc36f0095afba4af9966c079d"
         },
         "date": 1770046435732,
         "tool": "cargo",
@@ -26062,7 +26062,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: address security and quality findings from codebase review (#33)\n\n* fix: address security and quality findings from codebase review\n\n- [H-1] Add eprintln warning for unprotected secret key file on non-Unix\n- [H-3] Zeroize encoded secret key string after writing to disk\n- [M-1] Return error for ambiguous SLH-DSA s/f auto-detection, require --algo\n- [L-1] Use Zeroizing wrapper for shared secrets and secret key bytes\n        in cmd_encaps, cmd_decaps, and cmd_sign\n- [L-4] Replace HashMap with BTreeMap in bench comparison for deterministic output\n- [M-5] Add SLH-DSA integration tests (128f roundtrip, --algo requirement)\n        and include all SLH-DSA variants in test_keygen_all_algorithms\n- Update PLANS.md with completed and deferred review findings\n\n* fix: address PR review comments\n\n- Reword ambiguous variant error: \"-s/-f\" → \"small vs fast\" to avoid\n  confusion with CLI flags\n- Split SLH-DSA error arms by key size for context-specific --algo\n  examples (128f, 192f, 256f)\n- Tighten test assertion: check for both \"ambiguous\" and \"--algo\" in\n  stderr\n\n* fix: address second round of PR review comments\n\n- Show both s/f variants in ambiguous SLH-DSA error messages\n  (e.g. \"slh-dsa-shake-128s or slh-dsa-shake-128f\")\n- Wrap sk_encoded in Zeroizing<String> (cmd_keygen) for error-path safety\n- Wrap ss_encoded in Zeroizing<String> (cmd_encaps, cmd_decaps)\n- Wrap sk_data in Zeroizing<String> (cmd_decaps, cmd_sign) to ensure\n  zeroization even if decode_input fails\n- Remove unused Zeroize import (only Zeroizing needed now)\n- Add test_slh_dsa_verify_without_algo_fails integration test\n\n* fix: use explicit borrow for Zeroizing<String> deref in print macros\n\nChange *ss_encoded to &*ss_encoded to avoid implicit copy/move\nsemantics when passing Zeroizing<String> to println!/eprintln!.\n\n* fix: pass Path directly to .arg() instead of to_str().unwrap()\n\nCommand::arg() accepts AsRef<OsStr>, so converting to &str is\nunnecessary and would panic on non-UTF8 paths.\n\n* fix: avoid shadowing ss_bytes with Zeroizing wrapper\n\nRename raw match result to ss_bytes_raw before wrapping in\nZeroizing::new() for clearer ownership flow in cmd_encaps/cmd_decaps.\n\n* docs: add follow-up items from PR #33 review to PLANS.md\n\n- [M-4] Deep zeroization in encode_output/decode_input\n- [L-5] Windows ACL for secret key files\n\n* fix: use single-line string for Windows permission warning\n\nAvoids any ambiguity about whitespace with line continuation.\n\n* fix: drop Zeroizing wrappers early to minimize secret exposure time\n\n- drop(sk_encoded) immediately after write_secret_file in cmd_keygen\n- drop(sk_data) immediately after decode_input in cmd_decaps/cmd_sign\n\n* fix: drop secret data early in cmd_encaps, cmd_decaps, cmd_sign\n\n- drop(ss_bytes) and drop(ss_encoded) after output in cmd_encaps\n- drop(sk_bytes) after decapsulation, drop(ss_bytes/ss_encoded) after\n  output in cmd_decaps\n- drop(sk_bytes) after signing in cmd_sign",
           "timestamp": "2026-02-07T20:08:06+09:00",
           "tree_id": "f7d497923d11d9fc14f13e69f62522294580c4f3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e4a4d3603f12bb064d9e76f07df9d896e4c1dcc4"
+          "url": "https://github.com/crane-valley/kylix/commit/e4a4d3603f12bb064d9e76f07df9d896e4c1dcc4"
         },
         "date": 1770462840670,
         "tool": "cargo",
@@ -26248,7 +26248,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use release builds in external-tool-compare CI benchmark (#35)\n\n* fix: use release builds in external-tool-compare CI benchmark\n\nThe external-tool-compare job was running cargo build/run without\n--release, causing kylix-cli to benchmark at opt-level=0 (debug mode)\nwhile liboqs ran as a native C binary — producing a misleading ~100x\nperformance gap. With release builds, the actual gap is ~1.5-2x.\n\nChanges:\n- Add --release to cargo build/run in bench.yml external-tool-compare\n- Add -DCMAKE_BUILD_TYPE=Release to liboqs cmake build\n- Add profile.dev.package.kylix-pqc opt-level=2 for dev/test builds\n\n* fix: add test profile optimization for kylix-pqc",
           "timestamp": "2026-02-07T20:33:31+09:00",
           "tree_id": "2160ea381919d862503cb72a623b19ecff2baca1",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2bd3a0b64cd3409a4b6cbb1da8bf3cc2d3eea8bc"
+          "url": "https://github.com/crane-valley/kylix/commit/2bd3a0b64cd3409a4b6cbb1da8bf3cc2d3eea8bc"
         },
         "date": 1770464365461,
         "tool": "cargo",
@@ -26434,7 +26434,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add no_std clippy check to code quality rules (#34)\n\n* docs: add no_std clippy check to code quality rules\n\nAdd cargo clippy --no-default-features step to the pre-commit checklist\nto catch no_std build issues locally before CI.\n\n* docs: improve clippy step description for consistency\n\nReword from \"Check no_std build\" to \"Check for lints (no default\nfeatures)\" for accuracy and consistency with the other clippy step.",
           "timestamp": "2026-02-07T20:33:46+09:00",
           "tree_id": "dd149bdfbde3ca54baa33b1057d68879d91180c4",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9a8ee33eed08b5764d48554990aba13350e154fd"
+          "url": "https://github.com/crane-valley/kylix/commit/9a8ee33eed08b5764d48554990aba13350e154fd"
         },
         "date": 1770464388804,
         "tool": "cargo",
@@ -26620,7 +26620,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.100 to 1.0.101 (#36)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.100 to 1.0.101.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.100...1.0.101)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.101\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:32+09:00",
           "tree_id": "fa044b28c397da63409fa2ec535b2864e3d99830",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c9660f42a327502c61d089a1da4b75caed66d28d"
+          "url": "https://github.com/crane-valley/kylix/commit/c9660f42a327502c61d089a1da4b75caed66d28d"
         },
         "date": 1770643723116,
         "tool": "cargo",
@@ -26806,7 +26806,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump criterion from 0.8.1 to 0.8.2 (#37)\n\nBumps [criterion](https://github.com/criterion-rs/criterion.rs) from 0.8.1 to 0.8.2.\n- [Release notes](https://github.com/criterion-rs/criterion.rs/releases)\n- [Changelog](https://github.com/criterion-rs/criterion.rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/criterion-rs/criterion.rs/compare/criterion-v0.8.1...criterion-v0.8.2)\n\n---\nupdated-dependencies:\n- dependency-name: criterion\n  dependency-version: 0.8.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:43+09:00",
           "tree_id": "6d0327591f12b6b7ebd454179b7e876da9df8cdc",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9d729af43a5c793bf62255d8257f8da50dcab5e7"
+          "url": "https://github.com/crane-valley/kylix/commit/9d729af43a5c793bf62255d8257f8da50dcab5e7"
         },
         "date": 1770643749332,
         "tool": "cargo",
@@ -26992,7 +26992,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.56 to 4.5.57 (#38)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.56 to 4.5.57.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.56...clap_complete-v4.5.57)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.57\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:55+09:00",
           "tree_id": "83f8cbb88a5cca856f5ff0151186fec372019193",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/1ba0af6b4d681c895151445b6c8b7593c72736f8"
+          "url": "https://github.com/crane-valley/kylix/commit/1ba0af6b4d681c895151445b6c8b7593c72736f8"
         },
         "date": 1770643767399,
         "tool": "cargo",
@@ -27178,7 +27178,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump kylix-pqc from 0.4.4 to 0.4.5 (#40)",
           "timestamp": "2026-02-11T13:08:04+09:00",
           "tree_id": "d0989788a21924565250eb20b3a2aa4376e9d9dd",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a94147685bbbf05d91028bdcf617be5d77365cd7"
+          "url": "https://github.com/crane-valley/kylix/commit/a94147685bbbf05d91028bdcf617be5d77365cd7"
         },
         "date": 1770783236866,
         "tool": "cargo",
@@ -27364,7 +27364,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: bump version to 0.5.3 (#41)",
           "timestamp": "2026-02-11T13:15:19+09:00",
           "tree_id": "5b86ad1006b8c409bbacdefad74418266a9ece27",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e544efcfff6bf311b548b443c2bfe318f4747657"
+          "url": "https://github.com/crane-valley/kylix/commit/e544efcfff6bf311b548b443c2bfe318f4747657"
         },
         "date": 1770783667799,
         "tool": "cargo",
@@ -27550,7 +27550,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add v0.5.3 changelog and release steps to CLAUDE.md (#42)",
           "timestamp": "2026-02-11T13:22:19+09:00",
           "tree_id": "5aafdef22be8cb18341fecfc4e40c33511686de2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9d27b16a4851bfe45734072ed458aeba06851cd9"
+          "url": "https://github.com/crane-valley/kylix/commit/9d27b16a4851bfe45734072ed458aeba06851cd9"
         },
         "date": 1770784093095,
         "tool": "cargo",
@@ -27736,7 +27736,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: add --secret-file option to encaps/decaps commands (#43)\n\n* feat: add --secret-file option to encaps/decaps commands\n\nWrite shared secret to a file with restricted permissions (0o600 on\nUnix) instead of printing it to the console. When --secret-file is not\nprovided, the existing stdout/stderr behavior is preserved.\n\nCloses [H-2] from PLANS.md.\n\n* docs: add --secret-file usage example to README\n\n* refactor: change write_secret_file to accept &Path instead of &str\n\n* fix: address PR review comments for secret-file option\n\n- Change error messages from \"secret key file\" to \"secret file\" since\n  write_secret_file is now used for shared secrets too\n- Use .as_ref() instead of Path::new() for PathBuf conversion\n- Add stdout/stderr leak assertions to test_encaps_secret_file_without_output\n- Add Unix-only test_secret_file_permissions test (verifies 0o600)",
           "timestamp": "2026-02-11T16:12:54+09:00",
           "tree_id": "2486ed837e9715224a9b07610cd16449613e1899",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/11838bcfe2c34386b37642f9a12a79ee298d33f8"
+          "url": "https://github.com/crane-valley/kylix/commit/11838bcfe2c34386b37642f9a12a79ee298d33f8"
         },
         "date": 1770794329060,
         "tool": "cargo",
@@ -27922,7 +27922,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: split main.rs into modules (#44)\n\n* refactor: split main.rs into cli, io, macros, and commands modules\n\nSplit the 1256-line main.rs into a modular structure:\n- cli.rs: CLI definitions (Cli, Commands, Algorithm, OutputFormat)\n- macros.rs: 6 dispatch macros (kem_keygen!, dsa_keygen!, etc.)\n- io.rs: encode/decode helpers and write_secret_file\n- commands/: 7 command handlers (keygen, encaps, decaps, sign, verify, info, completions)\n- main.rs: entry point with mod declarations and match dispatch only\n\nNo functional changes. All 30 tests pass.\n\n* fix: address PR review comments for module split\n\n- Fully-qualify rng(), Zeroizing, anyhow!() in dispatch macros to\n  eliminate hidden caller-side import dependencies\n- Add sync_all() before rename in write_secret_file for crash safety\n- Clean up temp file on rename failure to avoid leaving secret material\n- Remove now-unused anyhow/rng imports from command modules and io.rs\n\n* fix: correct function names in unreachable branch comments\n\nUpdate comments referencing nonexistent `detect_kem_algorithm` to the\nactual method names: `detect_kem_from_pub_key` and `detect_kem_from_sec_key`.",
           "timestamp": "2026-02-11T17:56:33+09:00",
           "tree_id": "c773105bd37b109c9d9c6362b0aa8c8c466d62e2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/44223cf69489b058244a1d72eabacbb6f072d156"
+          "url": "https://github.com/crane-valley/kylix/commit/44223cf69489b058244a1d72eabacbb6f072d156"
         },
         "date": 1770800547538,
         "tool": "cargo",
@@ -28108,7 +28108,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: disambiguate input format with explicit --format option (#45)\n\n* feat: disambiguate input format with explicit --format option\n\nChange --format from OutputFormat (default hex) to Option<OutputFormat>.\nWhen explicitly specified, decode_input uses that format directly without\nfallback, preventing misdetection of base64 data as hex. When omitted,\nauto-detection (PEM -> hex -> base64) is preserved for backward\ncompatibility. Output defaults to hex when --format is not specified.\n\nAdd unit tests for decode_input with explicit/auto-detect modes and\nintegration tests for explicit format roundtrip, format mismatch error\nmessages, and default hex output verification.\n\n* fix: address PR review comments for format disambiguation\n\n- Validate -----END footer in decode_pem (Copilot + Gemini)\n- Use generic error message listing all formats: hex|base64|pem (Copilot)\n- Refactor None branch to if/else if/else expression (Gemini)\n- Use &Path instead of to_str().unwrap() in new integration tests (Copilot)\n- Use input-only help text for verify's --format arg (Copilot)\n\n* refactor: centralize default output format and add PEM validation task\n\n- Extract OutputFormat::DEFAULT constant to avoid repeating Hex default\n  across 4 command files (keygen, encaps, decaps, sign)\n- Add [L-6] PEM Label Validation to PLANS.md for future BEGIN/END\n  label mismatch detection in decode_pem\n\n* fix: address third round of PR review comments\n\n- Handle CRLF line endings in decode_pem by normalizing \\r (Copilot)\n- Replace OutputFormat::DEFAULT with #[derive(Default)] + #[default]\n  and use unwrap_or_default() for idiomatic Rust (Copilot)\n- Fix test_default_output_is_hex: add empty check and use\n  floor_char_boundary for safe string slicing (Copilot)\n\n* fix: clean up error message formatting and test assertion\n\n- Remove line continuation in error messages to avoid embedded\n  indentation spaces in output (Copilot)\n- Simplify test prefix slice to trimmed.get(..40).unwrap_or(trimmed)\n  instead of floor_char_boundary (Copilot)\n\n* fix: stricter PEM validation, Cow normalization, and error message cleanup\n\n- Validate PEM BEGIN/END labels match and reject malformed footers\n- Use Cow<str> for CRLF normalization in decode_pem\n- Extract format_mismatch_msg helper to deduplicate error strings\n- Improve auto-detect base64 fallback error to suggest --format\n\n* refactor: rename is_hex, add review-driven tests, update PLANS.md\n\n- Rename is_hex to is_all_hex_digits for clarity (checks characters,\n  not valid encoding)\n- Add unit tests: CRLF PEM line endings, empty input auto-detection\n- Add integration test: explicit PEM roundtrip (encaps/decaps)\n- PLANS.md: move [L-6] PEM label validation to Completed,\n  add [L-7] separate --in-format/--out-format flags\n\n* fix: address review round 3 — PEM parsing safety, error consistency\n\n- Use strip_prefix/strip_suffix for PEM label extraction instead of\n  byte-index slicing to prevent panics on non-ASCII labels\n- Add .context(format_mismatch_msg(\"pem\")) to explicit PEM arm for\n  consistent error messages across all format branches\n- Remove line-continuation backslash in format_mismatch_msg to avoid\n  embedded indentation whitespace in error output\n- Update keygen --format help text to \"Output encoding format\" since\n  keygen has no input to auto-detect\n\n* refactor: extract SUPPORTED_ENCODINGS constant for error messages\n\n* fix: lazy error alloc, comma-separated formats, auto-detect messages\n\n- Use with_context(|| ...) instead of context(...) to defer String\n  allocation to the error path only\n- Change format list from pipe-separated to comma-separated for\n  user-friendly CLI output\n- Add auto-detection context to PEM and hex error messages for\n  consistency with base64 fallback message\n\n* fix: address review findings for format disambiguation\n\n- Zeroize intermediate buffers in decode_pem (CRLF normalization,\n  base64 body join) to prevent secret key material from lingering\n  in memory\n- Validate PEM labels contain only alphanumeric, space, and hyphen\n  characters to reject control character injection\n- Reject empty input early in decode_input with a clear error message\n  instead of falling through to base64 producing empty bytes\n- Improve --format help text to clarify it controls both input and\n  output encoding, with no auto-detect fallback when specified\n- Document breaking --format behavior change in CHANGELOG\n- Add edge-case tests: empty input, whitespace-only input, empty PEM\n  body, invalid base64 in PEM, control chars in PEM label, mismatched\n  PEM labels, multi-line PEM body\n- Update PLANS.md: narrow [M-4] scope, add [L-8] auto-detection docs\n\n* fix: correct keygen --format help text to output-only context\n\nkeygen has no input decoding, so the help text should not mention\n\"input\" or \"auto-detect\". Updated to \"Encoding format for output files.\"",
           "timestamp": "2026-02-14T20:26:48+09:00",
           "tree_id": "59bc951968407b8a16e6f5e6d9f43b295cb5b80b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2c4e0a7227b46c98e5c039ad71e51f6d5a2047d2"
+          "url": "https://github.com/crane-valley/kylix/commit/2c4e0a7227b46c98e5c039ad71e51f6d5a2047d2"
         },
         "date": 1771068784669,
         "tool": "cargo",
@@ -28294,7 +28294,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: update README encoding formats for --format behavior (#46)\n\n* docs: update README encoding formats section for --format behavior\n\nRename \"Output Formats\" to \"Encoding Formats\" and document the new\n--format behavior from PR #45: explicit format controls both input\nand output, omitting it preserves auto-detection with hex default.\n\n* docs: clarify --format applies to all inputs and outputs",
           "timestamp": "2026-02-14T20:48:41+09:00",
           "tree_id": "465da745d16daaf548a594ba4976136582b14004",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bd360b1b5c7077262b9427260a0a507ac2057a4e"
+          "url": "https://github.com/crane-valley/kylix/commit/bd360b1b5c7077262b9427260a0a507ac2057a4e"
         },
         "date": 1771070074549,
         "tool": "cargo",
@@ -28480,7 +28480,7 @@ window.BENCHMARK_DATA = {
           "message": "security: zeroize intermediate buffers in encode_output PEM path (#47)\n\n* security: zeroize intermediate buffers in encode_output PEM path\n\nWrap `b64` (base64 string) and `wrapped` (line-wrapped body) in\n`Zeroizing<String>` so that secret key material encoded as PEM is\ncleared from memory when these temporaries are dropped.\n\nThe decode side (`decode_pem`) was already fixed in PR #45.\n\n* fix: address PR review comments\n\n- Remove inaccurate \"all current callers already do this\" from doc\n  comment (only sensitive-data callers wrap in Zeroizing)\n- Move zeroize entries from Added to Security section in CHANGELOG\n  per Keep a Changelog standard",
           "timestamp": "2026-02-14T22:50:22+09:00",
           "tree_id": "261584810fb9be7f41e2c9c9e48e329069eb7c6c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c7cbcc57ebf3d6318162c6e6ce1e17b478766d8d"
+          "url": "https://github.com/crane-valley/kylix/commit/c7cbcc57ebf3d6318162c6e6ce1e17b478766d8d"
         },
         "date": 1771077376527,
         "tool": "cargo",
@@ -28666,7 +28666,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.57 to 4.5.58 (#48)",
           "timestamp": "2026-02-17T10:27:13+09:00",
           "tree_id": "6d2aa297356caef82db551a76a07c2b270caa6ef",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/11369d21bc835ee9f46e67667a2f587d8b6f3cd5"
+          "url": "https://github.com/crane-valley/kylix/commit/11369d21bc835ee9f46e67667a2f587d8b6f3cd5"
         },
         "date": 1771292000423,
         "tool": "cargo",
@@ -28852,7 +28852,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.24.0 to 3.25.0 (#49)",
           "timestamp": "2026-02-17T10:27:32+09:00",
           "tree_id": "49c2981faa302d4bf774b7fdcb07c8829c902653",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ead1e5d7a9fa11f2a019b84d2b202ae8f7f1b333"
+          "url": "https://github.com/crane-valley/kylix/commit/ead1e5d7a9fa11f2a019b84d2b202ae8f7f1b333"
         },
         "date": 1771292017761,
         "tool": "cargo",
@@ -29038,7 +29038,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump predicates from 3.1.3 to 3.1.4 (#50)",
           "timestamp": "2026-02-17T10:28:10+09:00",
           "tree_id": "933cd4cd114a389b2413d735b6a41afbdb8cefaf",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/483172b6ab78879e05de826a9a8afc19b1be3948"
+          "url": "https://github.com/crane-valley/kylix/commit/483172b6ab78879e05de826a9a8afc19b1be3948"
         },
         "date": 1771292058220,
         "tool": "cargo",
@@ -29224,7 +29224,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap_complete from 4.5.65 to 4.5.66 (#51)",
           "timestamp": "2026-02-17T10:28:33+09:00",
           "tree_id": "ddae72b52d05adf3d281354f3d43c62447aa170f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/98e57bd88e3a23b6d0f875e2666139f30303a14a"
+          "url": "https://github.com/crane-valley/kylix/commit/98e57bd88e3a23b6d0f875e2666139f30303a14a"
         },
         "date": 1771292078344,
         "tool": "cargo",
@@ -29410,7 +29410,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump keccak in the cargo group across 1 directory (#52)\n\nBumps the cargo group with 1 update in the / directory: [keccak](https://github.com/RustCrypto/sponges).\n\n\nUpdates `keccak` from 0.1.5 to 0.1.6\n- [Commits](https://github.com/RustCrypto/sponges/compare/keccak-v0.1.5...keccak-v0.1.6)\n\n---\nupdated-dependencies:\n- dependency-name: keccak\n  dependency-version: 0.1.6\n  dependency-type: indirect\n  dependency-group: cargo\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-21T18:53:53+09:00",
           "tree_id": "a8eb35f7300e91f99170a8022f41f49188e38edb",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e5822307787a446e9604cdc70811e62ad0543843"
+          "url": "https://github.com/crane-valley/kylix/commit/e5822307787a446e9604cdc70811e62ad0543843"
         },
         "date": 1771667999165,
         "tool": "cargo",
@@ -29596,7 +29596,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.101 to 1.0.102 (#53)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.101 to 1.0.102.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.101...1.0.102)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.102\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-23T10:12:40+09:00",
           "tree_id": "fd9e44b107cf11619283626ed6328ad621e44baf",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5760dceac943dce72716c08b2690f7e6d3e9bdb3"
+          "url": "https://github.com/crane-valley/kylix/commit/5760dceac943dce72716c08b2690f7e6d3e9bdb3"
         },
         "date": 1771809527620,
         "tool": "cargo",
@@ -29782,7 +29782,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.58 to 4.5.60 (#54)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.58 to 4.5.60.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.58...clap_complete-v4.5.60)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.60\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-23T10:12:52+09:00",
           "tree_id": "08b1af01fbe62a06373b05a820276d2924301300",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/24884050d80fe4a94e93cdd1a233e85d1c8bfd95"
+          "url": "https://github.com/crane-valley/kylix/commit/24884050d80fe4a94e93cdd1a233e85d1c8bfd95"
         },
         "date": 1771809537650,
         "tool": "cargo",
@@ -29968,7 +29968,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/download-artifact from 7 to 8 (#55)\n\nBumps [actions/download-artifact](https://github.com/actions/download-artifact) from 7 to 8.\n- [Release notes](https://github.com/actions/download-artifact/releases)\n- [Commits](https://github.com/actions/download-artifact/compare/v7...v8)\n\n---\nupdated-dependencies:\n- dependency-name: actions/download-artifact\n  dependency-version: '8'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:18+09:00",
           "tree_id": "9660a1246aefbcc9a58a29d6ec9d5e673d95ee58",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5a2e8c46201a375f1d9000ecdc16219df4317e11"
+          "url": "https://github.com/crane-valley/kylix/commit/5a2e8c46201a375f1d9000ecdc16219df4317e11"
         },
         "date": 1772539599637,
         "tool": "cargo",
@@ -30154,7 +30154,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.25.0 to 3.26.0 (#57)\n\nBumps [tempfile](https://github.com/Stebalien/tempfile) from 3.25.0 to 3.26.0.\n- [Changelog](https://github.com/Stebalien/tempfile/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/Stebalien/tempfile/commits/v3.26.0)\n\n---\nupdated-dependencies:\n- dependency-name: tempfile\n  dependency-version: 3.26.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:37+09:00",
           "tree_id": "d4921863acd5fc48a81eead7ee5e483561436e10",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/17845ac606ffb028bb880c57cf1425e33728363d"
+          "url": "https://github.com/crane-valley/kylix/commit/17845ac606ffb028bb880c57cf1425e33728363d"
         },
         "date": 1772539616196,
         "tool": "cargo",
@@ -30340,7 +30340,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/upload-artifact from 6 to 7 (#56)\n\nBumps [actions/upload-artifact](https://github.com/actions/upload-artifact) from 6 to 7.\n- [Release notes](https://github.com/actions/upload-artifact/releases)\n- [Commits](https://github.com/actions/upload-artifact/compare/v6...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/upload-artifact\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:27+09:00",
           "tree_id": "85d9f459296dbb6012f069b9e555e3050dc3943f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c805ad4347e4870833d1ab6449165c9f3c145e7e"
+          "url": "https://github.com/crane-valley/kylix/commit/c805ad4347e4870833d1ab6449165c9f3c145e7e"
         },
         "date": 1772539634358,
         "tool": "cargo",
@@ -30526,7 +30526,7 @@ window.BENCHMARK_DATA = {
           "message": "fix(ci): pin benchmark action to SHA and drop excess permission (#61)\n\nPin benchmark-action/github-action-benchmark from mutable @v1 tag to\nimmutable commit SHA (v1.21.0) to mitigate supply-chain risk. The v1\ntag combined with contents:write + auto-push enabled arbitrary code\nexecution if the upstream action was compromised.\n\nAlso remove deployments:write from bench-track job — gh-pages push\nonly requires contents:write.",
           "timestamp": "2026-03-09T23:51:46+09:00",
           "tree_id": "e1dcae11c48ba5f768f4d428ac2182a126761dec",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/212f9ef99bcc37c9876fab31501da567ca2c7721"
+          "url": "https://github.com/crane-valley/kylix/commit/212f9ef99bcc37c9876fab31501da567ca2c7721"
         },
         "date": 1773068289779,
         "tool": "cargo",
@@ -30712,7 +30712,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: expand CLAUDE.md with CLI design patterns (#60)\n\n* docs: expand CLAUDE.md with CLI design patterns and guidelines\n\nAdd CLI design documentation: subcommand structure, input format auto-detection,\noutput security (zeroization), module layout, and benchmarking guidelines.\n\n* docs: fix review findings in CLAUDE.md\n\n- Fix auto-detection description: hex check uses even length, not\n  expected algorithm/key size\n- Document actual CLI behavior for secret output (decaps/encaps\n  print to stdout in certain cases) vs design intent\n\n* docs: fix round-2 review finding\n\n* docs: fix round-3 review findings",
           "timestamp": "2026-03-10T00:56:42+09:00",
           "tree_id": "0049646bd32bcd410f7324bb1a806222db642658",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/eb7c75116f17c33842fb47cd17e2b10cdf96ef37"
+          "url": "https://github.com/crane-valley/kylix/commit/eb7c75116f17c33842fb47cd17e2b10cdf96ef37"
         },
         "date": 1773072158821,
         "tool": "cargo",
@@ -30898,7 +30898,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump which from 8.0.0 to 8.0.2 (#59)\n\nBumps [which](https://github.com/harryfei/which-rs) from 8.0.0 to 8.0.2.\n- [Release notes](https://github.com/harryfei/which-rs/releases)\n- [Changelog](https://github.com/harryfei/which-rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/harryfei/which-rs/compare/8.0.0...8.0.2)\n\n---\nupdated-dependencies:\n- dependency-name: which\n  dependency-version: 8.0.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-10T20:33:33+09:00",
           "tree_id": "d5fe8acaf01aaf076a854d4ef72a4f695e751b55",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/86d06fa6e59329a8a153267a938ec60882ef839a"
+          "url": "https://github.com/crane-valley/kylix/commit/86d06fa6e59329a8a153267a938ec60882ef839a"
         },
         "date": 1773142766097,
         "tool": "cargo",
@@ -31084,7 +31084,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: add --key-format flag for cross-format key decoding (#62)\n\n* feat: add --key-format flag for cross-format key decoding (#48)\n\nAdd `--key-format` flag to encaps, decaps, sign, and verify commands.\nThis flag overrides `--format` for key file decoding only, enabling\ncross-format workflows (e.g. PEM keys with hex ciphertext).\n\nResolution logic: `key_format.or(format)` for key files, `format`\nfor all other artifacts. Error messages reference `--key-format`\nwhen the flag was explicitly provided.\n\n* fix: replace inner error when --key-format is active\n\nWhen --key-format is used and key decoding fails, use map_err to\nreplace the inner error entirely instead of chaining with\nwith_context. This prevents the confusing \"remove --format\" message\nfrom decode_input when the relevant flag is --key-format.\n\nAlso update --format doc comments to note the --key-format exception,\nand move [L-7] to the Completed section in PLANS.md.",
           "timestamp": "2026-03-10T22:06:36+09:00",
           "tree_id": "4e48621c647d0be42e7443a729182d8a8e2a147b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/99b0f322ec74b78fac1e483552fecdf75c3255d8"
+          "url": "https://github.com/crane-valley/kylix/commit/99b0f322ec74b78fac1e483552fecdf75c3255d8"
         },
         "date": 1773148350838,
         "tool": "cargo",
@@ -31270,7 +31270,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: source kylix-pqc from a pinned Git revision (#70)\n\n* fix: source kylix-pqc from pinned Git revision\n\n* fix: satisfy Rust 1.97 Clippy",
           "timestamp": "2026-07-27T12:43:17+09:00",
           "tree_id": "e06ad53aed9587e4e569235304df6cc0c5faa020",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/27fdaeed716929d279d9acbcd36d9d0ece6d9875"
+          "url": "https://github.com/crane-valley/kylix/commit/27fdaeed716929d279d9acbcd36d9d0ece6d9875"
         },
         "date": 1785124160472,
         "tool": "cargo",
@@ -31456,7 +31456,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.26.0 to 3.27.0 (#66)\n\nBumps [tempfile](https://github.com/Stebalien/tempfile) from 3.26.0 to 3.27.0.\n- [Changelog](https://github.com/Stebalien/tempfile/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/Stebalien/tempfile/compare/v3.26.0...v3.27.0)\n\n---\nupdated-dependencies:\n- dependency-name: tempfile\n  dependency-version: 3.27.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T14:58:44+09:00",
           "tree_id": "47497410e1c4c17ca937785069226b60ab0779b6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/22b43ddab845dea588237e9cc2e5923d4eef3342"
+          "url": "https://github.com/crane-valley/kylix/commit/22b43ddab845dea588237e9cc2e5923d4eef3342"
         },
         "date": 1785132279238,
         "tool": "cargo",
@@ -31642,7 +31642,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump benchmark-action/github-action-benchmark (#68)\n\nBumps [benchmark-action/github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) from 1.21.0 to 1.22.1.\n- [Release notes](https://github.com/benchmark-action/github-action-benchmark/releases)\n- [Changelog](https://github.com/benchmark-action/github-action-benchmark/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/benchmark-action/github-action-benchmark/compare/a7bc2366eda11037936ea57d811a43b3418d3073...52576c92bccf6ac60c8223ec7eb2565637cae9ba)\n\n---\nupdated-dependencies:\n- dependency-name: benchmark-action/github-action-benchmark\n  dependency-version: 1.22.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T14:59:48+09:00",
           "tree_id": "30b656fa69b0a281a8e3fd265339ea40a20a8e1c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2c8ff1633c72a59ecf3c722eb5a4cde91fa5b8db"
+          "url": "https://github.com/crane-valley/kylix/commit/2c8ff1633c72a59ecf3c722eb5a4cde91fa5b8db"
         },
         "date": 1785132335669,
         "tool": "cargo",
@@ -31828,7 +31828,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/checkout from 6 to 7 (#69)\n\nBumps [actions/checkout](https://github.com/actions/checkout) from 6 to 7.\n- [Release notes](https://github.com/actions/checkout/releases)\n- [Changelog](https://github.com/actions/checkout/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/actions/checkout/compare/v6...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/checkout\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T15:07:10+09:00",
           "tree_id": "38bb812c26eaac85f408544e714bb4081f0a6190",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/19cef1e3437a86d57f09772c637aabfad32e0abc"
+          "url": "https://github.com/crane-valley/kylix/commit/19cef1e3437a86d57f09772c637aabfad32e0abc"
         },
         "date": 1785132766416,
         "tool": "cargo",
@@ -32014,7 +32014,7 @@ window.BENCHMARK_DATA = {
           "message": "Update README.md (#71)",
           "timestamp": "2026-07-27T15:50:40+09:00",
           "tree_id": "0cee2fde460756383d5de1d460e8f0e8a3c7ea14",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6d61a1ef1f15a478c0496be597f0d34b9a3725bf"
+          "url": "https://github.com/crane-valley/kylix/commit/6d61a1ef1f15a478c0496be597f0d34b9a3725bf"
         },
         "date": 1785135380811,
         "tool": "cargo",
@@ -32200,7 +32200,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: split benchmark implementation by responsibility (#72)\n\n* refactor: split benchmark implementation by responsibility\n\n* fix: fail benchmark runs on cryptographic errors\n\n* fix: preserve fractional benchmark timings\n\n* fix: report missing liboqs signature runner",
           "timestamp": "2026-07-28T00:39:00+09:00",
           "tree_id": "28b9dbcadaeaead4a3eb057c318a7aa5ca062ad8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/dbb946a6f9c61af199e4ad06b912ce6f83eba797"
+          "url": "https://github.com/crane-valley/kylix/commit/dbb946a6f9c61af199e4ad06b912ce6f83eba797"
         },
         "date": 1785167089453,
         "tool": "cargo",
@@ -32386,7 +32386,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump benchmark-action/github-action-benchmark (#73)\n\nBumps [benchmark-action/github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) from 1.22.1 to 1.22.2.\n- [Release notes](https://github.com/benchmark-action/github-action-benchmark/releases)\n- [Changelog](https://github.com/benchmark-action/github-action-benchmark/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/benchmark-action/github-action-benchmark/compare/52576c92bccf6ac60c8223ec7eb2565637cae9ba...4322e5726e6334590d251fc4f92bec0efafc45dc)\n\n---\nupdated-dependencies:\n- dependency-name: benchmark-action/github-action-benchmark\n  dependency-version: 1.22.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-10-09T23:49:04-07:00",
           "tree_id": "a5baabb76a51d0e9c65e55e1fb1964514c9b5d60",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6568c4c0bdbe33a4b4727bb2e46a33b4cc650f3b"
+          "url": "https://github.com/crane-valley/kylix/commit/6568c4c0bdbe33a4b4727bb2e46a33b4cc650f3b"
         },
         "date": 1791615303937,
         "tool": "cargo",
@@ -32572,7 +32572,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: move kylix-pqc to the FIPS-conformant main revision (#74)\n\nThe v0.4.5 pin predates the library's pure-signature domain separation, the FIPS 203 decapsulation-key hash check, the ML-DSA ct0 norm check and the secret-handling fixes. Pin kylix main 0bc9d97 (0.5.0, untagged) and move to the renamed ML-DSA variant modules.\n\nBREAKING: signatures made by 0.5.3 and earlier no longer verify against the content they were made over; re-sign with this build. Key files are unchanged.\n\nTests use NIST ACVP external/pure vectors with an empty context, so they fail on the old pin.",
           "timestamp": "2026-12-06T22:51:50+09:00",
           "tree_id": "bde9c86c52c9de0841ee733dcfc98ee03dc1159c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0fc948035527f0ba1c6a0504f45c20206264ca7d"
+          "url": "https://github.com/crane-valley/kylix/commit/0fc948035527f0ba1c6a0504f45c20206264ca7d"
         },
         "date": 1796565456077,
         "tool": "cargo",
@@ -32758,7 +32758,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: harden workflows, verify release tooling, and attest release artifacts (#76)\n\n* ci: harden workflows, verify release tooling, and attest release artifacts\n\nGive every job the least token it needs (only the release host job can write), pin all actions by commit SHA, drop persisted checkout credentials, and pass tag and dist arguments to shells through env. Verify the cargo-dist installer and the Windows archive by SHA-256 before running them, restrict release tags to v*, and attest both platform archives and the installer scripts. Split benchmark publishing away from jobs that run dependency code, pin liboqs, build with --locked, add a cargo audit workflow, and update rand and crossbeam-epoch for open advisories.\n\n* fix(ci): clear cached Criterion state before benchmark runs\n\nrust-cache keeps target/criterion as directories without their files. On a cache hit Criterion finds an empty base directory and prints a baseline load error into each bencher line, so github-action-benchmark finds no result and the Compare jobs fail on every push after the first.",
           "timestamp": "2026-12-07T08:07:51+09:00",
           "tree_id": "d600c766b3099e2b5b89a61410ecdbe4ccf419f3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/acc8e2bad4d0681e5d77f544380ba5b13d0dd747"
+          "url": "https://github.com/crane-valley/kylix/commit/acc8e2bad4d0681e5d77f544380ba5b13d0dd747"
         },
         "date": 1796598898269,
         "tool": "cargo",
@@ -32944,7 +32944,7 @@ window.BENCHMARK_DATA = {
           "message": "fix!: keep shared secrets off stdout and write secret files owner-only on every platform (#77)\n\n* fix!: keep shared secrets off stdout and write secret files owner-only on every platform\n\nencaps and decaps printed the shared secret to stdout; it now goes to --secret-file or, labelled, to stderr. Secret files are staged in an owner-only temp file and renamed into place on Windows as well as Unix (protected owner-only DACL, warning on volumes without ACLs), temp files are removed on failure, and keygen stages both files before replacing either. PEM input must carry the label the operation expects, PEM text for secrets is built in one zeroized allocation, a hex key read as base64 gets a pointed error, and sign/verify --algo accept only signature algorithms.\n\nBREAKING CHANGE: the shared secret is no longer written to stdout, and PEM inputs with a label that does not match the operation are rejected.\n\n* fix(cli): print the shared secret only to a terminal\n\nWithout --secret-file, encaps and decaps wrote the shared secret to stderr, which a CI log or a 2> redirect captures with exit code 0. They now print it only when stderr is a terminal (decaps: stdout too) and otherwise refuse before doing any work.\n\nencaps writes the secret to its owner-only temp file before the ciphertext is emitted and renames it afterwards, so an unwritable secret path fails first and a failed ciphertext write leaves an existing secret file unchanged. --secret-file may not be the same file as another input or output of the command, checked again once the ciphertext file exists. Secret-key decode errors no longer quote the offending character or its position.",
           "timestamp": "2026-12-07T08:29:38+09:00",
           "tree_id": "343a293dad3ca13dc357486b99513be86aaa2c26",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6a5e2b9c8fb87bee730eea789e9d6d87c0d9a4ee"
+          "url": "https://github.com/crane-valley/kylix/commit/6a5e2b9c8fb87bee730eea789e9d6d87c0d9a4ee"
         },
         "date": 1796600172796,
         "tool": "cargo",
@@ -33130,7 +33130,7 @@ window.BENCHMARK_DATA = {
           "message": "fix(deps): update serde_json to 1.0.157 (#86)\n\nUpdate the locked serde_json release to address RUSTSEC-2026-0649, RUSTSEC-2026-0650, and RUSTSEC-2026-0659. The published registry checksum matches the downloaded crate and Cargo.lock.",
           "timestamp": "2026-12-14T14:37:51+09:00",
           "tree_id": "15ef04c9e33138c2b7313b5db5d16aad5fe3ac5e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0851742eb214f4de7998a606d9cc7480e19e95ac"
+          "url": "https://github.com/crane-valley/kylix/commit/0851742eb214f4de7998a606d9cc7480e19e95ac"
         },
         "date": 1797227109389,
         "tool": "cargo",
@@ -33316,7 +33316,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump serde to 1.0.230 (#84)\n\nUpdate the locked serde family without changing serde_json 1.0.157. Verified the CLI binary with `cargo +1.75.0 check --locked -p kylix-cli --bin kylix` on Windows.",
           "timestamp": "2026-12-14T15:58:47+09:00",
           "tree_id": "ce5c9ce2c84c999dd6cb4f426652dd7be0ccd30c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a8dfbf89fb2804fa5c22fb98e5e2e147fad98722"
+          "url": "https://github.com/crane-valley/kylix/commit/a8dfbf89fb2804fa5c22fb98e5e2e147fad98722"
         },
         "date": 1797231950252,
         "tool": "cargo",
@@ -33502,7 +33502,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update the cargo-audit installer (#83)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.87.21 to 2.90.13.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/4cef1412cce204788f482e778a0b9187f9626a29...b581dad4aab2de49d9f6c9a8dfadeeef765c8960)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.90.13\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:07:50+09:00",
           "tree_id": "9968accb97c3306046e2fccdf4234ec3396b7977",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d38580405deaebb7379d0b23313269dd915f3a3f"
+          "url": "https://github.com/crane-valley/kylix/commit/d38580405deaebb7379d0b23313269dd915f3a3f"
         },
         "date": 1797232457063,
         "tool": "cargo",
@@ -33688,7 +33688,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update the benchmark nightly toolchain pin (#79)\n\nUpdates the requirements on [dtolnay/rust-toolchain](https://github.com/dtolnay/rust-toolchain) to permit the latest version.\n- [Release notes](https://github.com/dtolnay/rust-toolchain/releases)\n- [Commits](https://github.com/dtolnay/rust-toolchain/commits/39008827e6b4319a349e9a42dfc90579dd25f1ca)\n\n---\nupdated-dependencies:\n- dependency-name: dtolnay/rust-toolchain\n  dependency-version: 39008827e6b4319a349e9a42dfc90579dd25f1ca\n  dependency-type: direct:production\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:08:18+09:00",
           "tree_id": "4d509a7e5aed4b097c88f289369c01cae43dd72f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b55cefe76118ddcef4b89d11a7baf2388a79f39d"
+          "url": "https://github.com/crane-valley/kylix/commit/b55cefe76118ddcef4b89d11a7baf2388a79f39d"
         },
         "date": 1797232480811,
         "tool": "cargo",
@@ -33874,7 +33874,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update release build-provenance attestation (#78)\n\nBumps [actions/attest-build-provenance](https://github.com/actions/attest-build-provenance) from 2.4.0 to 4.2.2.\n- [Release notes](https://github.com/actions/attest-build-provenance/releases)\n- [Changelog](https://github.com/actions/attest-build-provenance/blob/main/RELEASE.md)\n- [Commits](https://github.com/actions/attest-build-provenance/compare/e8998f949152b193b063cb0ec769d69d929409be...4d101475d8b20a2381f78447822ac1eab6504dd8)\n\n---\nupdated-dependencies:\n- dependency-name: actions/attest-build-provenance\n  dependency-version: 4.2.2\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:10:39+09:00",
           "tree_id": "fd06b14ebbe5b732b10e9f7666315a47bd36dfe2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/69ae34c5bafd89664f9e8b312f609368afe654c2"
+          "url": "https://github.com/crane-valley/kylix/commit/69ae34c5bafd89664f9e8b312f609368afe654c2"
         },
         "date": 1797232623554,
         "tool": "cargo",
@@ -34060,7 +34060,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: filter Dependabot releases incompatible with Rust 1.75 (#87)\n\nAdd finite Cargo update exclusions for 21 published versions of zeroize, windows-sys, assert_cmd, and clap_complete known to require Rust 1.85. Leave other releases, Actions updates, the lockfile, and the existing audit workflow unchanged.",
           "timestamp": "2026-12-14T16:52:03+09:00",
           "tree_id": "5ea5e47140e8a82e76122f68dcdc4ffd33885f47",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d57925e3a6700ea7184f416858a80e3f310e60cf"
+          "url": "https://github.com/crane-valley/kylix/commit/d57925e3a6700ea7184f416858a80e3f310e60cf"
         },
         "date": 1797235096215,
         "tool": "cargo",
@@ -34246,7 +34246,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.102 to 1.0.105 (#88)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.102 to 1.0.105.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.102...1.0.105)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.105\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:33:08+09:00",
           "tree_id": "cbc3d0b922420f828a922dcc61d7c5e9e1bc2b43",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fddb911eefae4980e7d103502023234b1e038ccc"
+          "url": "https://github.com/crane-valley/kylix/commit/fddb911eefae4980e7d103502023234b1e038ccc"
         },
         "date": 1797766811594,
         "tool": "cargo",
@@ -34432,7 +34432,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.90.13 to 2.90.19 (#89)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.90.13 to 2.90.19.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/b581dad4aab2de49d9f6c9a8dfadeeef765c8960...b1bff72f9b577aab3eca17ec2d85fb5926c2c457)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.90.19\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:34:09+09:00",
           "tree_id": "e626f0db318bb8680408231db108d39a6c8a9439",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c0145e12ad35d612d2ac865475cd2eecdaab353d"
+          "url": "https://github.com/crane-valley/kylix/commit/c0145e12ad35d612d2ac865475cd2eecdaab353d"
         },
         "date": 1797766833028,
         "tool": "cargo",
@@ -34618,7 +34618,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump base64 from 0.22.1 to 0.23.1 (#91)\n\nBumps [base64](https://github.com/marshallpierce/rust-base64) from 0.22.1 to 0.23.1.\n- [Changelog](https://github.com/marshallpierce/rust-base64/blob/master/RELEASE-NOTES.md)\n- [Commits](https://github.com/marshallpierce/rust-base64/compare/v0.22.1...v0.23.1)\n\n---\nupdated-dependencies:\n- dependency-name: base64\n  dependency-version: 0.23.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:35:26+09:00",
           "tree_id": "3405c457d51c8164de0ffa6c3443c43cb86976bd",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5859d3775486e1a7fbfc00de850f1dd73ebc2f4b"
+          "url": "https://github.com/crane-valley/kylix/commit/5859d3775486e1a7fbfc00de850f1dd73ebc2f4b"
         },
         "date": 1797766924875,
         "tool": "cargo",
@@ -34804,7 +34804,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump which from 8.0.2 to 8.0.7 (#92)\n\nBumps [which](https://github.com/harryfei/which-rs) from 8.0.2 to 8.0.7.\n- [Release notes](https://github.com/harryfei/which-rs/releases)\n- [Changelog](https://github.com/harryfei/which-rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/harryfei/which-rs/compare/8.0.2...8.0.7)\n\n---\nupdated-dependencies:\n- dependency-name: which\n  dependency-version: 8.0.7\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:35:57+09:00",
           "tree_id": "7287819b8f4007dcfee6cbf92f9a10beeb91f911",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/8819f1459844526ba5ba2a94d032f1f5d999c185"
+          "url": "https://github.com/crane-valley/kylix/commit/8819f1459844526ba5ba2a94d032f1f5d999c185"
         },
         "date": 1797766950321,
         "tool": "cargo",
@@ -34990,7 +34990,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: protect CLI inputs, clarify benchmark defaults and update Kylix (#93)\n\n* fix: protect CLI inputs, clarify benchmark defaults and update Kylix\n\n* fix: preserve Windows device I/O and check outputs before reading messages",
           "timestamp": "2026-12-20T20:47:57+09:00",
           "tree_id": "bce94a00781f9d9f24379e8574e68bc084d0441f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6d6767560508c9638c41a165f9568ce2343bcc69"
+          "url": "https://github.com/crane-valley/kylix/commit/6d6767560508c9638c41a165f9568ce2343bcc69"
         },
         "date": 1797767650334,
         "tool": "cargo",
@@ -35176,7 +35176,7 @@ window.BENCHMARK_DATA = {
           "message": "build: raise the CLI workspace MSRV to Rust 1.85 and check it in CI (#94)",
           "timestamp": "2026-12-20T20:50:05+09:00",
           "tree_id": "70f07ff66272881387306c1325026aa08bb26010",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/01fdc866cc7d4272d89295773afa137d8c8a8c9e"
+          "url": "https://github.com/crane-valley/kylix/commit/01fdc866cc7d4272d89295773afa137d8c8a8c9e"
         },
         "date": 1797767798413,
         "tool": "cargo",
@@ -35362,7 +35362,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump clap_complete from 4.5.66 to 4.6.9 (#90)\n\nUpdate the locked clap_complete version to 4.6.9. Verified the default CLI and all-feature builds on Rust 1.85.0.",
           "timestamp": "2026-12-20T20:57:08+09:00",
           "tree_id": "78be6853f12886f3482700b6ac222ade2749690e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/38fe3d2547cec61cd6afa7971abb1d0e758b2d10"
+          "url": "https://github.com/crane-valley/kylix/commit/38fe3d2547cec61cd6afa7971abb1d0e758b2d10"
         },
         "date": 1797768219916,
         "tool": "cargo",
@@ -35548,7 +35548,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.90.19 to 2.91.3 (#95)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.90.19 to 2.91.3.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/b1bff72f9b577aab3eca17ec2d85fb5926c2c457...501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.3\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T21:00:47+09:00",
           "tree_id": "2d41dbb1995a3aa2c12472db26bdd6903a58cf99",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2e4cefd2a7864f73cbd440168b9df2aaabb72f77"
+          "url": "https://github.com/crane-valley/kylix/commit/2e4cefd2a7864f73cbd440168b9df2aaabb72f77"
         },
         "date": 1797768445313,
         "tool": "cargo",
@@ -35734,7 +35734,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: follow Kylix Rust 1.85 migration and update rand to 0.10 (#96)",
           "timestamp": "2026-12-20T21:35:26+09:00",
           "tree_id": "a393e1010e7c65633a633871b791185b492cb724",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/183b772bfc3e538e3a0489b4e1311b8eaa6a3204"
+          "url": "https://github.com/crane-valley/kylix/commit/183b772bfc3e538e3a0489b4e1311b8eaa6a3204"
         },
         "date": 1797770531042,
         "tool": "cargo",
@@ -35920,7 +35920,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to e09a17a for ML-KEM optimizations (#97)",
           "timestamp": "2026-12-20T23:26:59+09:00",
           "tree_id": "133a9f19f0394128eb04666a418928c8779ad90b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b83636e54a352590f99169a3ded1d3843d4ce4ec"
+          "url": "https://github.com/crane-valley/kylix/commit/b83636e54a352590f99169a3ded1d3843d4ce4ec"
         },
         "date": 1797777187703,
         "tool": "cargo",
@@ -36106,7 +36106,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 74415e0 for ML-KEM optimizations (#98)",
           "timestamp": "2026-12-21T07:18:48+09:00",
           "tree_id": "72c3fbbaa9d22ec70eff75e40c36e25edbbdc9d3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/98239a9b3273ebe4c0bd7790862c3656b2810346"
+          "url": "https://github.com/crane-valley/kylix/commit/98239a9b3273ebe4c0bd7790862c3656b2810346"
         },
         "date": 1797805521673,
         "tool": "cargo",
@@ -36292,7 +36292,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 5e1ada3 for x86-64 ML-KEM optimizations (#99)",
           "timestamp": "2026-12-21T08:58:40+09:00",
           "tree_id": "1678027b2bb4f25ae1e381be1c07a1bc136450af",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2d3354747355a6bea0cd8df8ae2a45769391e48a"
+          "url": "https://github.com/crane-valley/kylix/commit/2d3354747355a6bea0cd8df8ae2a45769391e48a"
         },
         "date": 1797811513259,
         "tool": "cargo",
@@ -36478,7 +36478,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump clap_complete from 4.6.9 to 4.6.12 (#100)\n\nBumps [clap_complete](https://github.com/clap-rs/clap) from 4.6.9 to 4.6.12.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.6.9...clap_complete-v4.6.12)\n\n---\nupdated-dependencies:\n- dependency-name: clap_complete\n  dependency-version: 4.6.12\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-21T09:15:30+09:00",
           "tree_id": "38714ce0cf4eb3793d548fba79e88fafb9a08905",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0526ad5e5ff8ae7c00c95368ae6790392433a9c4"
+          "url": "https://github.com/crane-valley/kylix/commit/0526ad5e5ff8ae7c00c95368ae6790392433a9c4"
         },
         "date": 1797812548990,
         "tool": "cargo",
@@ -36664,7 +36664,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to d75f92a for ML-KEM optimizations (#101)\n\nPin all five Kylix crates to the reviewed 0.5.0 revision from crane-valley/kylix#263 and update the unreleased changelog entry.",
           "timestamp": "2026-12-21T12:45:33+09:00",
           "tree_id": "3d85fb0da4317d54e18050fcda70612ebe09c980",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e7ba7bca999e305bf3b6d0716e885fe106050dbc"
+          "url": "https://github.com/crane-valley/kylix/commit/e7ba7bca999e305bf3b6d0716e885fe106050dbc"
         },
         "date": 1797825125247,
         "tool": "cargo",
@@ -36850,7 +36850,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: compare CLI benchmarks on the same runner in alternating pairs (#102)\n\n* ci: compare CLI benchmarks on the same runner in alternating pairs\n\n* ci: compare against the PR test merge and verify manual runs\n\n* ci: resolve the exact base from the test merge first parent",
           "timestamp": "2026-12-21T12:59:09+09:00",
           "tree_id": "d92e30ab09a3d65dc8f1dc8745d09fce34295f41",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/4e29d26c16a9dc26dc3b733a54cc1c10c7a90ea7"
+          "url": "https://github.com/crane-valley/kylix/commit/4e29d26c16a9dc26dc3b733a54cc1c10c7a90ea7"
         },
         "date": 1797825929506,
         "tool": "cargo",
@@ -37036,7 +37036,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 4ca1a5d and align rustversion (#103)",
           "timestamp": "2026-12-21T14:09:42+09:00",
           "tree_id": "3378cb91f54af159201fb7bc5021c280ad303836",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/795393fbba49d998ac17daf13258cc433512436a"
+          "url": "https://github.com/crane-valley/kylix/commit/795393fbba49d998ac17daf13258cc433512436a"
         },
         "date": 1797830188789,
         "tool": "cargo",
@@ -37222,7 +37222,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: report CPU models and five-trial ML-KEM benchmark medians (#104)\n\nRun the ML-KEM-768 comparison five times with 30,000 Kylix iterations per operation. Validate both libraries’ JSON measurements and show the CPU model, per-operation medians and individual trials in the CI summary and PR comment.",
           "timestamp": "2026-12-21T14:22:37+09:00",
           "tree_id": "7a08a5567a0953e27ea43b118201efa8a0a7c682",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/f146c8342f6f1fee48813a37c444312fcabffa7a"
+          "url": "https://github.com/crane-valley/kylix/commit/f146c8342f6f1fee48813a37c444312fcabffa7a"
         },
         "date": 1797830957405,
         "tool": "cargo",
@@ -37408,7 +37408,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: compare all three ML-KEM parameter sets with liboqs (#105)\n\nRun all three parameter sets in each of five trials. Validate the requested algorithm, report separate medians and count strict Kylix wins across the nine comparisons.",
           "timestamp": "2026-12-21T15:44:03+09:00",
           "tree_id": "dcd04a47ad403d92feccdc74c7326a06c5708ca2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e2193fe10ca3a3433ff09458a0ab1a752d67dc54"
+          "url": "https://github.com/crane-valley/kylix/commit/e2193fe10ca3a3433ff09458a0ab1a752d67dc54"
         },
         "date": 1797835830380,
         "tool": "cargo",
@@ -37594,7 +37594,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to ddec315 for ML-KEM optimizations (#106)\n\nPin the workspace and all five locked Kylix packages to the merge of crane-valley/kylix#264. Keep the 0.5.0 version and benchmark configuration unchanged.",
           "timestamp": "2026-12-21T19:28:25+09:00",
           "tree_id": "51c8994a4f03d728c295d61602ea41831d5eb74a",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d5712a0186318e07b4dc18a96dc7004e02f64f6c"
+          "url": "https://github.com/crane-valley/kylix/commit/d5712a0186318e07b4dc18a96dc7004e02f64f6c"
         },
         "date": 1797849296847,
         "tool": "cargo",
@@ -37780,7 +37780,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: post only external benchmark results from the current run attempt (#107)\n\nScope report artifacts to the current workflow attempt and use distinct platform filenames. Link each PR comment to the producing attempt and skip platforms without a fresh report.",
           "timestamp": "2026-12-21T20:11:52+09:00",
           "tree_id": "7cee6a4c9854e828285787aee3d31751792809d9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/637b862fa30f068b8547e3db794f10cd44270325"
+          "url": "https://github.com/crane-valley/kylix/commit/637b862fa30f068b8547e3db794f10cd44270325"
         },
         "date": 1797851928478,
         "tool": "cargo",
@@ -37966,7 +37966,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 87750df for ML-KEM-1024 encapsulation (#108)\n\nRefresh all five Kylix Git sources and the unreleased dependency note. Print Linux CPU flags in the external comparison job to distinguish runners with different SIMD support.",
           "timestamp": "2026-12-22T05:18:29+09:00",
           "tree_id": "33a61e7ad17144983914ed523b84304b409f11c3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c766d54e67b26bdb6e0f27c7a97cb7a0bd31b11c"
+          "url": "https://github.com/crane-valley/kylix/commit/c766d54e67b26bdb6e0f27c7a97cb7a0bd31b11c"
         },
         "date": 1797884695223,
         "tool": "cargo",
@@ -38152,7 +38152,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to b537433 for AVX2 ML-KEM improvements (#109)\n\nPin the five Kylix packages to the 0.5.0 revision from crane-valley/kylix#267 and update the unreleased dependency note.",
           "timestamp": "2026-12-22T12:28:34+09:00",
           "tree_id": "3cc003c3abe6ede47f67cbac8d6fa682f22f7946",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/93bd3be1568762dce522d2a48f11c6d396a23144"
+          "url": "https://github.com/crane-valley/kylix/commit/93bd3be1568762dce522d2a48f11c6d396a23144"
         },
         "date": 1797910507392,
         "tool": "cargo",
@@ -38338,7 +38338,7 @@ window.BENCHMARK_DATA = {
           "message": "Compare all ML-DSA parameter sets with liboqs in CI (#110)\n\nReport independent ML-DSA and ML-KEM medians for five trials. Map speed_sig keypair to keygen, align the liboqs time budgets and vary 50-byte ML-DSA signing inputs.",
           "timestamp": "2026-12-22T14:56:56+09:00",
           "tree_id": "0f03d3d4c078577d235c5bc9ff180ee0a818d3e3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a404725a07f4fdb84e9c6b9c282a2b28d683f163"
+          "url": "https://github.com/crane-valley/kylix/commit/a404725a07f4fdb84e9c6b9c282a2b28d683f163"
         },
         "date": 1797919407275,
         "tool": "cargo",
@@ -38524,7 +38524,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 7379ae3 for ML-DSA improvements (#111)\n\nPin the five Kylix packages to 7379ae34cbff1ac3dc05ef96d9a6028fd92ab45f and update the unreleased dependency note. The package version remains 0.5.0. Include the existing rustversion dependency for ML-DSA.",
           "timestamp": "2026-12-23T17:04:23+09:00",
           "tree_id": "be7f92bc95ec20a7f37d11b8abdba21b440d025e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5db31c5661b035607f03a9656b35932e992fd5fc"
+          "url": "https://github.com/crane-valley/kylix/commit/5db31c5661b035607f03a9656b35932e992fd5fc"
         },
         "date": 1798013475897,
         "tool": "cargo",
@@ -38710,7 +38710,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 4a31eba for faster ML-DSA verification (#112)\n\nPin all five Kylix packages to 4a31eba and refresh the unreleased changelog. Keep the CLI and benchmark harness unchanged.",
           "timestamp": "2026-12-24T08:58:38+09:00",
           "tree_id": "117788e86652cf3e18bf5bd176062207601358ef",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/367f9bfceba862dcd0bcd31b7a601a7c3925a4be"
+          "url": "https://github.com/crane-valley/kylix/commit/367f9bfceba862dcd0bcd31b7a601a7c3925a4be"
         },
         "date": 1798070700638,
         "tool": "cargo",
@@ -38896,7 +38896,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to ad99529 for faster ML-DSA signing (#113)\n\nPin all five Kylix Git sources to the revision merged in crane-valley/kylix#271. Retain version 0.5.0 and update the unreleased changelog entry.",
           "timestamp": "2026-12-24T21:33:02+09:00",
           "tree_id": "a1d77383c7293abd86e50da41a542f0a7bb0b80e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/83df6f5c9540bc51930a31176e9527f5da6324f6"
+          "url": "https://github.com/crane-valley/kylix/commit/83df6f5c9540bc51930a31176e9527f5da6324f6"
         },
         "date": 1798115977331,
         "tool": "cargo",
@@ -39082,7 +39082,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 73320f3 for ML-KEM and SLH-DSA (#114)\n\nPin kylix-pqc and the four related Git sources to 73320f33b261d5079a1431d2019b6499ab95105f from crane-valley/kylix#274. Update the unreleased changelog entry.",
           "timestamp": "2026-12-26T09:31:30+09:00",
           "tree_id": "0c318710947a83c17b6e58b93b6a62ec6b7b6419",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/39a3383dab1e6aa27a1c648625ad0a2b36a01faf"
+          "url": "https://github.com/crane-valley/kylix/commit/39a3383dab1e6aa27a1c648625ad0a2b36a01faf"
         },
         "date": 1798245524673,
         "tool": "cargo",
@@ -39268,7 +39268,7 @@ window.BENCHMARK_DATA = {
           "message": "feat(cli): stream ML-DSA message files during signing and verification (#115)",
           "timestamp": "2026-12-26T09:55:24+09:00",
           "tree_id": "3f999e4ce774ccf2c2d83e330b2155d705f7384d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2445ced8a7b1a741e57a297af92937fc4bdf95fa"
+          "url": "https://github.com/crane-valley/kylix/commit/2445ced8a7b1a741e57a297af92937fc4bdf95fa"
         },
         "date": 1798246924938,
         "tool": "cargo",
@@ -39454,7 +39454,7 @@ window.BENCHMARK_DATA = {
           "message": "perf(cli): use the lower-allocation ML-DSA signer from Kylix (#116)",
           "timestamp": "2026-12-26T11:21:26+09:00",
           "tree_id": "6084e8897d79c19f3a64b3e106eb8f87579280c6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d16f27ec76a1d9a6e693efc174e60530c2eb414c"
+          "url": "https://github.com/crane-valley/kylix/commit/d16f27ec76a1d9a6e693efc174e60530c2eb414c"
         },
         "date": 1798252081592,
         "tool": "cargo",
@@ -39640,7 +39640,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: recheck apparent benchmark slowdowns against same-binary controls (#117)\n\nRecheck screen increases on the same runner using balanced blocks and controls. Retain raw timings and classify incomplete measurements separately. Keep PR alerts advisory and require a repeated doubling.",
           "timestamp": "2026-12-26T17:40:20+09:00",
           "tree_id": "636a76bdd61c09d733509f77102e261831fc60b6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d25810727000e623de6bd1924b92c2d02f776c34"
+          "url": "https://github.com/crane-valley/kylix/commit/d25810727000e623de6bd1924b92c2d02f776c34"
         },
         "date": 1798274800829,
         "tool": "cargo",
@@ -39826,7 +39826,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: use faster SLH-DSA SHAKE verification from Kylix (#118)\n\nUpdate the workspace dependency and all five lockfile entries to crane-valley/kylix#277. Keep the CLI interface and benchmark driver unchanged.",
           "timestamp": "2026-12-27T00:54:41+09:00",
           "tree_id": "3250f6fc90bb9b001d1894105755e496bc89bfb8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/3e25e8b37db2da67ae8a9288d9e7c6c781db99dc"
+          "url": "https://github.com/crane-valley/kylix/commit/3e25e8b37db2da67ae8a9288d9e7c6c781db99dc"
         },
         "date": 1798300899839,
         "tool": "cargo",
@@ -40012,7 +40012,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: trim redundant agent instructions (#120)",
           "timestamp": "2026-12-28T22:54:53+09:00",
           "tree_id": "a2fa22bc2b21327400f771f339e1d51610156e35",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/43f95d810b2f2971805ad6b9d0f3acc171445e6a"
+          "url": "https://github.com/crane-valley/kylix/commit/43f95d810b2f2971805ad6b9d0f3acc171445e6a"
         },
         "date": 1798466496800,
         "tool": "cargo",
@@ -40198,7 +40198,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.91.3 to 2.91.8 (#119)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.91.3 to 2.91.8.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c...f3a5dec8ce3745cc672898b7480dc5425573cb87)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.8\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-30T14:42:45+09:00",
           "tree_id": "564f9fc17dd02f2c09731e7d2381d10c33ee49d9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cee37d94416a7b7e09345b1a44914da9794b52d8"
+          "url": "https://github.com/crane-valley/kylix/commit/cee37d94416a7b7e09345b1a44914da9794b52d8"
         },
         "date": 1798609744752,
         "tool": "cargo",
@@ -40384,7 +40384,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: pin the reviewed Kylix source and retire installer links (#121)\n\n* deps: pin the reviewed Kylix source and retire installer links\n\n* docs: identify fixed source builds and explain legacy compatibility\n\n* docs: verify CLI ancestry and clarify migration checks\n\n* docs: print the source revision only after validating its history\n\n* docs: inspect the changelog and dependencies at the same revision",
           "timestamp": "2026-12-30T15:39:08+09:00",
           "tree_id": "32b57611f909cd218e2670df49c373de32af37f7",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/f30f4e6d7eaee1223be8d26badf0bcbde7a4a6d1"
+          "url": "https://github.com/crane-valley/kylix/commit/f30f4e6d7eaee1223be8d26badf0bcbde7a4a6d1"
         },
         "date": 1798613148046,
         "tool": "cargo",
@@ -40570,7 +40570,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: simplify CLI installation and document current fixes (#122)",
           "timestamp": "2026-12-30T16:57:35+09:00",
           "tree_id": "99e1ecf427622fb0ad5ec039a4b885e3205ac7e5",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/897572f78082ec7ead298e0aecb36fb277413791"
+          "url": "https://github.com/crane-valley/kylix/commit/897572f78082ec7ead298e0aecb36fb277413791"
         },
         "date": 1798617860445,
         "tool": "cargo",
@@ -40756,7 +40756,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: refuse to sign with an SLH-DSA key of another parameter set (#123)\n\nSLH-DSA sets of one security level (-s and -f, SHAKE and SHA2) have equal\nkey sizes and the key files do not name the set. Signing with the wrong\n--algo exited 0 and wrote a signature that nobody could verify.\n\nVerify every new SLH-DSA signature with the public key stored in the\nsigning key before encoding or writing it. On a mismatch, exit with code 1,\ncreate no output file and leave an existing one unchanged.\n\nChecking after signing was preferred over recomputing PK.root first. The\nlibrary has no public function for that, and for the -s sets it costs a\nwhole top-layer tree, against 1 to 3 ms for one verification. Verification\nalso covers the finished signature. ML-DSA needs no such check because its\nsets have different key sizes.\n\nkylix verify now names both sizes when a signature does not fit --algo.\nThe check itself, its position and its exit code are unchanged. The error\nfor a missing --algo asks for the set the key was generated for.",
           "timestamp": "2026-12-30T17:48:45+09:00",
           "tree_id": "78081ca6f875da210ff170314274d383dd34d6bb",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bc138769301f2ce3be9d311f1b6d2abded8377bb"
+          "url": "https://github.com/crane-valley/kylix/commit/bc138769301f2ce3be9d311f1b6d2abded8377bb"
         },
         "date": 1798620922223,
         "tool": "cargo",
@@ -40942,7 +40942,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: remove comments that restate the code (#124)\n\nKeep a comment only where it explains why unusual code is the way it is and a reader could not tell from the code. Remove all others, doc comments and Python docstrings included. Behavior does not change.\n\nKept: SAFETY preconditions, zeroization and secret-output reasons, Windows file quirks, the SLH-DSA check after signing, OpenSSL and liboqs output quirks, CI workarounds. Doc comments on clap types stay because they are the --help text. release.yml and dist-workspace.toml are not touched.\n\nREADME.md and docs/adr already record the other removed reasons that still matter, such as key pair replacement, the terminal rule for shared secrets and the benchmark recheck method.",
           "timestamp": "2026-12-30T19:11:16+09:00",
           "tree_id": "e2c01fcbc0519228d43b834dad671d7af3214ce7",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cec4cdecb31ddb5e4c6d92b1331f8d3d14920ecd"
+          "url": "https://github.com/crane-valley/kylix/commit/cec4cdecb31ddb5e4c6d92b1331f8d3d14920ecd"
         },
         "date": 1798625855558,
         "tool": "cargo",
@@ -41128,7 +41128,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: read SPKI and PKCS#8 key files (#126)\n\nencaps, decaps, sign and verify accept standard key files, as PEM or as\nhex or base64 of the DER, through the key API of the library. The object\nidentifier selects the algorithm, so SLH-DSA keys need no --algo, and a\ncontradicting --algo is refused before the message is read. keygen still\nwrites the previous files. docs/adr/0003 records the decision.\n\nHex and base64 have no label. Input is read as a standard key if it has\nthe structure of one or contains a NIST key identifier near its start,\nbecause a damaged one can have the length of an old raw key.\n\nOld private keys keep the length check only. Releases up to 0.5.3 made a\nsmall share of ML-DSA keys that differ from FIPS 204. They sign and\nverify, but the consistency check of the library rejects them. The test\nfixture is such a key, made with the library code before its fix.\n\nMove kylix-pqc to 50bcd5d740dd656d2c79cea7a3d3eec480ed9f5c for this API.\nIt also signs faster with SLH-DSA-SHAKE; signatures stay byte-identical.",
           "timestamp": "2026-12-30T20:46:58+09:00",
           "tree_id": "1dab5fac0fb0bf0264e71e2f27b07caf91847659",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/531a2729423f46b97b9d3154f6888eb13b2d1e4a"
+          "url": "https://github.com/crane-valley/kylix/commit/531a2729423f46b97b9d3154f6888eb13b2d1e4a"
         },
         "date": 1798631628721,
         "tool": "cargo",
@@ -41314,7 +41314,7 @@ window.BENCHMARK_DATA = {
           "message": "feat!: write SPKI and PKCS#8 key files in keygen (#127)\n\nkeygen writes standard PEM files, SubjectPublicKeyInfo and PKCS#8,\ninstead of raw key bytes in hex. With -f hex or -f base64 it writes the\nsame DER. An ML-KEM or ML-DSA private key is stored as its seed. The\nfiles name their parameter set, so SLH-DSA keys need no --algo, and\nOpenSSL can use them. Versions up to 0.5.3 cannot read them.\n\n--format no longer affects how key files are read, because PEM keys and\nhex signatures are now the defaults. The encoding of a key is detected,\nand --key-format enforces one.\n\nOld key files stay readable. sign and decaps print a warning after they\nhave used one, and verify and encaps a note with --verbose. The notice\ncomes last, so a rejected key is never said to work.\n\nThe new fixtures are key pairs of all 12 parameter sets made by the\nreleased 0.5.3 Windows binary. docs/adr/0003 records the decision.",
           "timestamp": "2026-12-30T21:41:05+09:00",
           "tree_id": "82be155bc582fb7e3cd49881e4d8728990bff17b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/28007fdb6e0d7cde352501164d7ee77637564b9e"
+          "url": "https://github.com/crane-valley/kylix/commit/28007fdb6e0d7cde352501164d7ee77637564b9e"
         },
         "date": 1798634846789,
         "tool": "cargo",
@@ -41500,7 +41500,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: use the algorithm type of the library (#128)\n\nThe CLI had its own enum with the names, families and sizes of the 12\nparameter sets, a mapping to the library type, and four functions that\nfound the set of an old key by its size. The library type has these\nfacts now. The CLI keeps one table with what the library does not know:\nwhich sets it offers, their NIST level and the words in the help.\n\nThe table also decides what is supported. The library type has variants\nfor the SLH-DSA SHA2 sets, and another crate in the build can enable\nthem, so a key that names one is refused before any operation.\n\nThe typed keys, ciphertexts and signatures share no trait for their byte\nconversions. Two macros therefore stay as the only place that maps a set\nto its module. They return an error for other variants.\n\nkylix info now names PEM as the default for key files.",
           "timestamp": "2026-12-30T22:14:41+09:00",
           "tree_id": "bbc832eb632da650492bb48ca98d9ccd1894a7ac",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cf824c45f20ca7957f649f80fd01c467d534bda1"
+          "url": "https://github.com/crane-valley/kylix/commit/cf824c45f20ca7957f649f80fd01c467d534bda1"
         },
         "date": 1798636868934,
         "tool": "cargo",
@@ -41686,7 +41686,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.91.8 to 2.91.10 (#125)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.91.8 to 2.91.10.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/f3a5dec8ce3745cc672898b7480dc5425573cb87...fa9a24974447b01f323a039fb99616ba813a2037)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.10\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-30T22:58:56+09:00",
           "tree_id": "e9c695e7ef4a086b747033dca2019109947d59e0",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6f2898328c33b232450aae3563077e7db5837531"
+          "url": "https://github.com/crane-valley/kylix/commit/6f2898328c33b232450aae3563077e7db5837531"
         },
         "date": 1798639521652,
         "tool": "cargo",
@@ -41874,7 +41874,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump criterion from 0.5.1 to 0.8.1 (#5)\n\nBumps [criterion](https://github.com/criterion-rs/criterion.rs) from 0.5.1 to 0.8.1.\n- [Release notes](https://github.com/criterion-rs/criterion.rs/releases)\n- [Changelog](https://github.com/criterion-rs/criterion.rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/criterion-rs/criterion.rs/compare/0.5.1...criterion-v0.8.1)\n\n---\nupdated-dependencies:\n- dependency-name: criterion\n  dependency-version: 0.8.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:17:35+09:00",
           "tree_id": "96de94b734fcad9356c4a88aaa184408d5b751ed",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/f498b9a351d2756916effa5d8a9d1da266453bc0"
+          "url": "https://github.com/crane-valley/kylix/commit/f498b9a351d2756916effa5d8a9d1da266453bc0"
         },
         "date": 1769524072807,
         "tool": "cargo",
@@ -42060,7 +42060,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/upload-artifact from 4 to 6 (#4)\n\nBumps [actions/upload-artifact](https://github.com/actions/upload-artifact) from 4 to 6.\n- [Release notes](https://github.com/actions/upload-artifact/releases)\n- [Commits](https://github.com/actions/upload-artifact/compare/v4...v6)\n\n---\nupdated-dependencies:\n- dependency-name: actions/upload-artifact\n  dependency-version: '6'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:18:57+09:00",
           "tree_id": "c5e4c899b513015cc551e7b2969b3e1aa7bc752b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2030bd8d78cd4e9b0059b07b0db606879b50584b"
+          "url": "https://github.com/crane-valley/kylix/commit/2030bd8d78cd4e9b0059b07b0db606879b50584b"
         },
         "date": 1769524240944,
         "tool": "cargo",
@@ -42246,7 +42246,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/checkout from 4 to 6 (#6)\n\nBumps [actions/checkout](https://github.com/actions/checkout) from 4 to 6.\n- [Release notes](https://github.com/actions/checkout/releases)\n- [Changelog](https://github.com/actions/checkout/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/actions/checkout/compare/v4...v6)\n\n---\nupdated-dependencies:\n- dependency-name: actions/checkout\n  dependency-version: '6'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:20:52+09:00",
           "tree_id": "e27b554b6e1e692f37b751b27e6dd6be7ead458b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5b6b8e24f59146563ef28ee44450ff32fbbb9225"
+          "url": "https://github.com/crane-valley/kylix/commit/5b6b8e24f59146563ef28ee44450ff32fbbb9225"
         },
         "date": 1769524352887,
         "tool": "cargo",
@@ -42432,7 +42432,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/download-artifact from 4 to 7 (#7)\n\nBumps [actions/download-artifact](https://github.com/actions/download-artifact) from 4 to 7.\n- [Release notes](https://github.com/actions/download-artifact/releases)\n- [Commits](https://github.com/actions/download-artifact/compare/v4...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/download-artifact\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-01-27T23:22:00+09:00",
           "tree_id": "71bbb00f4c3b07b97203bd49fc08378d95d771a9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c624ed1bc5f5a70f01cfb472705ede06dc7d2ab0"
+          "url": "https://github.com/crane-valley/kylix/commit/c624ed1bc5f5a70f01cfb472705ede06dc7d2ab0"
         },
         "date": 1769524449606,
         "tool": "cargo",
@@ -42618,7 +42618,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: add packages:write permission to release workflow (#8)",
           "timestamp": "2026-01-28T00:04:37+09:00",
           "tree_id": "36ea56bda936ff7465690d176a6d96d89030e52d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/1f40e6825c1d38761f422b901003e7efdb0dfc00"
+          "url": "https://github.com/crane-valley/kylix/commit/1f40e6825c1d38761f422b901003e7efdb0dfc00"
         },
         "date": 1769526648062,
         "tool": "cargo",
@@ -42804,7 +42804,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: allow dirty CI for Dependabot updates (#9)",
           "timestamp": "2026-01-28T00:11:57+09:00",
           "tree_id": "f341f9342e6a714db8426662179c8f5b0cc4a977",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/208b4429e794c3d35ea86a9aca6c121ac8c02678"
+          "url": "https://github.com/crane-valley/kylix/commit/208b4429e794c3d35ea86a9aca6c121ac8c02678"
         },
         "date": 1769527134812,
         "tool": "cargo",
@@ -42990,7 +42990,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add CI, release, and license badges (#11)",
           "timestamp": "2026-01-28T01:05:34+09:00",
           "tree_id": "028aafd6279d8e771c171b9cc6540df69f5d9190",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bc62604b92c62c3ea40d157ddc976ba9f46997dd"
+          "url": "https://github.com/crane-valley/kylix/commit/bc62604b92c62c3ea40d157ddc976ba9f46997dd"
         },
         "date": 1769530377311,
         "tool": "cargo",
@@ -43176,7 +43176,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add website badge (#12)\n\n* docs: add website badge\n\n* docs: use dynamic website badge showing online status\n\nApply reviewer suggestion to use shields.io dynamic badge\nthat displays the website's active status instead of a static badge.",
           "timestamp": "2026-01-28T08:54:32+09:00",
           "tree_id": "ef366c70250e901009fa0bc188d244a02d9092e8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/761132bc2464584799699f4aa83c906c697f26b9"
+          "url": "https://github.com/crane-valley/kylix/commit/761132bc2464584799699f4aa83c906c697f26b9"
         },
         "date": 1769558485964,
         "tool": "cargo",
@@ -43362,7 +43362,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use URL-encoded format for shields.io website badge (#13)\n\n* docs: add website badge\n\n* docs: use dynamic website badge showing online status\n\nApply reviewer suggestion to use shields.io dynamic badge\nthat displays the website's active status instead of a static badge.\n\n* fix: use URL-encoded format for shields.io website badge\n\nUse official shields.io generator format with query parameter\nand URL encoding instead of path-based format.",
           "timestamp": "2026-01-28T09:14:30+09:00",
           "tree_id": "41f26597b74c752dc816c31159529816a7a95d9c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fe905c163449de6ca3f5cb6b345dea736a3cebdd"
+          "url": "https://github.com/crane-valley/kylix/commit/fe905c163449de6ca3f5cb6b345dea736a3cebdd"
         },
         "date": 1769559636163,
         "tool": "cargo",
@@ -43548,7 +43548,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add PLANS.md with CLI development roadmap (#14)\n\n* docs: add PLANS.md with CLI development roadmap\n\nMove CLI-related tasks from kylix repository to track development\npriorities including bench compare CI, function refactoring, and\ncode quality improvements.\n\n* docs: simplify PLANS.md\n\nRemove redundant sections and consolidate task list.",
           "timestamp": "2026-01-28T11:38:11+09:00",
           "tree_id": "9dab9097dfd49e7d829f5603699f2bac7cf88553",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/eec1ad3db417af3b1c551ed425600cf0312a7a95"
+          "url": "https://github.com/crane-valley/kylix/commit/eec1ad3db417af3b1c551ed425600cf0312a7a95"
         },
         "date": 1769568320193,
         "tool": "cargo",
@@ -43734,7 +43734,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use fixed seed for ML-DSA benchmark stability (#15)\n\n* fix: use fixed seed for ML-DSA benchmark stability\n\nUse a seeded RNG for keygen in sign/verify benchmarks to eliminate\nvariance from rejection sampling. The same key is now generated\nacross benchmark runs, ensuring consistent rejection sampling paths.\n\nThis addresses the benchmark instability seen in CI where ML-DSA-65\nsign times varied significantly (e.g., 170ms vs 674ms).\n\n* fix: use fixed seed for ML-KEM benchmark consistency\n\nApply the same seeded RNG approach to ML-KEM benchmarks for\nconsistency with ML-DSA and improved reproducibility across\nCI runs.\n\n* fix: use fixed seed for SLH-DSA benchmark consistency\n\nApply the same seeded RNG approach to SLH-DSA benchmarks for\nconsistency across all algorithm benchmarks.\n\n* ci: reduce benchmark alert threshold to 150%\n\nWith fixed seeds eliminating rejection sampling variance, we can\nuse a stricter threshold to detect actual performance regressions.\n\n* style: consolidate imports and simplify comments\n\nAddress review feedback:\n- Consolidate rand imports into single use statement\n- Remove misleading hex comment from seed value",
           "timestamp": "2026-01-28T12:25:08+09:00",
           "tree_id": "59726eda5aada9da1c4a668bab1d4bb3805f5b81",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bfb26e7c8fb5d48d4ab59c5f56bf935cb5471199"
+          "url": "https://github.com/crane-valley/kylix/commit/bfb26e7c8fb5d48d4ab59c5f56bf935cb5471199"
         },
         "date": 1769571090583,
         "tool": "cargo",
@@ -43920,7 +43920,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add security warning to README (#16)\n\n* docs: add security warning to README\n\nAdd a prominent warning that this CLI uses the experimental Kylix\nlibrary which has NOT been audited and is NOT intended for production\nuse. Link to the security policy in the main kylix repository.\n\n* docs: move security warning to top of README\n\nMove the Security section right after the intro paragraph so users\nsee the warning before proceeding with installation or usage.",
           "timestamp": "2026-01-28T12:39:02+09:00",
           "tree_id": "46a4b4238b20e92ee030d906d4a52b53447cb117",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fb3d7e3051e146f4f1cac9559b20fcf358ff9a12"
+          "url": "https://github.com/crane-valley/kylix/commit/fb3d7e3051e146f4f1cac9559b20fcf358ff9a12"
         },
         "date": 1769571937106,
         "tool": "cargo",
@@ -44106,7 +44106,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: update PLANS.md with refactoring analysis (#18)\n\n- Remove is_dsa() task (addressed in PR #17)\n- Document Long Functions dependency on kylix-pqc trait unification\n- Document Error Patterns as Won't Fix (library API design)",
           "timestamp": "2026-01-28T13:44:09+09:00",
           "tree_id": "d2aa0065c9fce90615fb654c69ee5aa2647172f0",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/207159354d2fe1b564512a60186207b6d4cd3862"
+          "url": "https://github.com/crane-valley/kylix/commit/207159354d2fe1b564512a60186207b6d4cd3862"
         },
         "date": 1769575832710,
         "tool": "cargo",
@@ -44292,7 +44292,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: remove unused is_dsa() method (#17)\n\nThe method was marked with #[allow(dead_code)] and never called.\nIt can be replaced with !is_kem() if needed in the future.",
           "timestamp": "2026-01-28T13:44:29+09:00",
           "tree_id": "95f0f4dc67ac79dc982a994cf3b2fe0374635d14",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/881702a7a61af774f46b98becb35350d08d9493f"
+          "url": "https://github.com/crane-valley/kylix/commit/881702a7a61af774f46b98becb35350d08d9493f"
         },
         "date": 1769575855054,
         "tool": "cargo",
@@ -44478,7 +44478,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: remove manual release tag restriction from CLAUDE.md (#19)",
           "timestamp": "2026-01-28T16:54:43+09:00",
           "tree_id": "701446da2f889c710bb34998724b2c892201b832",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b212738997e2a846f8169a50b28de55a7b302dc0"
+          "url": "https://github.com/crane-valley/kylix/commit/b212738997e2a846f8169a50b28de55a7b302dc0"
         },
         "date": 1769587275347,
         "tool": "cargo",
@@ -44664,7 +44664,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: update kylix-pqc to v0.4.3 (#20)\n\n- Update Cargo.lock to kylix-pqc v0.4.3\n- Adapt to breaking change: SLH-DSA SigningKey::to_bytes() now returns\n  Zeroizing<Vec<u8>>\n- Use Zeroizing<Vec<u8>> for all secret key bytes in keygen\n- Remove manual zeroize() call (Zeroizing handles it automatically)",
           "timestamp": "2026-01-28T17:01:53+09:00",
           "tree_id": "6b1c4c5a33b83650b4e845d19a32a32caf9e71da",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b3432cc813834676d9b62fdb359eb67127db2ab1"
+          "url": "https://github.com/crane-valley/kylix/commit/b3432cc813834676d9b62fdb359eb67127db2ab1"
         },
         "date": 1769587703274,
         "tool": "cargo",
@@ -44850,7 +44850,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: release v0.5.1 (#21)\n\n- Update version to 0.5.1\n- Update CHANGELOG with v0.5.1 release notes",
           "timestamp": "2026-01-28T17:06:20+09:00",
           "tree_id": "af74b353512cfd55a58b715830227f71c3f0b959",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/980c7de0df4eb4681c10bc7689bdc0ef7d7d30c5"
+          "url": "https://github.com/crane-valley/kylix/commit/980c7de0df4eb4681c10bc7689bdc0ef7d7d30c5"
         },
         "date": 1769587926972,
         "tool": "cargo",
@@ -45036,7 +45036,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: clarify release process in CLAUDE.md (#22)\n\n* docs: clarify release process in CLAUDE.md\n\ncargo-dist creates the GitHub Release automatically from a tag.\nDo not use `gh release create` as it conflicts with cargo-dist.\n\n* docs: clarify version/tag relationship per review",
           "timestamp": "2026-01-28T17:13:46+09:00",
           "tree_id": "b36733c3bd75346adc4086c311cbc42b65789e21",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bd93f8d240d2d123889d3f4b0a37ece46d5d223d"
+          "url": "https://github.com/crane-valley/kylix/commit/bd93f8d240d2d123889d3f4b0a37ece46d5d223d"
         },
         "date": 1769588407276,
         "tool": "cargo",
@@ -45222,7 +45222,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add shell completions usage examples to README (#23)\n\n* docs: add shell completions usage examples to README\n\n* docs: add mkdir -p and separate PowerShell code block",
           "timestamp": "2026-01-28T17:36:17+09:00",
           "tree_id": "757a72f96a9be288357f1871dec03e2b0e2887d5",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/069b54fed9eb41cd6e9168e5201e8bebf1a7adf6"
+          "url": "https://github.com/crane-valley/kylix/commit/069b54fed9eb41cd6e9168e5201e8bebf1a7adf6"
         },
         "date": 1769589748805,
         "tool": "cargo",
@@ -45408,7 +45408,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: increase benchmark alert threshold to 200% (#24)",
           "timestamp": "2026-01-28T17:40:50+09:00",
           "tree_id": "0946a284fe32701d76173e5b4cfe0c3e81bf5c93",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6a6bdb5181e2873826ac549a06427d55abc70579"
+          "url": "https://github.com/crane-valley/kylix/commit/6a6bdb5181e2873826ac549a06427d55abc70579"
         },
         "date": 1769590033717,
         "tool": "cargo",
@@ -45594,7 +45594,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: improve external tool detection with environment variables (#25)\n\n* refactor: improve external tool detection with environment variables\n\n- Add OPENSSL_DIR and OPENSSL_ROOT_DIR environment variable support\n- Add LIBOQS_DIR environment variable support\n- Remove hardcoded vcpkg paths (C:\\vcpkg, D:\\vcpkg, E:\\vcpkg)\n- Remove hardcoded FireDaemon OpenSSL path on Windows\n\nDetection priority:\n- OpenSSL: OPENSSL_DIR/OPENSSL_ROOT_DIR → PATH → platform fallbacks\n- liboqs: LIBOQS_SPEED_KEM → LIBOQS_DIR → PATH → VCPKG_ROOT\n\n* docs: update PLANS.md with tool detection refactor status\n\n* style: apply cargo fmt\n\n* refactor: use std::env::consts::EXE_SUFFIX for portable exe names\n\n* refactor: simplify path collection by removing redundant exists() checks",
           "timestamp": "2026-01-28T19:02:20+09:00",
           "tree_id": "a3b704bb1e7408970b532ab915bfa4c7ee7935aa",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5cd277b2998f13334f32a5e465a21835c2636da8"
+          "url": "https://github.com/crane-valley/kylix/commit/5cd277b2998f13334f32a5e465a21835c2636da8"
         },
         "date": 1769594943857,
         "tool": "cargo",
@@ -45780,7 +45780,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: clarify secret key memory protection in changelog (#26)\n\n* docs: clarify secret key memory protection in changelog\n\n- Newly generated keys use Zeroizing<Vec<u8>>\n- Keys read from files are explicitly zeroized after use\n\nAddresses review comment from PR #21\n\n* docs: use sub-bullets for clarity",
           "timestamp": "2026-01-28T20:52:57+09:00",
           "tree_id": "3ab3c7445dc3833533776244374c845d8cedc515",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/dab40511e863568f6bf323a555c065a22f87a89a"
+          "url": "https://github.com/crane-valley/kylix/commit/dab40511e863568f6bf323a555c065a22f87a89a"
         },
         "date": 1769601582014,
         "tool": "cargo",
@@ -45966,7 +45966,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: add external tool comparison workflow (#27)\n\n* ci: add external tool comparison workflow\n\nAdd CI job to test liboqs detection and benchmark comparison on\nLinux and macOS. This validates the tool detection refactoring\nfrom PR #25 works correctly in CI environments.\n\nThe workflow:\n- Builds liboqs from source on ubuntu-latest and macos-latest\n- Sets LIBOQS_DIR environment variable\n- Runs `kylix bench --compare --with liboqs` to verify detection\n\n* ci: post external tool benchmark results to PR comment\n\n- Add pull-requests: write permission to external-tool-compare job\n- Output benchmark results in markdown format\n- Post results as PR comment using gh CLI\n\n* fix: show OpenSSL note only when OpenSSL is detected\n\nThe benchmark comparison output previously always displayed a note\nabout OpenSSL process overhead, even when OpenSSL was not detected.\nNow the note is only shown when OpenSSL benchmarks are included in\nthe comparison results.\n\n* docs: update PLANS.md with current progress\n\n* ci: add explicit liboqs detection verification\n\n- Add step to verify speed_kem binary exists after build\n- Check benchmark output contains \"liboqs\" to confirm detection\n- Fail CI if liboqs is not detected (addresses review feedback)\n\n* fix: remove ANSI color codes from PR comment output\n\n* ci: skip PR comment for forked PRs",
           "timestamp": "2026-01-28T23:09:37+09:00",
           "tree_id": "5ce130b2885a346b36b9b822537861b54741763a",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c1a1abd813f30d17c593dee09cbc0d8865a41bca"
+          "url": "https://github.com/crane-valley/kylix/commit/c1a1abd813f30d17c593dee09cbc0d8865a41bca"
         },
         "date": 1769609766373,
         "tool": "cargo",
@@ -46152,7 +46152,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: mark Bench Compare CI as completed (#28)",
           "timestamp": "2026-02-02T21:29:48+09:00",
           "tree_id": "b5204c84971049b36b57319b9d7582a5c54ef34c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ad42372f44c6d67f31c0a4c2f41a97c6f02aaf4a"
+          "url": "https://github.com/crane-valley/kylix/commit/ad42372f44c6d67f31c0a4c2f41a97c6f02aaf4a"
         },
         "date": 1770035766803,
         "tool": "cargo",
@@ -46338,7 +46338,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.54 to 4.5.56 (#30)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.54 to 4.5.56.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.54...clap_complete-v4.5.56)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.56\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-02T21:30:52+09:00",
           "tree_id": "11378311c016c24fb4472357d2b48e25c5219396",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/581ff0bdc2f2de0bdc914785baff731d7056a0e3"
+          "url": "https://github.com/crane-valley/kylix/commit/581ff0bdc2f2de0bdc914785baff731d7056a0e3"
         },
         "date": 1770035817316,
         "tool": "cargo",
@@ -46524,7 +46524,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump kylix-pqc from 0.4.3 to 0.4.4 (#29)\n\n* deps(deps): bump kylix-pqc from 0.4.3 to 0.4.4\n\nBumps [kylix-pqc](https://github.com/crane-valley/kylix) from 0.4.3 to 0.4.4.\n- [Release notes](https://github.com/crane-valley/kylix/releases)\n- [Changelog](https://github.com/crane-valley/kylix/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/crane-valley/kylix/compare/v0.4.3...v0.4.4)\n\n---\nupdated-dependencies:\n- dependency-name: kylix-pqc\n  dependency-version: 0.4.4\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\n\n* fix: update SLH-DSA API calls for kylix-pqc 0.4.4\n\n- Replace `to_bytes()` with `as_bytes().to_vec()` for key serialization\n- Replace `ok_or_else()` with `map_err()` for `from_bytes()` which now\n  returns `Result` instead of `Option`\n- Replace `sig.as_ref()` with `sig.as_bytes()` for consistency\n\n* docs: update PLANS.md for kylix-pqc 0.4.4 API unification\n\nMark match arm dedup as unblocked now that all algorithms share\nconsistent as_bytes()/from_bytes() -> Result API.\n\n---------\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-02-02T21:57:59+09:00",
           "tree_id": "3c716ff0c3d41776af43c3467933efd9af4c651d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ba6de3fa1a272881559bea8a79e12118bdd88f80"
+          "url": "https://github.com/crane-valley/kylix/commit/ba6de3fa1a272881559bea8a79e12118bdd88f80"
         },
         "date": 1770037452060,
         "tool": "cargo",
@@ -46710,7 +46710,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: deduplicate match arms with dispatch macros (#31)\n\n* refactor: deduplicate match arms with dispatch macros\n\nAdd 6 macros (kem_keygen!, dsa_keygen!, kem_encaps!, kem_decaps!,\ndsa_sign!, dsa_verify!) that extract the per-algorithm boilerplate\nfrom cmd_keygen, cmd_encaps, cmd_decaps, cmd_sign, and cmd_verify.\n\nReduces 36 near-identical multi-line match arms to one-liner macro\ninvocations (-234/+166 lines net reduction in main.rs).\n\n* docs: update PLANS.md - match arm dedup completed (PR #31)",
           "timestamp": "2026-02-02T23:29:51+09:00",
           "tree_id": "a815c955d935d1323b7ce9a7c097b38aef04047d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/14c6725e5bb8fdfef7a1e7aa9cb11d4e10c2fb91"
+          "url": "https://github.com/crane-valley/kylix/commit/14c6725e5bb8fdfef7a1e7aa9cb11d4e10c2fb91"
         },
         "date": 1770042967598,
         "tool": "cargo",
@@ -46896,7 +46896,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: bump version to 0.5.2 (#32)\n\n* chore: bump version to 0.5.2\n\nUpdate for kylix-pqc v0.4.4 API changes and dispatch macro refactor.\n\n* docs: merge Refactored into Changed section in CHANGELOG\n\nKeep a Changelog standard only defines Added, Changed, Deprecated,\nRemoved, Fixed, and Security categories.",
           "timestamp": "2026-02-03T00:27:55+09:00",
           "tree_id": "b6ffae839b427da29811f75dfc0343bd3e3db420",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a181b62b4bd3d3abc36f0095afba4af9966c079d"
+          "url": "https://github.com/crane-valley/kylix/commit/a181b62b4bd3d3abc36f0095afba4af9966c079d"
         },
         "date": 1770046476373,
         "tool": "cargo",
@@ -47082,7 +47082,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: address security and quality findings from codebase review (#33)\n\n* fix: address security and quality findings from codebase review\n\n- [H-1] Add eprintln warning for unprotected secret key file on non-Unix\n- [H-3] Zeroize encoded secret key string after writing to disk\n- [M-1] Return error for ambiguous SLH-DSA s/f auto-detection, require --algo\n- [L-1] Use Zeroizing wrapper for shared secrets and secret key bytes\n        in cmd_encaps, cmd_decaps, and cmd_sign\n- [L-4] Replace HashMap with BTreeMap in bench comparison for deterministic output\n- [M-5] Add SLH-DSA integration tests (128f roundtrip, --algo requirement)\n        and include all SLH-DSA variants in test_keygen_all_algorithms\n- Update PLANS.md with completed and deferred review findings\n\n* fix: address PR review comments\n\n- Reword ambiguous variant error: \"-s/-f\" → \"small vs fast\" to avoid\n  confusion with CLI flags\n- Split SLH-DSA error arms by key size for context-specific --algo\n  examples (128f, 192f, 256f)\n- Tighten test assertion: check for both \"ambiguous\" and \"--algo\" in\n  stderr\n\n* fix: address second round of PR review comments\n\n- Show both s/f variants in ambiguous SLH-DSA error messages\n  (e.g. \"slh-dsa-shake-128s or slh-dsa-shake-128f\")\n- Wrap sk_encoded in Zeroizing<String> (cmd_keygen) for error-path safety\n- Wrap ss_encoded in Zeroizing<String> (cmd_encaps, cmd_decaps)\n- Wrap sk_data in Zeroizing<String> (cmd_decaps, cmd_sign) to ensure\n  zeroization even if decode_input fails\n- Remove unused Zeroize import (only Zeroizing needed now)\n- Add test_slh_dsa_verify_without_algo_fails integration test\n\n* fix: use explicit borrow for Zeroizing<String> deref in print macros\n\nChange *ss_encoded to &*ss_encoded to avoid implicit copy/move\nsemantics when passing Zeroizing<String> to println!/eprintln!.\n\n* fix: pass Path directly to .arg() instead of to_str().unwrap()\n\nCommand::arg() accepts AsRef<OsStr>, so converting to &str is\nunnecessary and would panic on non-UTF8 paths.\n\n* fix: avoid shadowing ss_bytes with Zeroizing wrapper\n\nRename raw match result to ss_bytes_raw before wrapping in\nZeroizing::new() for clearer ownership flow in cmd_encaps/cmd_decaps.\n\n* docs: add follow-up items from PR #33 review to PLANS.md\n\n- [M-4] Deep zeroization in encode_output/decode_input\n- [L-5] Windows ACL for secret key files\n\n* fix: use single-line string for Windows permission warning\n\nAvoids any ambiguity about whitespace with line continuation.\n\n* fix: drop Zeroizing wrappers early to minimize secret exposure time\n\n- drop(sk_encoded) immediately after write_secret_file in cmd_keygen\n- drop(sk_data) immediately after decode_input in cmd_decaps/cmd_sign\n\n* fix: drop secret data early in cmd_encaps, cmd_decaps, cmd_sign\n\n- drop(ss_bytes) and drop(ss_encoded) after output in cmd_encaps\n- drop(sk_bytes) after decapsulation, drop(ss_bytes/ss_encoded) after\n  output in cmd_decaps\n- drop(sk_bytes) after signing in cmd_sign",
           "timestamp": "2026-02-07T20:08:06+09:00",
           "tree_id": "f7d497923d11d9fc14f13e69f62522294580c4f3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e4a4d3603f12bb064d9e76f07df9d896e4c1dcc4"
+          "url": "https://github.com/crane-valley/kylix/commit/e4a4d3603f12bb064d9e76f07df9d896e4c1dcc4"
         },
         "date": 1770462830360,
         "tool": "cargo",
@@ -47268,7 +47268,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: use release builds in external-tool-compare CI benchmark (#35)\n\n* fix: use release builds in external-tool-compare CI benchmark\n\nThe external-tool-compare job was running cargo build/run without\n--release, causing kylix-cli to benchmark at opt-level=0 (debug mode)\nwhile liboqs ran as a native C binary — producing a misleading ~100x\nperformance gap. With release builds, the actual gap is ~1.5-2x.\n\nChanges:\n- Add --release to cargo build/run in bench.yml external-tool-compare\n- Add -DCMAKE_BUILD_TYPE=Release to liboqs cmake build\n- Add profile.dev.package.kylix-pqc opt-level=2 for dev/test builds\n\n* fix: add test profile optimization for kylix-pqc",
           "timestamp": "2026-02-07T20:33:31+09:00",
           "tree_id": "2160ea381919d862503cb72a623b19ecff2baca1",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2bd3a0b64cd3409a4b6cbb1da8bf3cc2d3eea8bc"
+          "url": "https://github.com/crane-valley/kylix/commit/2bd3a0b64cd3409a4b6cbb1da8bf3cc2d3eea8bc"
         },
         "date": 1770464363298,
         "tool": "cargo",
@@ -47454,7 +47454,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add no_std clippy check to code quality rules (#34)\n\n* docs: add no_std clippy check to code quality rules\n\nAdd cargo clippy --no-default-features step to the pre-commit checklist\nto catch no_std build issues locally before CI.\n\n* docs: improve clippy step description for consistency\n\nReword from \"Check no_std build\" to \"Check for lints (no default\nfeatures)\" for accuracy and consistency with the other clippy step.",
           "timestamp": "2026-02-07T20:33:46+09:00",
           "tree_id": "dd149bdfbde3ca54baa33b1057d68879d91180c4",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9a8ee33eed08b5764d48554990aba13350e154fd"
+          "url": "https://github.com/crane-valley/kylix/commit/9a8ee33eed08b5764d48554990aba13350e154fd"
         },
         "date": 1770464417490,
         "tool": "cargo",
@@ -47640,7 +47640,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.100 to 1.0.101 (#36)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.100 to 1.0.101.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.100...1.0.101)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.101\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:32+09:00",
           "tree_id": "fa044b28c397da63409fa2ec535b2864e3d99830",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c9660f42a327502c61d089a1da4b75caed66d28d"
+          "url": "https://github.com/crane-valley/kylix/commit/c9660f42a327502c61d089a1da4b75caed66d28d"
         },
         "date": 1770643729799,
         "tool": "cargo",
@@ -47826,7 +47826,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.56 to 4.5.57 (#38)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.56 to 4.5.57.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.56...clap_complete-v4.5.57)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.57\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:55+09:00",
           "tree_id": "83f8cbb88a5cca856f5ff0151186fec372019193",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/1ba0af6b4d681c895151445b6c8b7593c72736f8"
+          "url": "https://github.com/crane-valley/kylix/commit/1ba0af6b4d681c895151445b6c8b7593c72736f8"
         },
         "date": 1770643731525,
         "tool": "cargo",
@@ -48012,7 +48012,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump criterion from 0.8.1 to 0.8.2 (#37)\n\nBumps [criterion](https://github.com/criterion-rs/criterion.rs) from 0.8.1 to 0.8.2.\n- [Release notes](https://github.com/criterion-rs/criterion.rs/releases)\n- [Changelog](https://github.com/criterion-rs/criterion.rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/criterion-rs/criterion.rs/compare/criterion-v0.8.1...criterion-v0.8.2)\n\n---\nupdated-dependencies:\n- dependency-name: criterion\n  dependency-version: 0.8.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-09T22:22:43+09:00",
           "tree_id": "6d0327591f12b6b7ebd454179b7e876da9df8cdc",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9d729af43a5c793bf62255d8257f8da50dcab5e7"
+          "url": "https://github.com/crane-valley/kylix/commit/9d729af43a5c793bf62255d8257f8da50dcab5e7"
         },
         "date": 1770643757793,
         "tool": "cargo",
@@ -48198,7 +48198,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump kylix-pqc from 0.4.4 to 0.4.5 (#40)",
           "timestamp": "2026-02-11T13:08:04+09:00",
           "tree_id": "d0989788a21924565250eb20b3a2aa4376e9d9dd",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a94147685bbbf05d91028bdcf617be5d77365cd7"
+          "url": "https://github.com/crane-valley/kylix/commit/a94147685bbbf05d91028bdcf617be5d77365cd7"
         },
         "date": 1770783277498,
         "tool": "cargo",
@@ -48384,7 +48384,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: bump version to 0.5.3 (#41)",
           "timestamp": "2026-02-11T13:15:19+09:00",
           "tree_id": "5b86ad1006b8c409bbacdefad74418266a9ece27",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e544efcfff6bf311b548b443c2bfe318f4747657"
+          "url": "https://github.com/crane-valley/kylix/commit/e544efcfff6bf311b548b443c2bfe318f4747657"
         },
         "date": 1770783691795,
         "tool": "cargo",
@@ -48570,7 +48570,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: add v0.5.3 changelog and release steps to CLAUDE.md (#42)",
           "timestamp": "2026-02-11T13:22:19+09:00",
           "tree_id": "5aafdef22be8cb18341fecfc4e40c33511686de2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/9d27b16a4851bfe45734072ed458aeba06851cd9"
+          "url": "https://github.com/crane-valley/kylix/commit/9d27b16a4851bfe45734072ed458aeba06851cd9"
         },
         "date": 1770784108822,
         "tool": "cargo",
@@ -48756,7 +48756,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: add --secret-file option to encaps/decaps commands (#43)\n\n* feat: add --secret-file option to encaps/decaps commands\n\nWrite shared secret to a file with restricted permissions (0o600 on\nUnix) instead of printing it to the console. When --secret-file is not\nprovided, the existing stdout/stderr behavior is preserved.\n\nCloses [H-2] from PLANS.md.\n\n* docs: add --secret-file usage example to README\n\n* refactor: change write_secret_file to accept &Path instead of &str\n\n* fix: address PR review comments for secret-file option\n\n- Change error messages from \"secret key file\" to \"secret file\" since\n  write_secret_file is now used for shared secrets too\n- Use .as_ref() instead of Path::new() for PathBuf conversion\n- Add stdout/stderr leak assertions to test_encaps_secret_file_without_output\n- Add Unix-only test_secret_file_permissions test (verifies 0o600)",
           "timestamp": "2026-02-11T16:12:54+09:00",
           "tree_id": "2486ed837e9715224a9b07610cd16449613e1899",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/11838bcfe2c34386b37642f9a12a79ee298d33f8"
+          "url": "https://github.com/crane-valley/kylix/commit/11838bcfe2c34386b37642f9a12a79ee298d33f8"
         },
         "date": 1770794357840,
         "tool": "cargo",
@@ -48942,7 +48942,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: split main.rs into modules (#44)\n\n* refactor: split main.rs into cli, io, macros, and commands modules\n\nSplit the 1256-line main.rs into a modular structure:\n- cli.rs: CLI definitions (Cli, Commands, Algorithm, OutputFormat)\n- macros.rs: 6 dispatch macros (kem_keygen!, dsa_keygen!, etc.)\n- io.rs: encode/decode helpers and write_secret_file\n- commands/: 7 command handlers (keygen, encaps, decaps, sign, verify, info, completions)\n- main.rs: entry point with mod declarations and match dispatch only\n\nNo functional changes. All 30 tests pass.\n\n* fix: address PR review comments for module split\n\n- Fully-qualify rng(), Zeroizing, anyhow!() in dispatch macros to\n  eliminate hidden caller-side import dependencies\n- Add sync_all() before rename in write_secret_file for crash safety\n- Clean up temp file on rename failure to avoid leaving secret material\n- Remove now-unused anyhow/rng imports from command modules and io.rs\n\n* fix: correct function names in unreachable branch comments\n\nUpdate comments referencing nonexistent `detect_kem_algorithm` to the\nactual method names: `detect_kem_from_pub_key` and `detect_kem_from_sec_key`.",
           "timestamp": "2026-02-11T17:56:33+09:00",
           "tree_id": "c773105bd37b109c9d9c6362b0aa8c8c466d62e2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/44223cf69489b058244a1d72eabacbb6f072d156"
+          "url": "https://github.com/crane-valley/kylix/commit/44223cf69489b058244a1d72eabacbb6f072d156"
         },
         "date": 1770800591353,
         "tool": "cargo",
@@ -49128,7 +49128,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: disambiguate input format with explicit --format option (#45)\n\n* feat: disambiguate input format with explicit --format option\n\nChange --format from OutputFormat (default hex) to Option<OutputFormat>.\nWhen explicitly specified, decode_input uses that format directly without\nfallback, preventing misdetection of base64 data as hex. When omitted,\nauto-detection (PEM -> hex -> base64) is preserved for backward\ncompatibility. Output defaults to hex when --format is not specified.\n\nAdd unit tests for decode_input with explicit/auto-detect modes and\nintegration tests for explicit format roundtrip, format mismatch error\nmessages, and default hex output verification.\n\n* fix: address PR review comments for format disambiguation\n\n- Validate -----END footer in decode_pem (Copilot + Gemini)\n- Use generic error message listing all formats: hex|base64|pem (Copilot)\n- Refactor None branch to if/else if/else expression (Gemini)\n- Use &Path instead of to_str().unwrap() in new integration tests (Copilot)\n- Use input-only help text for verify's --format arg (Copilot)\n\n* refactor: centralize default output format and add PEM validation task\n\n- Extract OutputFormat::DEFAULT constant to avoid repeating Hex default\n  across 4 command files (keygen, encaps, decaps, sign)\n- Add [L-6] PEM Label Validation to PLANS.md for future BEGIN/END\n  label mismatch detection in decode_pem\n\n* fix: address third round of PR review comments\n\n- Handle CRLF line endings in decode_pem by normalizing \\r (Copilot)\n- Replace OutputFormat::DEFAULT with #[derive(Default)] + #[default]\n  and use unwrap_or_default() for idiomatic Rust (Copilot)\n- Fix test_default_output_is_hex: add empty check and use\n  floor_char_boundary for safe string slicing (Copilot)\n\n* fix: clean up error message formatting and test assertion\n\n- Remove line continuation in error messages to avoid embedded\n  indentation spaces in output (Copilot)\n- Simplify test prefix slice to trimmed.get(..40).unwrap_or(trimmed)\n  instead of floor_char_boundary (Copilot)\n\n* fix: stricter PEM validation, Cow normalization, and error message cleanup\n\n- Validate PEM BEGIN/END labels match and reject malformed footers\n- Use Cow<str> for CRLF normalization in decode_pem\n- Extract format_mismatch_msg helper to deduplicate error strings\n- Improve auto-detect base64 fallback error to suggest --format\n\n* refactor: rename is_hex, add review-driven tests, update PLANS.md\n\n- Rename is_hex to is_all_hex_digits for clarity (checks characters,\n  not valid encoding)\n- Add unit tests: CRLF PEM line endings, empty input auto-detection\n- Add integration test: explicit PEM roundtrip (encaps/decaps)\n- PLANS.md: move [L-6] PEM label validation to Completed,\n  add [L-7] separate --in-format/--out-format flags\n\n* fix: address review round 3 — PEM parsing safety, error consistency\n\n- Use strip_prefix/strip_suffix for PEM label extraction instead of\n  byte-index slicing to prevent panics on non-ASCII labels\n- Add .context(format_mismatch_msg(\"pem\")) to explicit PEM arm for\n  consistent error messages across all format branches\n- Remove line-continuation backslash in format_mismatch_msg to avoid\n  embedded indentation whitespace in error output\n- Update keygen --format help text to \"Output encoding format\" since\n  keygen has no input to auto-detect\n\n* refactor: extract SUPPORTED_ENCODINGS constant for error messages\n\n* fix: lazy error alloc, comma-separated formats, auto-detect messages\n\n- Use with_context(|| ...) instead of context(...) to defer String\n  allocation to the error path only\n- Change format list from pipe-separated to comma-separated for\n  user-friendly CLI output\n- Add auto-detection context to PEM and hex error messages for\n  consistency with base64 fallback message\n\n* fix: address review findings for format disambiguation\n\n- Zeroize intermediate buffers in decode_pem (CRLF normalization,\n  base64 body join) to prevent secret key material from lingering\n  in memory\n- Validate PEM labels contain only alphanumeric, space, and hyphen\n  characters to reject control character injection\n- Reject empty input early in decode_input with a clear error message\n  instead of falling through to base64 producing empty bytes\n- Improve --format help text to clarify it controls both input and\n  output encoding, with no auto-detect fallback when specified\n- Document breaking --format behavior change in CHANGELOG\n- Add edge-case tests: empty input, whitespace-only input, empty PEM\n  body, invalid base64 in PEM, control chars in PEM label, mismatched\n  PEM labels, multi-line PEM body\n- Update PLANS.md: narrow [M-4] scope, add [L-8] auto-detection docs\n\n* fix: correct keygen --format help text to output-only context\n\nkeygen has no input decoding, so the help text should not mention\n\"input\" or \"auto-detect\". Updated to \"Encoding format for output files.\"",
           "timestamp": "2026-02-14T20:26:48+09:00",
           "tree_id": "59bc951968407b8a16e6f5e6d9f43b295cb5b80b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2c4e0a7227b46c98e5c039ad71e51f6d5a2047d2"
+          "url": "https://github.com/crane-valley/kylix/commit/2c4e0a7227b46c98e5c039ad71e51f6d5a2047d2"
         },
         "date": 1771068798119,
         "tool": "cargo",
@@ -49314,7 +49314,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: update README encoding formats for --format behavior (#46)\n\n* docs: update README encoding formats section for --format behavior\n\nRename \"Output Formats\" to \"Encoding Formats\" and document the new\n--format behavior from PR #45: explicit format controls both input\nand output, omitting it preserves auto-detection with hex default.\n\n* docs: clarify --format applies to all inputs and outputs",
           "timestamp": "2026-02-14T20:48:41+09:00",
           "tree_id": "465da745d16daaf548a594ba4976136582b14004",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bd360b1b5c7077262b9427260a0a507ac2057a4e"
+          "url": "https://github.com/crane-valley/kylix/commit/bd360b1b5c7077262b9427260a0a507ac2057a4e"
         },
         "date": 1771070078827,
         "tool": "cargo",
@@ -49500,7 +49500,7 @@ window.BENCHMARK_DATA = {
           "message": "security: zeroize intermediate buffers in encode_output PEM path (#47)\n\n* security: zeroize intermediate buffers in encode_output PEM path\n\nWrap `b64` (base64 string) and `wrapped` (line-wrapped body) in\n`Zeroizing<String>` so that secret key material encoded as PEM is\ncleared from memory when these temporaries are dropped.\n\nThe decode side (`decode_pem`) was already fixed in PR #45.\n\n* fix: address PR review comments\n\n- Remove inaccurate \"all current callers already do this\" from doc\n  comment (only sensitive-data callers wrap in Zeroizing)\n- Move zeroize entries from Added to Security section in CHANGELOG\n  per Keep a Changelog standard",
           "timestamp": "2026-02-14T22:50:22+09:00",
           "tree_id": "261584810fb9be7f41e2c9c9e48e329069eb7c6c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c7cbcc57ebf3d6318162c6e6ce1e17b478766d8d"
+          "url": "https://github.com/crane-valley/kylix/commit/c7cbcc57ebf3d6318162c6e6ce1e17b478766d8d"
         },
         "date": 1771077385710,
         "tool": "cargo",
@@ -49686,7 +49686,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.57 to 4.5.58 (#48)",
           "timestamp": "2026-02-17T10:27:13+09:00",
           "tree_id": "6d2aa297356caef82db551a76a07c2b270caa6ef",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/11369d21bc835ee9f46e67667a2f587d8b6f3cd5"
+          "url": "https://github.com/crane-valley/kylix/commit/11369d21bc835ee9f46e67667a2f587d8b6f3cd5"
         },
         "date": 1771292002209,
         "tool": "cargo",
@@ -49872,7 +49872,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.24.0 to 3.25.0 (#49)",
           "timestamp": "2026-02-17T10:27:32+09:00",
           "tree_id": "49c2981faa302d4bf774b7fdcb07c8829c902653",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/ead1e5d7a9fa11f2a019b84d2b202ae8f7f1b333"
+          "url": "https://github.com/crane-valley/kylix/commit/ead1e5d7a9fa11f2a019b84d2b202ae8f7f1b333"
         },
         "date": 1771292017959,
         "tool": "cargo",
@@ -50058,7 +50058,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump predicates from 3.1.3 to 3.1.4 (#50)",
           "timestamp": "2026-02-17T10:28:10+09:00",
           "tree_id": "933cd4cd114a389b2413d735b6a41afbdb8cefaf",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/483172b6ab78879e05de826a9a8afc19b1be3948"
+          "url": "https://github.com/crane-valley/kylix/commit/483172b6ab78879e05de826a9a8afc19b1be3948"
         },
         "date": 1771292101851,
         "tool": "cargo",
@@ -50244,7 +50244,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap_complete from 4.5.65 to 4.5.66 (#51)",
           "timestamp": "2026-02-17T10:28:33+09:00",
           "tree_id": "ddae72b52d05adf3d281354f3d43c62447aa170f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/98e57bd88e3a23b6d0f875e2666139f30303a14a"
+          "url": "https://github.com/crane-valley/kylix/commit/98e57bd88e3a23b6d0f875e2666139f30303a14a"
         },
         "date": 1771292179011,
         "tool": "cargo",
@@ -50430,7 +50430,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump keccak in the cargo group across 1 directory (#52)\n\nBumps the cargo group with 1 update in the / directory: [keccak](https://github.com/RustCrypto/sponges).\n\n\nUpdates `keccak` from 0.1.5 to 0.1.6\n- [Commits](https://github.com/RustCrypto/sponges/compare/keccak-v0.1.5...keccak-v0.1.6)\n\n---\nupdated-dependencies:\n- dependency-name: keccak\n  dependency-version: 0.1.6\n  dependency-type: indirect\n  dependency-group: cargo\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-21T18:53:53+09:00",
           "tree_id": "a8eb35f7300e91f99170a8022f41f49188e38edb",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e5822307787a446e9604cdc70811e62ad0543843"
+          "url": "https://github.com/crane-valley/kylix/commit/e5822307787a446e9604cdc70811e62ad0543843"
         },
         "date": 1771667993945,
         "tool": "cargo",
@@ -50616,7 +50616,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.101 to 1.0.102 (#53)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.101 to 1.0.102.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.101...1.0.102)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.102\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-23T10:12:40+09:00",
           "tree_id": "fd9e44b107cf11619283626ed6328ad621e44baf",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5760dceac943dce72716c08b2690f7e6d3e9bdb3"
+          "url": "https://github.com/crane-valley/kylix/commit/5760dceac943dce72716c08b2690f7e6d3e9bdb3"
         },
         "date": 1771809526274,
         "tool": "cargo",
@@ -50802,7 +50802,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump clap from 4.5.58 to 4.5.60 (#54)\n\nBumps [clap](https://github.com/clap-rs/clap) from 4.5.58 to 4.5.60.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.5.58...clap_complete-v4.5.60)\n\n---\nupdated-dependencies:\n- dependency-name: clap\n  dependency-version: 4.5.60\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-02-23T10:12:52+09:00",
           "tree_id": "08b1af01fbe62a06373b05a820276d2924301300",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/24884050d80fe4a94e93cdd1a233e85d1c8bfd95"
+          "url": "https://github.com/crane-valley/kylix/commit/24884050d80fe4a94e93cdd1a233e85d1c8bfd95"
         },
         "date": 1771809547008,
         "tool": "cargo",
@@ -50988,7 +50988,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/upload-artifact from 6 to 7 (#56)\n\nBumps [actions/upload-artifact](https://github.com/actions/upload-artifact) from 6 to 7.\n- [Release notes](https://github.com/actions/upload-artifact/releases)\n- [Commits](https://github.com/actions/upload-artifact/compare/v6...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/upload-artifact\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:27+09:00",
           "tree_id": "85d9f459296dbb6012f069b9e555e3050dc3943f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c805ad4347e4870833d1ab6449165c9f3c145e7e"
+          "url": "https://github.com/crane-valley/kylix/commit/c805ad4347e4870833d1ab6449165c9f3c145e7e"
         },
         "date": 1772539600210,
         "tool": "cargo",
@@ -51174,7 +51174,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/download-artifact from 7 to 8 (#55)\n\nBumps [actions/download-artifact](https://github.com/actions/download-artifact) from 7 to 8.\n- [Release notes](https://github.com/actions/download-artifact/releases)\n- [Commits](https://github.com/actions/download-artifact/compare/v7...v8)\n\n---\nupdated-dependencies:\n- dependency-name: actions/download-artifact\n  dependency-version: '8'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:18+09:00",
           "tree_id": "9660a1246aefbcc9a58a29d6ec9d5e673d95ee58",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5a2e8c46201a375f1d9000ecdc16219df4317e11"
+          "url": "https://github.com/crane-valley/kylix/commit/5a2e8c46201a375f1d9000ecdc16219df4317e11"
         },
         "date": 1772539630412,
         "tool": "cargo",
@@ -51360,7 +51360,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.25.0 to 3.26.0 (#57)\n\nBumps [tempfile](https://github.com/Stebalien/tempfile) from 3.25.0 to 3.26.0.\n- [Changelog](https://github.com/Stebalien/tempfile/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/Stebalien/tempfile/commits/v3.26.0)\n\n---\nupdated-dependencies:\n- dependency-name: tempfile\n  dependency-version: 3.26.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-03T21:00:37+09:00",
           "tree_id": "d4921863acd5fc48a81eead7ee5e483561436e10",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/17845ac606ffb028bb880c57cf1425e33728363d"
+          "url": "https://github.com/crane-valley/kylix/commit/17845ac606ffb028bb880c57cf1425e33728363d"
         },
         "date": 1772539685122,
         "tool": "cargo",
@@ -51546,7 +51546,7 @@ window.BENCHMARK_DATA = {
           "message": "fix(ci): pin benchmark action to SHA and drop excess permission (#61)\n\nPin benchmark-action/github-action-benchmark from mutable @v1 tag to\nimmutable commit SHA (v1.21.0) to mitigate supply-chain risk. The v1\ntag combined with contents:write + auto-push enabled arbitrary code\nexecution if the upstream action was compromised.\n\nAlso remove deployments:write from bench-track job — gh-pages push\nonly requires contents:write.",
           "timestamp": "2026-03-09T23:51:46+09:00",
           "tree_id": "e1dcae11c48ba5f768f4d428ac2182a126761dec",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/212f9ef99bcc37c9876fab31501da567ca2c7721"
+          "url": "https://github.com/crane-valley/kylix/commit/212f9ef99bcc37c9876fab31501da567ca2c7721"
         },
         "date": 1773068326576,
         "tool": "cargo",
@@ -51732,7 +51732,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: expand CLAUDE.md with CLI design patterns (#60)\n\n* docs: expand CLAUDE.md with CLI design patterns and guidelines\n\nAdd CLI design documentation: subcommand structure, input format auto-detection,\noutput security (zeroization), module layout, and benchmarking guidelines.\n\n* docs: fix review findings in CLAUDE.md\n\n- Fix auto-detection description: hex check uses even length, not\n  expected algorithm/key size\n- Document actual CLI behavior for secret output (decaps/encaps\n  print to stdout in certain cases) vs design intent\n\n* docs: fix round-2 review finding\n\n* docs: fix round-3 review findings",
           "timestamp": "2026-03-10T00:56:42+09:00",
           "tree_id": "0049646bd32bcd410f7324bb1a806222db642658",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/eb7c75116f17c33842fb47cd17e2b10cdf96ef37"
+          "url": "https://github.com/crane-valley/kylix/commit/eb7c75116f17c33842fb47cd17e2b10cdf96ef37"
         },
         "date": 1773072203582,
         "tool": "cargo",
@@ -51918,7 +51918,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump which from 8.0.0 to 8.0.2 (#59)\n\nBumps [which](https://github.com/harryfei/which-rs) from 8.0.0 to 8.0.2.\n- [Release notes](https://github.com/harryfei/which-rs/releases)\n- [Changelog](https://github.com/harryfei/which-rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/harryfei/which-rs/compare/8.0.0...8.0.2)\n\n---\nupdated-dependencies:\n- dependency-name: which\n  dependency-version: 8.0.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-03-10T20:33:33+09:00",
           "tree_id": "d5fe8acaf01aaf076a854d4ef72a4f695e751b55",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/86d06fa6e59329a8a153267a938ec60882ef839a"
+          "url": "https://github.com/crane-valley/kylix/commit/86d06fa6e59329a8a153267a938ec60882ef839a"
         },
         "date": 1773142758968,
         "tool": "cargo",
@@ -52104,7 +52104,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: add --key-format flag for cross-format key decoding (#62)\n\n* feat: add --key-format flag for cross-format key decoding (#48)\n\nAdd `--key-format` flag to encaps, decaps, sign, and verify commands.\nThis flag overrides `--format` for key file decoding only, enabling\ncross-format workflows (e.g. PEM keys with hex ciphertext).\n\nResolution logic: `key_format.or(format)` for key files, `format`\nfor all other artifacts. Error messages reference `--key-format`\nwhen the flag was explicitly provided.\n\n* fix: replace inner error when --key-format is active\n\nWhen --key-format is used and key decoding fails, use map_err to\nreplace the inner error entirely instead of chaining with\nwith_context. This prevents the confusing \"remove --format\" message\nfrom decode_input when the relevant flag is --key-format.\n\nAlso update --format doc comments to note the --key-format exception,\nand move [L-7] to the Completed section in PLANS.md.",
           "timestamp": "2026-03-10T22:06:36+09:00",
           "tree_id": "4e48621c647d0be42e7443a729182d8a8e2a147b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/99b0f322ec74b78fac1e483552fecdf75c3255d8"
+          "url": "https://github.com/crane-valley/kylix/commit/99b0f322ec74b78fac1e483552fecdf75c3255d8"
         },
         "date": 1773148342334,
         "tool": "cargo",
@@ -52290,7 +52290,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: source kylix-pqc from a pinned Git revision (#70)\n\n* fix: source kylix-pqc from pinned Git revision\n\n* fix: satisfy Rust 1.97 Clippy",
           "timestamp": "2026-07-27T12:43:17+09:00",
           "tree_id": "e06ad53aed9587e4e569235304df6cc0c5faa020",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/27fdaeed716929d279d9acbcd36d9d0ece6d9875"
+          "url": "https://github.com/crane-valley/kylix/commit/27fdaeed716929d279d9acbcd36d9d0ece6d9875"
         },
         "date": 1785124162652,
         "tool": "cargo",
@@ -52476,7 +52476,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump tempfile from 3.26.0 to 3.27.0 (#66)\n\nBumps [tempfile](https://github.com/Stebalien/tempfile) from 3.26.0 to 3.27.0.\n- [Changelog](https://github.com/Stebalien/tempfile/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/Stebalien/tempfile/compare/v3.26.0...v3.27.0)\n\n---\nupdated-dependencies:\n- dependency-name: tempfile\n  dependency-version: 3.27.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T14:58:44+09:00",
           "tree_id": "47497410e1c4c17ca937785069226b60ab0779b6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/22b43ddab845dea588237e9cc2e5923d4eef3342"
+          "url": "https://github.com/crane-valley/kylix/commit/22b43ddab845dea588237e9cc2e5923d4eef3342"
         },
         "date": 1785132282218,
         "tool": "cargo",
@@ -52662,7 +52662,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump benchmark-action/github-action-benchmark (#68)\n\nBumps [benchmark-action/github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) from 1.21.0 to 1.22.1.\n- [Release notes](https://github.com/benchmark-action/github-action-benchmark/releases)\n- [Changelog](https://github.com/benchmark-action/github-action-benchmark/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/benchmark-action/github-action-benchmark/compare/a7bc2366eda11037936ea57d811a43b3418d3073...52576c92bccf6ac60c8223ec7eb2565637cae9ba)\n\n---\nupdated-dependencies:\n- dependency-name: benchmark-action/github-action-benchmark\n  dependency-version: 1.22.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T14:59:48+09:00",
           "tree_id": "30b656fa69b0a281a8e3fd265339ea40a20a8e1c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2c8ff1633c72a59ecf3c722eb5a4cde91fa5b8db"
+          "url": "https://github.com/crane-valley/kylix/commit/2c8ff1633c72a59ecf3c722eb5a4cde91fa5b8db"
         },
         "date": 1785132328548,
         "tool": "cargo",
@@ -52848,7 +52848,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump actions/checkout from 6 to 7 (#69)\n\nBumps [actions/checkout](https://github.com/actions/checkout) from 6 to 7.\n- [Release notes](https://github.com/actions/checkout/releases)\n- [Changelog](https://github.com/actions/checkout/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/actions/checkout/compare/v6...v7)\n\n---\nupdated-dependencies:\n- dependency-name: actions/checkout\n  dependency-version: '7'\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-07-27T15:07:10+09:00",
           "tree_id": "38bb812c26eaac85f408544e714bb4081f0a6190",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/19cef1e3437a86d57f09772c637aabfad32e0abc"
+          "url": "https://github.com/crane-valley/kylix/commit/19cef1e3437a86d57f09772c637aabfad32e0abc"
         },
         "date": 1785132786180,
         "tool": "cargo",
@@ -53034,7 +53034,7 @@ window.BENCHMARK_DATA = {
           "message": "Update README.md (#71)",
           "timestamp": "2026-07-27T15:50:40+09:00",
           "tree_id": "0cee2fde460756383d5de1d460e8f0e8a3c7ea14",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6d61a1ef1f15a478c0496be597f0d34b9a3725bf"
+          "url": "https://github.com/crane-valley/kylix/commit/6d61a1ef1f15a478c0496be597f0d34b9a3725bf"
         },
         "date": 1785135416781,
         "tool": "cargo",
@@ -53220,7 +53220,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: split benchmark implementation by responsibility (#72)\n\n* refactor: split benchmark implementation by responsibility\n\n* fix: fail benchmark runs on cryptographic errors\n\n* fix: preserve fractional benchmark timings\n\n* fix: report missing liboqs signature runner",
           "timestamp": "2026-07-28T00:39:00+09:00",
           "tree_id": "28b9dbcadaeaead4a3eb057c318a7aa5ca062ad8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/dbb946a6f9c61af199e4ad06b912ce6f83eba797"
+          "url": "https://github.com/crane-valley/kylix/commit/dbb946a6f9c61af199e4ad06b912ce6f83eba797"
         },
         "date": 1785167107848,
         "tool": "cargo",
@@ -53406,7 +53406,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump benchmark-action/github-action-benchmark (#73)\n\nBumps [benchmark-action/github-action-benchmark](https://github.com/benchmark-action/github-action-benchmark) from 1.22.1 to 1.22.2.\n- [Release notes](https://github.com/benchmark-action/github-action-benchmark/releases)\n- [Changelog](https://github.com/benchmark-action/github-action-benchmark/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/benchmark-action/github-action-benchmark/compare/52576c92bccf6ac60c8223ec7eb2565637cae9ba...4322e5726e6334590d251fc4f92bec0efafc45dc)\n\n---\nupdated-dependencies:\n- dependency-name: benchmark-action/github-action-benchmark\n  dependency-version: 1.22.2\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-10-09T23:49:04-07:00",
           "tree_id": "a5baabb76a51d0e9c65e55e1fb1964514c9b5d60",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6568c4c0bdbe33a4b4727bb2e46a33b4cc650f3b"
+          "url": "https://github.com/crane-valley/kylix/commit/6568c4c0bdbe33a4b4727bb2e46a33b4cc650f3b"
         },
         "date": 1791615341074,
         "tool": "cargo",
@@ -53592,7 +53592,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: move kylix-pqc to the FIPS-conformant main revision (#74)\n\nThe v0.4.5 pin predates the library's pure-signature domain separation, the FIPS 203 decapsulation-key hash check, the ML-DSA ct0 norm check and the secret-handling fixes. Pin kylix main 0bc9d97 (0.5.0, untagged) and move to the renamed ML-DSA variant modules.\n\nBREAKING: signatures made by 0.5.3 and earlier no longer verify against the content they were made over; re-sign with this build. Key files are unchanged.\n\nTests use NIST ACVP external/pure vectors with an empty context, so they fail on the old pin.",
           "timestamp": "2026-12-06T22:51:50+09:00",
           "tree_id": "bde9c86c52c9de0841ee733dcfc98ee03dc1159c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0fc948035527f0ba1c6a0504f45c20206264ca7d"
+          "url": "https://github.com/crane-valley/kylix/commit/0fc948035527f0ba1c6a0504f45c20206264ca7d"
         },
         "date": 1796565524213,
         "tool": "cargo",
@@ -53778,7 +53778,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: harden workflows, verify release tooling, and attest release artifacts (#76)\n\n* ci: harden workflows, verify release tooling, and attest release artifacts\n\nGive every job the least token it needs (only the release host job can write), pin all actions by commit SHA, drop persisted checkout credentials, and pass tag and dist arguments to shells through env. Verify the cargo-dist installer and the Windows archive by SHA-256 before running them, restrict release tags to v*, and attest both platform archives and the installer scripts. Split benchmark publishing away from jobs that run dependency code, pin liboqs, build with --locked, add a cargo audit workflow, and update rand and crossbeam-epoch for open advisories.\n\n* fix(ci): clear cached Criterion state before benchmark runs\n\nrust-cache keeps target/criterion as directories without their files. On a cache hit Criterion finds an empty base directory and prints a baseline load error into each bencher line, so github-action-benchmark finds no result and the Compare jobs fail on every push after the first.",
           "timestamp": "2026-12-07T08:07:51+09:00",
           "tree_id": "d600c766b3099e2b5b89a61410ecdbe4ccf419f3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/acc8e2bad4d0681e5d77f544380ba5b13d0dd747"
+          "url": "https://github.com/crane-valley/kylix/commit/acc8e2bad4d0681e5d77f544380ba5b13d0dd747"
         },
         "date": 1796598895235,
         "tool": "cargo",
@@ -53964,7 +53964,7 @@ window.BENCHMARK_DATA = {
           "message": "fix!: keep shared secrets off stdout and write secret files owner-only on every platform (#77)\n\n* fix!: keep shared secrets off stdout and write secret files owner-only on every platform\n\nencaps and decaps printed the shared secret to stdout; it now goes to --secret-file or, labelled, to stderr. Secret files are staged in an owner-only temp file and renamed into place on Windows as well as Unix (protected owner-only DACL, warning on volumes without ACLs), temp files are removed on failure, and keygen stages both files before replacing either. PEM input must carry the label the operation expects, PEM text for secrets is built in one zeroized allocation, a hex key read as base64 gets a pointed error, and sign/verify --algo accept only signature algorithms.\n\nBREAKING CHANGE: the shared secret is no longer written to stdout, and PEM inputs with a label that does not match the operation are rejected.\n\n* fix(cli): print the shared secret only to a terminal\n\nWithout --secret-file, encaps and decaps wrote the shared secret to stderr, which a CI log or a 2> redirect captures with exit code 0. They now print it only when stderr is a terminal (decaps: stdout too) and otherwise refuse before doing any work.\n\nencaps writes the secret to its owner-only temp file before the ciphertext is emitted and renames it afterwards, so an unwritable secret path fails first and a failed ciphertext write leaves an existing secret file unchanged. --secret-file may not be the same file as another input or output of the command, checked again once the ciphertext file exists. Secret-key decode errors no longer quote the offending character or its position.",
           "timestamp": "2026-12-07T08:29:38+09:00",
           "tree_id": "343a293dad3ca13dc357486b99513be86aaa2c26",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6a5e2b9c8fb87bee730eea789e9d6d87c0d9a4ee"
+          "url": "https://github.com/crane-valley/kylix/commit/6a5e2b9c8fb87bee730eea789e9d6d87c0d9a4ee"
         },
         "date": 1796600169416,
         "tool": "cargo",
@@ -54150,7 +54150,7 @@ window.BENCHMARK_DATA = {
           "message": "fix(deps): update serde_json to 1.0.157 (#86)\n\nUpdate the locked serde_json release to address RUSTSEC-2026-0649, RUSTSEC-2026-0650, and RUSTSEC-2026-0659. The published registry checksum matches the downloaded crate and Cargo.lock.",
           "timestamp": "2026-12-14T14:37:51+09:00",
           "tree_id": "15ef04c9e33138c2b7313b5db5d16aad5fe3ac5e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0851742eb214f4de7998a606d9cc7480e19e95ac"
+          "url": "https://github.com/crane-valley/kylix/commit/0851742eb214f4de7998a606d9cc7480e19e95ac"
         },
         "date": 1797227106730,
         "tool": "cargo",
@@ -54336,7 +54336,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump serde to 1.0.230 (#84)\n\nUpdate the locked serde family without changing serde_json 1.0.157. Verified the CLI binary with `cargo +1.75.0 check --locked -p kylix-cli --bin kylix` on Windows.",
           "timestamp": "2026-12-14T15:58:47+09:00",
           "tree_id": "ce5c9ce2c84c999dd6cb4f426652dd7be0ccd30c",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a8dfbf89fb2804fa5c22fb98e5e2e147fad98722"
+          "url": "https://github.com/crane-valley/kylix/commit/a8dfbf89fb2804fa5c22fb98e5e2e147fad98722"
         },
         "date": 1797231947520,
         "tool": "cargo",
@@ -54522,7 +54522,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update the cargo-audit installer (#83)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.87.21 to 2.90.13.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/4cef1412cce204788f482e778a0b9187f9626a29...b581dad4aab2de49d9f6c9a8dfadeeef765c8960)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.90.13\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:07:50+09:00",
           "tree_id": "9968accb97c3306046e2fccdf4234ec3396b7977",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d38580405deaebb7379d0b23313269dd915f3a3f"
+          "url": "https://github.com/crane-valley/kylix/commit/d38580405deaebb7379d0b23313269dd915f3a3f"
         },
         "date": 1797232454273,
         "tool": "cargo",
@@ -54708,7 +54708,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update the benchmark nightly toolchain pin (#79)\n\nUpdates the requirements on [dtolnay/rust-toolchain](https://github.com/dtolnay/rust-toolchain) to permit the latest version.\n- [Release notes](https://github.com/dtolnay/rust-toolchain/releases)\n- [Commits](https://github.com/dtolnay/rust-toolchain/commits/39008827e6b4319a349e9a42dfc90579dd25f1ca)\n\n---\nupdated-dependencies:\n- dependency-name: dtolnay/rust-toolchain\n  dependency-version: 39008827e6b4319a349e9a42dfc90579dd25f1ca\n  dependency-type: direct:production\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:08:18+09:00",
           "tree_id": "4d509a7e5aed4b097c88f289369c01cae43dd72f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b55cefe76118ddcef4b89d11a7baf2388a79f39d"
+          "url": "https://github.com/crane-valley/kylix/commit/b55cefe76118ddcef4b89d11a7baf2388a79f39d"
         },
         "date": 1797232478415,
         "tool": "cargo",
@@ -54894,7 +54894,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: update release build-provenance attestation (#78)\n\nBumps [actions/attest-build-provenance](https://github.com/actions/attest-build-provenance) from 2.4.0 to 4.2.2.\n- [Release notes](https://github.com/actions/attest-build-provenance/releases)\n- [Changelog](https://github.com/actions/attest-build-provenance/blob/main/RELEASE.md)\n- [Commits](https://github.com/actions/attest-build-provenance/compare/e8998f949152b193b063cb0ec769d69d929409be...4d101475d8b20a2381f78447822ac1eab6504dd8)\n\n---\nupdated-dependencies:\n- dependency-name: actions/attest-build-provenance\n  dependency-version: 4.2.2\n  dependency-type: direct:production\n  update-type: version-update:semver-major\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-14T16:10:39+09:00",
           "tree_id": "fd06b14ebbe5b732b10e9f7666315a47bd36dfe2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/69ae34c5bafd89664f9e8b312f609368afe654c2"
+          "url": "https://github.com/crane-valley/kylix/commit/69ae34c5bafd89664f9e8b312f609368afe654c2"
         },
         "date": 1797232620911,
         "tool": "cargo",
@@ -55080,7 +55080,7 @@ window.BENCHMARK_DATA = {
           "message": "chore: filter Dependabot releases incompatible with Rust 1.75 (#87)\n\nAdd finite Cargo update exclusions for 21 published versions of zeroize, windows-sys, assert_cmd, and clap_complete known to require Rust 1.85. Leave other releases, Actions updates, the lockfile, and the existing audit workflow unchanged.",
           "timestamp": "2026-12-14T16:52:03+09:00",
           "tree_id": "5ea5e47140e8a82e76122f68dcdc4ffd33885f47",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d57925e3a6700ea7184f416858a80e3f310e60cf"
+          "url": "https://github.com/crane-valley/kylix/commit/d57925e3a6700ea7184f416858a80e3f310e60cf"
         },
         "date": 1797235094243,
         "tool": "cargo",
@@ -55266,7 +55266,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump anyhow from 1.0.102 to 1.0.105 (#88)\n\nBumps [anyhow](https://github.com/dtolnay/anyhow) from 1.0.102 to 1.0.105.\n- [Release notes](https://github.com/dtolnay/anyhow/releases)\n- [Commits](https://github.com/dtolnay/anyhow/compare/1.0.102...1.0.105)\n\n---\nupdated-dependencies:\n- dependency-name: anyhow\n  dependency-version: 1.0.105\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:33:08+09:00",
           "tree_id": "cbc3d0b922420f828a922dcc61d7c5e9e1bc2b43",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/fddb911eefae4980e7d103502023234b1e038ccc"
+          "url": "https://github.com/crane-valley/kylix/commit/fddb911eefae4980e7d103502023234b1e038ccc"
         },
         "date": 1797766808986,
         "tool": "cargo",
@@ -55452,7 +55452,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.90.13 to 2.90.19 (#89)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.90.13 to 2.90.19.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/b581dad4aab2de49d9f6c9a8dfadeeef765c8960...b1bff72f9b577aab3eca17ec2d85fb5926c2c457)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.90.19\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:34:09+09:00",
           "tree_id": "e626f0db318bb8680408231db108d39a6c8a9439",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c0145e12ad35d612d2ac865475cd2eecdaab353d"
+          "url": "https://github.com/crane-valley/kylix/commit/c0145e12ad35d612d2ac865475cd2eecdaab353d"
         },
         "date": 1797766830394,
         "tool": "cargo",
@@ -55638,7 +55638,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump base64 from 0.22.1 to 0.23.1 (#91)\n\nBumps [base64](https://github.com/marshallpierce/rust-base64) from 0.22.1 to 0.23.1.\n- [Changelog](https://github.com/marshallpierce/rust-base64/blob/master/RELEASE-NOTES.md)\n- [Commits](https://github.com/marshallpierce/rust-base64/compare/v0.22.1...v0.23.1)\n\n---\nupdated-dependencies:\n- dependency-name: base64\n  dependency-version: 0.23.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:35:26+09:00",
           "tree_id": "3405c457d51c8164de0ffa6c3443c43cb86976bd",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5859d3775486e1a7fbfc00de850f1dd73ebc2f4b"
+          "url": "https://github.com/crane-valley/kylix/commit/5859d3775486e1a7fbfc00de850f1dd73ebc2f4b"
         },
         "date": 1797766922229,
         "tool": "cargo",
@@ -55824,7 +55824,7 @@ window.BENCHMARK_DATA = {
           "message": "deps(deps): bump which from 8.0.2 to 8.0.7 (#92)\n\nBumps [which](https://github.com/harryfei/which-rs) from 8.0.2 to 8.0.7.\n- [Release notes](https://github.com/harryfei/which-rs/releases)\n- [Changelog](https://github.com/harryfei/which-rs/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/harryfei/which-rs/compare/8.0.2...8.0.7)\n\n---\nupdated-dependencies:\n- dependency-name: which\n  dependency-version: 8.0.7\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T20:35:57+09:00",
           "tree_id": "7287819b8f4007dcfee6cbf92f9a10beeb91f911",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/8819f1459844526ba5ba2a94d032f1f5d999c185"
+          "url": "https://github.com/crane-valley/kylix/commit/8819f1459844526ba5ba2a94d032f1f5d999c185"
         },
         "date": 1797766947434,
         "tool": "cargo",
@@ -56010,7 +56010,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: protect CLI inputs, clarify benchmark defaults and update Kylix (#93)\n\n* fix: protect CLI inputs, clarify benchmark defaults and update Kylix\n\n* fix: preserve Windows device I/O and check outputs before reading messages",
           "timestamp": "2026-12-20T20:47:57+09:00",
           "tree_id": "bce94a00781f9d9f24379e8574e68bc084d0441f",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6d6767560508c9638c41a165f9568ce2343bcc69"
+          "url": "https://github.com/crane-valley/kylix/commit/6d6767560508c9638c41a165f9568ce2343bcc69"
         },
         "date": 1797767647727,
         "tool": "cargo",
@@ -56196,7 +56196,7 @@ window.BENCHMARK_DATA = {
           "message": "build: raise the CLI workspace MSRV to Rust 1.85 and check it in CI (#94)",
           "timestamp": "2026-12-20T20:50:05+09:00",
           "tree_id": "70f07ff66272881387306c1325026aa08bb26010",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/01fdc866cc7d4272d89295773afa137d8c8a8c9e"
+          "url": "https://github.com/crane-valley/kylix/commit/01fdc866cc7d4272d89295773afa137d8c8a8c9e"
         },
         "date": 1797767796407,
         "tool": "cargo",
@@ -56382,7 +56382,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump clap_complete from 4.5.66 to 4.6.9 (#90)\n\nUpdate the locked clap_complete version to 4.6.9. Verified the default CLI and all-feature builds on Rust 1.85.0.",
           "timestamp": "2026-12-20T20:57:08+09:00",
           "tree_id": "78be6853f12886f3482700b6ac222ade2749690e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/38fe3d2547cec61cd6afa7971abb1d0e758b2d10"
+          "url": "https://github.com/crane-valley/kylix/commit/38fe3d2547cec61cd6afa7971abb1d0e758b2d10"
         },
         "date": 1797768217592,
         "tool": "cargo",
@@ -56568,7 +56568,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.90.19 to 2.91.3 (#95)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.90.19 to 2.91.3.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/b1bff72f9b577aab3eca17ec2d85fb5926c2c457...501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.3\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-20T21:00:47+09:00",
           "tree_id": "2d41dbb1995a3aa2c12472db26bdd6903a58cf99",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2e4cefd2a7864f73cbd440168b9df2aaabb72f77"
+          "url": "https://github.com/crane-valley/kylix/commit/2e4cefd2a7864f73cbd440168b9df2aaabb72f77"
         },
         "date": 1797768443364,
         "tool": "cargo",
@@ -56754,7 +56754,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: follow Kylix Rust 1.85 migration and update rand to 0.10 (#96)",
           "timestamp": "2026-12-20T21:35:26+09:00",
           "tree_id": "a393e1010e7c65633a633871b791185b492cb724",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/183b772bfc3e538e3a0489b4e1311b8eaa6a3204"
+          "url": "https://github.com/crane-valley/kylix/commit/183b772bfc3e538e3a0489b4e1311b8eaa6a3204"
         },
         "date": 1797770527979,
         "tool": "cargo",
@@ -56940,7 +56940,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to e09a17a for ML-KEM optimizations (#97)",
           "timestamp": "2026-12-20T23:26:59+09:00",
           "tree_id": "133a9f19f0394128eb04666a418928c8779ad90b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/b83636e54a352590f99169a3ded1d3843d4ce4ec"
+          "url": "https://github.com/crane-valley/kylix/commit/b83636e54a352590f99169a3ded1d3843d4ce4ec"
         },
         "date": 1797777185800,
         "tool": "cargo",
@@ -57126,7 +57126,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 74415e0 for ML-KEM optimizations (#98)",
           "timestamp": "2026-12-21T07:18:48+09:00",
           "tree_id": "72c3fbbaa9d22ec70eff75e40c36e25edbbdc9d3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/98239a9b3273ebe4c0bd7790862c3656b2810346"
+          "url": "https://github.com/crane-valley/kylix/commit/98239a9b3273ebe4c0bd7790862c3656b2810346"
         },
         "date": 1797805518604,
         "tool": "cargo",
@@ -57312,7 +57312,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 5e1ada3 for x86-64 ML-KEM optimizations (#99)",
           "timestamp": "2026-12-21T08:58:40+09:00",
           "tree_id": "1678027b2bb4f25ae1e381be1c07a1bc136450af",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2d3354747355a6bea0cd8df8ae2a45769391e48a"
+          "url": "https://github.com/crane-valley/kylix/commit/2d3354747355a6bea0cd8df8ae2a45769391e48a"
         },
         "date": 1797811510144,
         "tool": "cargo",
@@ -57498,7 +57498,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: bump clap_complete from 4.6.9 to 4.6.12 (#100)\n\nBumps [clap_complete](https://github.com/clap-rs/clap) from 4.6.9 to 4.6.12.\n- [Release notes](https://github.com/clap-rs/clap/releases)\n- [Changelog](https://github.com/clap-rs/clap/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/clap-rs/clap/compare/clap_complete-v4.6.9...clap_complete-v4.6.12)\n\n---\nupdated-dependencies:\n- dependency-name: clap_complete\n  dependency-version: 4.6.12\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-21T09:15:30+09:00",
           "tree_id": "38714ce0cf4eb3793d548fba79e88fafb9a08905",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/0526ad5e5ff8ae7c00c95368ae6790392433a9c4"
+          "url": "https://github.com/crane-valley/kylix/commit/0526ad5e5ff8ae7c00c95368ae6790392433a9c4"
         },
         "date": 1797812546326,
         "tool": "cargo",
@@ -57684,7 +57684,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to d75f92a for ML-KEM optimizations (#101)\n\nPin all five Kylix crates to the reviewed 0.5.0 revision from crane-valley/kylix#263 and update the unreleased changelog entry.",
           "timestamp": "2026-12-21T12:45:33+09:00",
           "tree_id": "3d85fb0da4317d54e18050fcda70612ebe09c980",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e7ba7bca999e305bf3b6d0716e885fe106050dbc"
+          "url": "https://github.com/crane-valley/kylix/commit/e7ba7bca999e305bf3b6d0716e885fe106050dbc"
         },
         "date": 1797825123190,
         "tool": "cargo",
@@ -57870,7 +57870,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: compare CLI benchmarks on the same runner in alternating pairs (#102)\n\n* ci: compare CLI benchmarks on the same runner in alternating pairs\n\n* ci: compare against the PR test merge and verify manual runs\n\n* ci: resolve the exact base from the test merge first parent",
           "timestamp": "2026-12-21T12:59:09+09:00",
           "tree_id": "d92e30ab09a3d65dc8f1dc8745d09fce34295f41",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/4e29d26c16a9dc26dc3b733a54cc1c10c7a90ea7"
+          "url": "https://github.com/crane-valley/kylix/commit/4e29d26c16a9dc26dc3b733a54cc1c10c7a90ea7"
         },
         "date": 1797825926463,
         "tool": "cargo",
@@ -58056,7 +58056,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 4ca1a5d and align rustversion (#103)",
           "timestamp": "2026-12-21T14:09:42+09:00",
           "tree_id": "3378cb91f54af159201fb7bc5021c280ad303836",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/795393fbba49d998ac17daf13258cc433512436a"
+          "url": "https://github.com/crane-valley/kylix/commit/795393fbba49d998ac17daf13258cc433512436a"
         },
         "date": 1797830186606,
         "tool": "cargo",
@@ -58242,7 +58242,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: report CPU models and five-trial ML-KEM benchmark medians (#104)\n\nRun the ML-KEM-768 comparison five times with 30,000 Kylix iterations per operation. Validate both libraries’ JSON measurements and show the CPU model, per-operation medians and individual trials in the CI summary and PR comment.",
           "timestamp": "2026-12-21T14:22:37+09:00",
           "tree_id": "7a08a5567a0953e27ea43b118201efa8a0a7c682",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/f146c8342f6f1fee48813a37c444312fcabffa7a"
+          "url": "https://github.com/crane-valley/kylix/commit/f146c8342f6f1fee48813a37c444312fcabffa7a"
         },
         "date": 1797830954247,
         "tool": "cargo",
@@ -58428,7 +58428,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: compare all three ML-KEM parameter sets with liboqs (#105)\n\nRun all three parameter sets in each of five trials. Validate the requested algorithm, report separate medians and count strict Kylix wins across the nine comparisons.",
           "timestamp": "2026-12-21T15:44:03+09:00",
           "tree_id": "dcd04a47ad403d92feccdc74c7326a06c5708ca2",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/e2193fe10ca3a3433ff09458a0ab1a752d67dc54"
+          "url": "https://github.com/crane-valley/kylix/commit/e2193fe10ca3a3433ff09458a0ab1a752d67dc54"
         },
         "date": 1797835827173,
         "tool": "cargo",
@@ -58614,7 +58614,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to ddec315 for ML-KEM optimizations (#106)\n\nPin the workspace and all five locked Kylix packages to the merge of crane-valley/kylix#264. Keep the 0.5.0 version and benchmark configuration unchanged.",
           "timestamp": "2026-12-21T19:28:25+09:00",
           "tree_id": "51c8994a4f03d728c295d61602ea41831d5eb74a",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d5712a0186318e07b4dc18a96dc7004e02f64f6c"
+          "url": "https://github.com/crane-valley/kylix/commit/d5712a0186318e07b4dc18a96dc7004e02f64f6c"
         },
         "date": 1797849293892,
         "tool": "cargo",
@@ -58800,7 +58800,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: post only external benchmark results from the current run attempt (#107)\n\nScope report artifacts to the current workflow attempt and use distinct platform filenames. Link each PR comment to the producing attempt and skip platforms without a fresh report.",
           "timestamp": "2026-12-21T20:11:52+09:00",
           "tree_id": "7cee6a4c9854e828285787aee3d31751792809d9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/637b862fa30f068b8547e3db794f10cd44270325"
+          "url": "https://github.com/crane-valley/kylix/commit/637b862fa30f068b8547e3db794f10cd44270325"
         },
         "date": 1797851926014,
         "tool": "cargo",
@@ -58986,7 +58986,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 87750df for ML-KEM-1024 encapsulation (#108)\n\nRefresh all five Kylix Git sources and the unreleased dependency note. Print Linux CPU flags in the external comparison job to distinguish runners with different SIMD support.",
           "timestamp": "2026-12-22T05:18:29+09:00",
           "tree_id": "33a61e7ad17144983914ed523b84304b409f11c3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/c766d54e67b26bdb6e0f27c7a97cb7a0bd31b11c"
+          "url": "https://github.com/crane-valley/kylix/commit/c766d54e67b26bdb6e0f27c7a97cb7a0bd31b11c"
         },
         "date": 1797884693041,
         "tool": "cargo",
@@ -59172,7 +59172,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to b537433 for AVX2 ML-KEM improvements (#109)\n\nPin the five Kylix packages to the 0.5.0 revision from crane-valley/kylix#267 and update the unreleased dependency note.",
           "timestamp": "2026-12-22T12:28:34+09:00",
           "tree_id": "3cc003c3abe6ede47f67cbac8d6fa682f22f7946",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/93bd3be1568762dce522d2a48f11c6d396a23144"
+          "url": "https://github.com/crane-valley/kylix/commit/93bd3be1568762dce522d2a48f11c6d396a23144"
         },
         "date": 1797910504360,
         "tool": "cargo",
@@ -59358,7 +59358,7 @@ window.BENCHMARK_DATA = {
           "message": "Compare all ML-DSA parameter sets with liboqs in CI (#110)\n\nReport independent ML-DSA and ML-KEM medians for five trials. Map speed_sig keypair to keygen, align the liboqs time budgets and vary 50-byte ML-DSA signing inputs.",
           "timestamp": "2026-12-22T14:56:56+09:00",
           "tree_id": "0f03d3d4c078577d235c5bc9ff180ee0a818d3e3",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/a404725a07f4fdb84e9c6b9c282a2b28d683f163"
+          "url": "https://github.com/crane-valley/kylix/commit/a404725a07f4fdb84e9c6b9c282a2b28d683f163"
         },
         "date": 1797919404275,
         "tool": "cargo",
@@ -59544,7 +59544,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 7379ae3 for ML-DSA improvements (#111)\n\nPin the five Kylix packages to 7379ae34cbff1ac3dc05ef96d9a6028fd92ab45f and update the unreleased dependency note. The package version remains 0.5.0. Include the existing rustversion dependency for ML-DSA.",
           "timestamp": "2026-12-23T17:04:23+09:00",
           "tree_id": "be7f92bc95ec20a7f37d11b8abdba21b440d025e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/5db31c5661b035607f03a9656b35932e992fd5fc"
+          "url": "https://github.com/crane-valley/kylix/commit/5db31c5661b035607f03a9656b35932e992fd5fc"
         },
         "date": 1798013472329,
         "tool": "cargo",
@@ -59730,7 +59730,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 4a31eba for faster ML-DSA verification (#112)\n\nPin all five Kylix packages to 4a31eba and refresh the unreleased changelog. Keep the CLI and benchmark harness unchanged.",
           "timestamp": "2026-12-24T08:58:38+09:00",
           "tree_id": "117788e86652cf3e18bf5bd176062207601358ef",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/367f9bfceba862dcd0bcd31b7a601a7c3925a4be"
+          "url": "https://github.com/crane-valley/kylix/commit/367f9bfceba862dcd0bcd31b7a601a7c3925a4be"
         },
         "date": 1798070697577,
         "tool": "cargo",
@@ -59916,7 +59916,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to ad99529 for faster ML-DSA signing (#113)\n\nPin all five Kylix Git sources to the revision merged in crane-valley/kylix#271. Retain version 0.5.0 and update the unreleased changelog entry.",
           "timestamp": "2026-12-24T21:33:02+09:00",
           "tree_id": "a1d77383c7293abd86e50da41a542f0a7bb0b80e",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/83df6f5c9540bc51930a31176e9527f5da6324f6"
+          "url": "https://github.com/crane-valley/kylix/commit/83df6f5c9540bc51930a31176e9527f5da6324f6"
         },
         "date": 1798115974643,
         "tool": "cargo",
@@ -60102,7 +60102,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: update Kylix to 73320f3 for ML-KEM and SLH-DSA (#114)\n\nPin kylix-pqc and the four related Git sources to 73320f33b261d5079a1431d2019b6499ab95105f from crane-valley/kylix#274. Update the unreleased changelog entry.",
           "timestamp": "2026-12-26T09:31:30+09:00",
           "tree_id": "0c318710947a83c17b6e58b93b6a62ec6b7b6419",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/39a3383dab1e6aa27a1c648625ad0a2b36a01faf"
+          "url": "https://github.com/crane-valley/kylix/commit/39a3383dab1e6aa27a1c648625ad0a2b36a01faf"
         },
         "date": 1798245522033,
         "tool": "cargo",
@@ -60288,7 +60288,7 @@ window.BENCHMARK_DATA = {
           "message": "feat(cli): stream ML-DSA message files during signing and verification (#115)",
           "timestamp": "2026-12-26T09:55:24+09:00",
           "tree_id": "3f999e4ce774ccf2c2d83e330b2155d705f7384d",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/2445ced8a7b1a741e57a297af92937fc4bdf95fa"
+          "url": "https://github.com/crane-valley/kylix/commit/2445ced8a7b1a741e57a297af92937fc4bdf95fa"
         },
         "date": 1798246922174,
         "tool": "cargo",
@@ -60474,7 +60474,7 @@ window.BENCHMARK_DATA = {
           "message": "perf(cli): use the lower-allocation ML-DSA signer from Kylix (#116)",
           "timestamp": "2026-12-26T11:21:26+09:00",
           "tree_id": "6084e8897d79c19f3a64b3e106eb8f87579280c6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d16f27ec76a1d9a6e693efc174e60530c2eb414c"
+          "url": "https://github.com/crane-valley/kylix/commit/d16f27ec76a1d9a6e693efc174e60530c2eb414c"
         },
         "date": 1798252078780,
         "tool": "cargo",
@@ -60660,7 +60660,7 @@ window.BENCHMARK_DATA = {
           "message": "ci: recheck apparent benchmark slowdowns against same-binary controls (#117)\n\nRecheck screen increases on the same runner using balanced blocks and controls. Retain raw timings and classify incomplete measurements separately. Keep PR alerts advisory and require a repeated doubling.",
           "timestamp": "2026-12-26T17:40:20+09:00",
           "tree_id": "636a76bdd61c09d733509f77102e261831fc60b6",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/d25810727000e623de6bd1924b92c2d02f776c34"
+          "url": "https://github.com/crane-valley/kylix/commit/d25810727000e623de6bd1924b92c2d02f776c34"
         },
         "date": 1798274798503,
         "tool": "cargo",
@@ -60846,7 +60846,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: use faster SLH-DSA SHAKE verification from Kylix (#118)\n\nUpdate the workspace dependency and all five lockfile entries to crane-valley/kylix#277. Keep the CLI interface and benchmark driver unchanged.",
           "timestamp": "2026-12-27T00:54:41+09:00",
           "tree_id": "3250f6fc90bb9b001d1894105755e496bc89bfb8",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/3e25e8b37db2da67ae8a9288d9e7c6c781db99dc"
+          "url": "https://github.com/crane-valley/kylix/commit/3e25e8b37db2da67ae8a9288d9e7c6c781db99dc"
         },
         "date": 1798300897787,
         "tool": "cargo",
@@ -61032,7 +61032,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: trim redundant agent instructions (#120)",
           "timestamp": "2026-12-28T22:54:53+09:00",
           "tree_id": "a2fa22bc2b21327400f771f339e1d51610156e35",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/43f95d810b2f2971805ad6b9d0f3acc171445e6a"
+          "url": "https://github.com/crane-valley/kylix/commit/43f95d810b2f2971805ad6b9d0f3acc171445e6a"
         },
         "date": 1798466492964,
         "tool": "cargo",
@@ -61218,7 +61218,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.91.3 to 2.91.8 (#119)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.91.3 to 2.91.8.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c...f3a5dec8ce3745cc672898b7480dc5425573cb87)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.8\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kiyoaki Tsurutani <kiyoaki.tsurutani@gmail.com>",
           "timestamp": "2026-12-30T14:42:45+09:00",
           "tree_id": "564f9fc17dd02f2c09731e7d2381d10c33ee49d9",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cee37d94416a7b7e09345b1a44914da9794b52d8"
+          "url": "https://github.com/crane-valley/kylix/commit/cee37d94416a7b7e09345b1a44914da9794b52d8"
         },
         "date": 1798609741981,
         "tool": "cargo",
@@ -61404,7 +61404,7 @@ window.BENCHMARK_DATA = {
           "message": "deps: pin the reviewed Kylix source and retire installer links (#121)\n\n* deps: pin the reviewed Kylix source and retire installer links\n\n* docs: identify fixed source builds and explain legacy compatibility\n\n* docs: verify CLI ancestry and clarify migration checks\n\n* docs: print the source revision only after validating its history\n\n* docs: inspect the changelog and dependencies at the same revision",
           "timestamp": "2026-12-30T15:39:08+09:00",
           "tree_id": "32b57611f909cd218e2670df49c373de32af37f7",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/f30f4e6d7eaee1223be8d26badf0bcbde7a4a6d1"
+          "url": "https://github.com/crane-valley/kylix/commit/f30f4e6d7eaee1223be8d26badf0bcbde7a4a6d1"
         },
         "date": 1798613144753,
         "tool": "cargo",
@@ -61590,7 +61590,7 @@ window.BENCHMARK_DATA = {
           "message": "docs: simplify CLI installation and document current fixes (#122)",
           "timestamp": "2026-12-30T16:57:35+09:00",
           "tree_id": "99e1ecf427622fb0ad5ec039a4b885e3205ac7e5",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/897572f78082ec7ead298e0aecb36fb277413791"
+          "url": "https://github.com/crane-valley/kylix/commit/897572f78082ec7ead298e0aecb36fb277413791"
         },
         "date": 1798617858363,
         "tool": "cargo",
@@ -61776,7 +61776,7 @@ window.BENCHMARK_DATA = {
           "message": "fix: refuse to sign with an SLH-DSA key of another parameter set (#123)\n\nSLH-DSA sets of one security level (-s and -f, SHAKE and SHA2) have equal\nkey sizes and the key files do not name the set. Signing with the wrong\n--algo exited 0 and wrote a signature that nobody could verify.\n\nVerify every new SLH-DSA signature with the public key stored in the\nsigning key before encoding or writing it. On a mismatch, exit with code 1,\ncreate no output file and leave an existing one unchanged.\n\nChecking after signing was preferred over recomputing PK.root first. The\nlibrary has no public function for that, and for the -s sets it costs a\nwhole top-layer tree, against 1 to 3 ms for one verification. Verification\nalso covers the finished signature. ML-DSA needs no such check because its\nsets have different key sizes.\n\nkylix verify now names both sizes when a signature does not fit --algo.\nThe check itself, its position and its exit code are unchanged. The error\nfor a missing --algo asks for the set the key was generated for.",
           "timestamp": "2026-12-30T17:48:45+09:00",
           "tree_id": "78081ca6f875da210ff170314274d383dd34d6bb",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/bc138769301f2ce3be9d311f1b6d2abded8377bb"
+          "url": "https://github.com/crane-valley/kylix/commit/bc138769301f2ce3be9d311f1b6d2abded8377bb"
         },
         "date": 1798620919688,
         "tool": "cargo",
@@ -61962,7 +61962,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: remove comments that restate the code (#124)\n\nKeep a comment only where it explains why unusual code is the way it is and a reader could not tell from the code. Remove all others, doc comments and Python docstrings included. Behavior does not change.\n\nKept: SAFETY preconditions, zeroization and secret-output reasons, Windows file quirks, the SLH-DSA check after signing, OpenSSL and liboqs output quirks, CI workarounds. Doc comments on clap types stay because they are the --help text. release.yml and dist-workspace.toml are not touched.\n\nREADME.md and docs/adr already record the other removed reasons that still matter, such as key pair replacement, the terminal rule for shared secrets and the benchmark recheck method.",
           "timestamp": "2026-12-30T19:11:16+09:00",
           "tree_id": "e2c01fcbc0519228d43b834dad671d7af3214ce7",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cec4cdecb31ddb5e4c6d92b1331f8d3d14920ecd"
+          "url": "https://github.com/crane-valley/kylix/commit/cec4cdecb31ddb5e4c6d92b1331f8d3d14920ecd"
         },
         "date": 1798625852646,
         "tool": "cargo",
@@ -62148,7 +62148,7 @@ window.BENCHMARK_DATA = {
           "message": "feat: read SPKI and PKCS#8 key files (#126)\n\nencaps, decaps, sign and verify accept standard key files, as PEM or as\nhex or base64 of the DER, through the key API of the library. The object\nidentifier selects the algorithm, so SLH-DSA keys need no --algo, and a\ncontradicting --algo is refused before the message is read. keygen still\nwrites the previous files. docs/adr/0003 records the decision.\n\nHex and base64 have no label. Input is read as a standard key if it has\nthe structure of one or contains a NIST key identifier near its start,\nbecause a damaged one can have the length of an old raw key.\n\nOld private keys keep the length check only. Releases up to 0.5.3 made a\nsmall share of ML-DSA keys that differ from FIPS 204. They sign and\nverify, but the consistency check of the library rejects them. The test\nfixture is such a key, made with the library code before its fix.\n\nMove kylix-pqc to 50bcd5d740dd656d2c79cea7a3d3eec480ed9f5c for this API.\nIt also signs faster with SLH-DSA-SHAKE; signatures stay byte-identical.",
           "timestamp": "2026-12-30T20:46:58+09:00",
           "tree_id": "1dab5fac0fb0bf0264e71e2f27b07caf91847659",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/531a2729423f46b97b9d3154f6888eb13b2d1e4a"
+          "url": "https://github.com/crane-valley/kylix/commit/531a2729423f46b97b9d3154f6888eb13b2d1e4a"
         },
         "date": 1798631625807,
         "tool": "cargo",
@@ -62334,7 +62334,7 @@ window.BENCHMARK_DATA = {
           "message": "feat!: write SPKI and PKCS#8 key files in keygen (#127)\n\nkeygen writes standard PEM files, SubjectPublicKeyInfo and PKCS#8,\ninstead of raw key bytes in hex. With -f hex or -f base64 it writes the\nsame DER. An ML-KEM or ML-DSA private key is stored as its seed. The\nfiles name their parameter set, so SLH-DSA keys need no --algo, and\nOpenSSL can use them. Versions up to 0.5.3 cannot read them.\n\n--format no longer affects how key files are read, because PEM keys and\nhex signatures are now the defaults. The encoding of a key is detected,\nand --key-format enforces one.\n\nOld key files stay readable. sign and decaps print a warning after they\nhave used one, and verify and encaps a note with --verbose. The notice\ncomes last, so a rejected key is never said to work.\n\nThe new fixtures are key pairs of all 12 parameter sets made by the\nreleased 0.5.3 Windows binary. docs/adr/0003 records the decision.",
           "timestamp": "2026-12-30T21:41:05+09:00",
           "tree_id": "82be155bc582fb7e3cd49881e4d8728990bff17b",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/28007fdb6e0d7cde352501164d7ee77637564b9e"
+          "url": "https://github.com/crane-valley/kylix/commit/28007fdb6e0d7cde352501164d7ee77637564b9e"
         },
         "date": 1798634843805,
         "tool": "cargo",
@@ -62520,7 +62520,7 @@ window.BENCHMARK_DATA = {
           "message": "refactor: use the algorithm type of the library (#128)\n\nThe CLI had its own enum with the names, families and sizes of the 12\nparameter sets, a mapping to the library type, and four functions that\nfound the set of an old key by its size. The library type has these\nfacts now. The CLI keeps one table with what the library does not know:\nwhich sets it offers, their NIST level and the words in the help.\n\nThe table also decides what is supported. The library type has variants\nfor the SLH-DSA SHA2 sets, and another crate in the build can enable\nthem, so a key that names one is refused before any operation.\n\nThe typed keys, ciphertexts and signatures share no trait for their byte\nconversions. Two macros therefore stay as the only place that maps a set\nto its module. They return an error for other variants.\n\nkylix info now names PEM as the default for key files.",
           "timestamp": "2026-12-30T22:14:41+09:00",
           "tree_id": "bbc832eb632da650492bb48ca98d9ccd1894a7ac",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/cf824c45f20ca7957f649f80fd01c467d534bda1"
+          "url": "https://github.com/crane-valley/kylix/commit/cf824c45f20ca7957f649f80fd01c467d534bda1"
         },
         "date": 1798636865884,
         "tool": "cargo",
@@ -62706,7 +62706,7 @@ window.BENCHMARK_DATA = {
           "message": "ci(deps): bump taiki-e/install-action from 2.91.8 to 2.91.10 (#125)\n\nBumps [taiki-e/install-action](https://github.com/taiki-e/install-action) from 2.91.8 to 2.91.10.\n- [Release notes](https://github.com/taiki-e/install-action/releases)\n- [Changelog](https://github.com/taiki-e/install-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/taiki-e/install-action/compare/f3a5dec8ce3745cc672898b7480dc5425573cb87...fa9a24974447b01f323a039fb99616ba813a2037)\n\n---\nupdated-dependencies:\n- dependency-name: taiki-e/install-action\n  dependency-version: 2.91.10\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
           "timestamp": "2026-12-30T22:58:56+09:00",
           "tree_id": "e9c695e7ef4a086b747033dca2019109947d59e0",
-          "url": "https://github.com/crane-valley/kylix-cli/commit/6f2898328c33b232450aae3563077e7db5837531"
+          "url": "https://github.com/crane-valley/kylix/commit/6f2898328c33b232450aae3563077e7db5837531"
         },
         "date": 1798639518779,
         "tool": "cargo",
