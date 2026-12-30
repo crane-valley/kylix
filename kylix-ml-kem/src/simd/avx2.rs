@@ -110,10 +110,13 @@ unsafe fn montgomery_mul_16x(a: __m256i, b: __m256i, q: __m256i, qinv: __m256i) 
 
 /// Forward NTT butterfly for len >= 16.
 ///
-/// Processes 16 coefficient pairs at a time:
+/// Processes 16 coefficient pairs at a time.
+///
+/// ```text
 ///   t = zeta * a[j + len]       (Montgomery multiplication)
 ///   a[j + len] = a[j] - t
 ///   a[j] = a[j] + t
+/// ```
 ///
 /// # Safety
 ///
@@ -155,10 +158,13 @@ unsafe fn butterfly_avx2(a: &mut [i16; N], start: usize, len: usize, zeta: i16) 
 
 /// Inverse NTT butterfly for len >= 16.
 ///
-/// Processes 16 coefficient pairs at a time:
+/// Processes 16 coefficient pairs at a time.
+///
+/// ```text
 ///   t = a[j]
 ///   a[j] = t + a[j + len]
 ///   a[j + len] = (t - a[j + len]) * zeta (Montgomery multiplication)
+/// ```
 ///
 /// # Safety
 ///
