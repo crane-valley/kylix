@@ -54,7 +54,7 @@ Chosen option: 2, with a job that fails on the repeated measurement.
   in one of four runs.
 - A change confined to one algorithm crate runs that family. Any other
   build input, such as `kylix-core`, the facade, the workspace manifest, the
-  lockfile, `.cargo/config.toml` or the workflow, runs all three.
+  lockfile, `.cargo/` or the workflow, runs all three.
 - SLH-DSA uses the SHAKE-128f, 192f and 256f sets. The s sets run the same
   code with other tree sizes and take about ten times longer to sign.
 - x86_64 Linux, arm64 Linux and arm64 macOS cover AVX2, NEON, and NEON with
@@ -74,8 +74,8 @@ Measured on 2026-12-30:
 
 - Identical source on both sides, 27 cases per platform. Largest change in
   the first pass: 0.06% on arm64 Linux, 1.8% on x86_64 Linux and 29% on
-  macOS. Two macOS runs rechecked 50 cases: medians from -3.2% to +3.6%,
-  highest lower end +0.03%.
+  macOS. Two macOS runs rechecked 50 cases (23 picked by the first pass,
+  then all 27): medians from -3.2% to +3.6%, highest lower end +0.03%.
 - A neutral source change that moves code: at most 1.9% on Linux. All
   five macOS rechecks had a lower end below zero.
 - 111 recorded CLI comparisons, 740 rechecks with unchanged benchmark

@@ -6,7 +6,7 @@ on:
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'
-      - '.cargo/config.toml'
+      - '.cargo/**'
       - 'kylix*/Cargo.toml'
       - 'kylix*/build.rs'
       - 'kylix*/src/**'
@@ -59,7 +59,7 @@ jobs:
           base=$(git rev-parse HEAD^1)
           candidate=$(git rev-parse HEAD)
           inputs=$(git diff --no-renames --name-only "$base" "$candidate" -- \
-            Cargo.toml Cargo.lock .cargo/config.toml .github/workflows/benchmarks.yml \
+            Cargo.toml Cargo.lock .cargo .github/workflows/benchmarks.yml \
             ':(glob)kylix*/Cargo.toml' ':(glob)kylix*/build.rs' ':(glob)kylix*/src/**' \
             ':!kylix-test-util')
           families=
@@ -118,6 +118,10 @@ jobs:
           # Extends Cargo.lock offline, so only versions pinned by the fetched lockfiles can enter.
           for rev in base candidate; do
             (cd "$rev" && cargo metadata --offline --format-version 1 >/dev/null)
+            if git -C "$rev" diff --text Cargo.lock | grep -E '^-(version|checksum) '; then
+              echo "::error::Adding kylix-bench changed a locked library dependency in $rev"
+              exit 1
+            fi
           done
       - name: Compare the revisions on this runner
         env:
