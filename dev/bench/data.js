@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798634847172,
+  "lastUpdate": 1798636862838,
   "repoUrl": "https://github.com/crane-valley/kylix-cli",
   "entries": {
     "Benchmark (x86_64-linux)": [
@@ -20645,6 +20645,192 @@ window.BENCHMARK_DATA = {
             "name": "SLH-DSA-SHAKE-256f/verify",
             "value": 573406,
             "range": "± 2611",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "kiyoaki.tsurutani@gmail.com",
+            "name": "Kiyoaki Tsurutani",
+            "username": "kiyoaki"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cf824c45f20ca7957f649f80fd01c467d534bda1",
+          "message": "refactor: use the algorithm type of the library (#128)\n\nThe CLI had its own enum with the names, families and sizes of the 12\nparameter sets, a mapping to the library type, and four functions that\nfound the set of an old key by its size. The library type has these\nfacts now. The CLI keeps one table with what the library does not know:\nwhich sets it offers, their NIST level and the words in the help.\n\nThe table also decides what is supported. The library type has variants\nfor the SLH-DSA SHA2 sets, and another crate in the build can enable\nthem, so a key that names one is refused before any operation.\n\nThe typed keys, ciphertexts and signatures share no trait for their byte\nconversions. Two macros therefore stay as the only place that maps a set\nto its module. They return an error for other variants.\n\nkylix info now names PEM as the default for key files.",
+          "timestamp": "2026-12-30T22:14:41+09:00",
+          "tree_id": "bbc832eb632da650492bb48ca98d9ccd1894a7ac",
+          "url": "https://github.com/crane-valley/kylix-cli/commit/cf824c45f20ca7957f649f80fd01c467d534bda1"
+        },
+        "date": 1798636861648,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "ML-DSA-44/keygen",
+            "value": 8118,
+            "range": "± 107",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-44/sign",
+            "value": 10837,
+            "range": "± 266",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-44/verify",
+            "value": 7922,
+            "range": "± 145",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/keygen",
+            "value": 12741,
+            "range": "± 319",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/sign",
+            "value": 49974,
+            "range": "± 1231",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/verify",
+            "value": 11708,
+            "range": "± 251",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/keygen",
+            "value": 19227,
+            "range": "± 468",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/sign",
+            "value": 36191,
+            "range": "± 521",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/verify",
+            "value": 18031,
+            "range": "± 330",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/keygen",
+            "value": 3648,
+            "range": "± 63",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/encaps",
+            "value": 3337,
+            "range": "± 181",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/decaps",
+            "value": 3859,
+            "range": "± 142",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/keygen",
+            "value": 4906,
+            "range": "± 74",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/encaps",
+            "value": 5173,
+            "range": "± 64",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/decaps",
+            "value": 6107,
+            "range": "± 102",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/keygen",
+            "value": 6358,
+            "range": "± 132",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/encaps",
+            "value": 5767,
+            "range": "± 108",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/decaps",
+            "value": 8325,
+            "range": "± 338",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/keygen",
+            "value": 171050,
+            "range": "± 5476",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/sign",
+            "value": 4082553,
+            "range": "± 113855",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/verify",
+            "value": 355610,
+            "range": "± 14897",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/keygen",
+            "value": 303773,
+            "range": "± 20483",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/sign",
+            "value": 6442669,
+            "range": "± 112450",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/verify",
+            "value": 487722,
+            "range": "± 32938",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/keygen",
+            "value": 826525,
+            "range": "± 32088",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/sign",
+            "value": 13142179,
+            "range": "± 658607",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/verify",
+            "value": 436431,
+            "range": "± 28692",
             "unit": "ns/iter"
           }
         ]
