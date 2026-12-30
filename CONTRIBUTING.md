@@ -21,9 +21,10 @@ cargo test --workspace --all-features
 cargo run -p comment-check
 ```
 
-CI runs `cargo fmt --all --check` (instead of `cargo fmt --all`) and also fails a PR on the documentation, MSRV (`1.85.0`), `no_std`, and `wasm32` SIMD128 checks below, as well as tests at `opt-level` 0 and `z`, the `cargo audit` job, and the constant-time (dudect) gate (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
+CI runs `cargo fmt --all --check` (instead of `cargo fmt --all`) and also fails a PR on the AArch64 clippy, documentation, MSRV (`1.85.0`), `no_std`, and `wasm32` SIMD128 checks below, as well as tests at `opt-level` 0 and `z`, the `cargo audit` job, and the constant-time (dudect) gate (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
 
 ```sh
+cargo clippy --all-targets --all-features --target aarch64-unknown-linux-gnu -- -D warnings
 RUSTDOCFLAGS=-Dwarnings cargo doc --all-features --no-deps
 cargo +1.85.0 check --workspace --all-features --exclude kylix-test-util --locked
 cargo +1.85.0 check --manifest-path timing/Cargo.toml --locked
