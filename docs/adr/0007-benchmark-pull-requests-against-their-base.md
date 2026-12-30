@@ -57,8 +57,10 @@ Chosen option: 2, with a job that fails on the repeated measurement.
   lockfile, `.cargo/` or the workflow, runs all three.
 - SLH-DSA uses the SHAKE-128f, 192f and 256f sets. The s sets run the same
   code with other tree sizes and take about ten times longer to sign.
-- x86_64 Linux, arm64 Linux and arm64 macOS cover AVX2, NEON, and NEON with
-  the SHA-3 instructions.
+- x86_64 Linux covers AVX2 and, on most runners, AVX-512. Both arm64 runners
+  have the SHA-3 instructions, but only macOS enables them at compile time,
+  which the NEON hashing of ML-KEM and ML-DSA needs. SLH-DSA detects them at
+  run time.
 
 ### Verdict
 
@@ -95,8 +97,8 @@ slowdown on macOS in only two of those six runs.
 ## Consequences
 
 - Linux detects slowdowns from about 3%. macOS misses ones of 3% to 7%, so a
-  small regression limited to the SHA-3 instruction path can pass. A green
-  check does not prove that nothing became slower.
+  small regression limited to the SHA-3 code of ML-KEM or ML-DSA can pass. A
+  green check does not prove that nothing became slower.
 - All families take about 8 minutes on Linux and 21 on macOS, one family 5
   and 9. Linux took 28 minutes when 12 of 27 cases needed a recheck.
 - Pull request code runs in the same job as the comparison, and a pull

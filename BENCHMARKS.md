@@ -190,14 +190,32 @@ separate measurement.
 
 ## Comparison Benchmarks
 
+### Pull requests against their base
+
+The [benchmark workflow](.github/workflows/benchmarks.yml) runs on PRs to
+`main` that change library sources, a manifest, `Cargo.lock`, `.cargo/` or
+the workflow itself. It measures the PR and its base in alternation on the
+same runner, on x86_64 Linux, ARM64 Linux and ARM64 macOS. A PR that changes
+only algorithm crates measures those families; any other change measures
+ML-KEM, ML-DSA and SLH-DSA.
+
+The job summary lists every case. Judge a change by the recheck table, not
+by the first `Screen` value, which reaches +29% for identical code on macOS.
+A job fails when the whole recheck interval of a case is at least 3% slower.
+Slowdowns of 3% to 7% can pass on macOS, so read its intervals even when the
+job is green. The SLH-DSA `s` and SHA-2 sets and the prepared-key and
+multi-lane APIs are not measured.
+[ADR 0007](docs/adr/0007-benchmark-pull-requests-against-their-base.md)
+explains the rule and its measurements.
+
 ### ML-KEM pull request reports
 
 The [ML-KEM comparison workflow](.github/workflows/ml-kem-comparison.yml)
 runs on PRs to `main` that change `kylix-ml-kem/src/` or the workflow itself.
-Each Linux and macOS job summarizes the comparison with liboqs and the
-paired measurements against the PR base. For same-repository PRs, except
-Dependabot runs, a separate job posts one comment per OS once both
-comparisons succeed, with a link to the producing attempt.
+Each Linux and macOS job summarizes the comparison with liboqs. For
+same-repository PRs, except Dependabot runs, a separate job posts one
+comment per OS once both comparisons succeed, with a link to the producing
+attempt.
 
 If a comment is missing, rerun the appropriate `compare` job to post a
 fresh report for that OS. Rerunning only `comment` succeeds without
