@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798620920542,
+  "lastUpdate": 1798620923152,
   "repoUrl": "https://github.com/crane-valley/kylix-cli",
   "entries": {
     "Benchmark (x86_64-linux)": [
@@ -39805,6 +39805,192 @@ window.BENCHMARK_DATA = {
             "name": "SLH-DSA-SHAKE-256f/verify",
             "value": 4632543,
             "range": "± 2913",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "kiyoaki.tsurutani@gmail.com",
+            "name": "Kiyoaki Tsurutani",
+            "username": "kiyoaki"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bc138769301f2ce3be9d311f1b6d2abded8377bb",
+          "message": "fix: refuse to sign with an SLH-DSA key of another parameter set (#123)\n\nSLH-DSA sets of one security level (-s and -f, SHAKE and SHA2) have equal\nkey sizes and the key files do not name the set. Signing with the wrong\n--algo exited 0 and wrote a signature that nobody could verify.\n\nVerify every new SLH-DSA signature with the public key stored in the\nsigning key before encoding or writing it. On a mismatch, exit with code 1,\ncreate no output file and leave an existing one unchanged.\n\nChecking after signing was preferred over recomputing PK.root first. The\nlibrary has no public function for that, and for the -s sets it costs a\nwhole top-layer tree, against 1 to 3 ms for one verification. Verification\nalso covers the finished signature. ML-DSA needs no such check because its\nsets have different key sizes.\n\nkylix verify now names both sizes when a signature does not fit --algo.\nThe check itself, its position and its exit code are unchanged. The error\nfor a missing --algo asks for the set the key was generated for.",
+          "timestamp": "2026-12-30T17:48:45+09:00",
+          "tree_id": "78081ca6f875da210ff170314274d383dd34d6bb",
+          "url": "https://github.com/crane-valley/kylix-cli/commit/bc138769301f2ce3be9d311f1b6d2abded8377bb"
+        },
+        "date": 1798620922223,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "ML-DSA-44/keygen",
+            "value": 48834,
+            "range": "± 21",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-44/sign",
+            "value": 68751,
+            "range": "± 39",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-44/verify",
+            "value": 47853,
+            "range": "± 20",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/keygen",
+            "value": 83865,
+            "range": "± 38",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/sign",
+            "value": 301492,
+            "range": "± 133",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/verify",
+            "value": 80746,
+            "range": "± 26",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/keygen",
+            "value": 143470,
+            "range": "± 137",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/sign",
+            "value": 262470,
+            "range": "± 309",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/verify",
+            "value": 138702,
+            "range": "± 41",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/keygen",
+            "value": 12899,
+            "range": "± 5",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/encaps",
+            "value": 13991,
+            "range": "± 6",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/decaps",
+            "value": 19038,
+            "range": "± 19",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/keygen",
+            "value": 20794,
+            "range": "± 34",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/encaps",
+            "value": 23468,
+            "range": "± 7",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/decaps",
+            "value": 30505,
+            "range": "± 15",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/keygen",
+            "value": 33385,
+            "range": "± 31",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/encaps",
+            "value": 36155,
+            "range": "± 113",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/decaps",
+            "value": 46318,
+            "range": "± 17",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/keygen",
+            "value": 1356581,
+            "range": "± 2791",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/sign",
+            "value": 31727412,
+            "range": "± 42467",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/verify",
+            "value": 1917297,
+            "range": "± 1849",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/keygen",
+            "value": 2027033,
+            "range": "± 1051",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/sign",
+            "value": 52446607,
+            "range": "± 34054",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/verify",
+            "value": 2870402,
+            "range": "± 2991",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/keygen",
+            "value": 5462286,
+            "range": "± 2550",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/sign",
+            "value": 109771698,
+            "range": "± 131434",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/verify",
+            "value": 2874350,
+            "range": "± 1006",
             "unit": "ns/iter"
           }
         ]
