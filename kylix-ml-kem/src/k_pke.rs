@@ -127,7 +127,7 @@ fn sample_inputs<const K: usize, const ETA1: usize, const ETA2: usize>(
 /// 4. Compute t = As + e in NTT domain
 /// 5. ek_pke = encode(t) || rho
 /// 6. dk_pke = encode(s)
-pub fn k_pke_keygen<const K: usize, const ETA1: usize>(
+pub(crate) fn k_pke_keygen<const K: usize, const ETA1: usize>(
     d: &[u8; 32],
     ek_pke: &mut [u8],
     dk_pke: &mut [u8],
@@ -181,7 +181,12 @@ pub(crate) struct CiphertextMut<'a> {
 }
 
 impl<'a> CiphertextMut<'a> {
-    pub(crate) fn split<const K: usize, const DU: usize>(c: &'a mut [u8]) -> Self {
+    pub(crate) fn split<const K: usize, const DU: usize, const DV: usize>(c: &'a mut [u8]) -> Self {
+        assert_eq!(
+            c.len(),
+            32 * (K * DU + DV),
+            "wrong K-PKE destination length"
+        );
         let (c1, c2) = c.split_at_mut(K * 32 * DU);
         Self { c1, c2 }
     }
@@ -213,7 +218,7 @@ impl<'a> CiphertextMut<'a> {
 /// 6. c1 = Compress_du(u), c2 = Compress_dv(v)
 /// 7. return c1 || c2
 #[allow(clippy::expect_used)] // rho slice is exactly 32 bytes by ek_pke layout
-pub fn k_pke_encrypt<
+pub(crate) fn k_pke_encrypt<
     const K: usize,
     const ETA1: usize,
     const ETA2: usize,
@@ -349,7 +354,7 @@ fn encrypt_sampled<const K: usize, const DU: usize, const DV: usize>(
 /// 4. s = decode(dk_pke)
 /// 5. w = v - NTT^-1(s^T * NTT(u))
 /// 6. m = Compress_1(w)
-pub fn k_pke_decrypt<const K: usize, const DU: usize, const DV: usize>(
+pub(crate) fn k_pke_decrypt<const K: usize, const DU: usize, const DV: usize>(
     dk_pke: &[u8],
     c: &[u8],
     m: &mut [u8; 32],
@@ -419,8 +424,20 @@ mod tests {
         r: &[u8; 32],
     ) -> Vec<u8> {
         let mut ct = vec![0u8; 32 * (K * DU + DV)];
-        k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(ek, m, r, CiphertextMut::split::<K, DU>(&mut ct));
+        k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(
+            ek,
+            m,
+            r,
+            CiphertextMut::split::<K, DU, DV>(&mut ct),
+        );
         ct
+    }
+
+    #[test]
+    #[should_panic(expected = "wrong K-PKE destination length")]
+    fn disallow_unused_ciphertext_suffix() {
+        let mut oversized = [0; 32 * (K512 * DU_512 + DV_512) + 1];
+        CiphertextMut::split::<K512, DU_512, DV_512>(&mut oversized);
     }
 
     // Test with ML-KEM-512 parameters

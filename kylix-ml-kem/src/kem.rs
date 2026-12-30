@@ -211,7 +211,7 @@ fn encaps_core<
     shared_secret.copy_from_slice(k);
 
     // 3. c = K-PKE.Encrypt(ek, m, r)
-    encrypt::<K, ETA1, ETA2, DU, DV>(ek, matrix, m, r, CiphertextMut::split::<K, DU>(c));
+    encrypt::<K, ETA1, ETA2, DU, DV>(ek, matrix, m, r, CiphertextMut::split::<K, DU, DV>(c));
 }
 
 /// ML-KEM Decapsulation (FIPS 203 Algorithm 18).
@@ -368,7 +368,9 @@ impl<const K: usize, const DU: usize, const DV: usize> Reencrypted<K, DU, DV> {
     }
 
     fn matches(&self, c: &[u8]) -> Choice {
-        let (c1, c2) = c.split_at(K * 32 * DU);
+        let Some((c1, c2)) = c.split_at_checked(K * 32 * DU) else {
+            return Choice::from(0);
+        };
         words_equal(c1, self.c1.as_flattened().as_flattened())
             & words_equal(c2, self.c2.as_flattened())
     }
@@ -387,8 +389,10 @@ impl<const K: usize, const DU: usize, const DV: usize> Drop for Reencrypted<K, D
 #[allow(clippy::expect_used)] // chunks_exact yields full words.
 #[inline]
 fn words_equal(a: &[u8], b: &[u8]) -> Choice {
-    debug_assert_eq!(a.len(), b.len());
-    debug_assert_eq!(a.len() % 8, 0);
+    // Lengths are public. Never let zip or chunks_exact discard a suffix.
+    if a.len() != b.len() || a.len() % 8 != 0 {
+        return Choice::from(0);
+    }
     let mut equal = Choice::from(1);
     for (x, y) in a.chunks_exact(8).zip(b.chunks_exact(8)) {
         let x = u64::from_le_bytes(x.try_into().expect("eight-byte chunk"));
@@ -463,6 +467,13 @@ mod tests {
     const DV_1024: usize = 5;
 
     #[test]
+    fn word_comparison_rejects_partial_and_extra_words() {
+        assert!(!bool::from(words_equal(&[0; 9], &[0; 9])));
+        assert!(!bool::from(words_equal(&[0; 8], &[0; 16])));
+        assert!(!bool::from(words_equal(&[0; 16], &[0; 8])));
+    }
+
+    #[test]
     fn reencryption_comparison_covers_every_byte() {
         fn check<const K: usize, const DU: usize, const DV: usize>() {
             let mut reencrypted = Reencrypted::<K, DU, DV> {
@@ -476,6 +487,11 @@ mod tests {
             c[..K * 32 * DU].fill(0x5a);
             c[K * 32 * DU..].fill(0xa5);
             assert!(bool::from(reencrypted.matches(&c)));
+            assert!(!bool::from(reencrypted.matches(&[])));
+            assert!(!bool::from(reencrypted.matches(&c[..c.len() - 1])));
+            c.push(0);
+            assert!(!bool::from(reencrypted.matches(&c)));
+            c.pop();
             for i in 0..c.len() {
                 c[i] ^= 1;
                 assert!(!bool::from(reencrypted.matches(&c)), "offset {i}");
