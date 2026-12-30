@@ -1,0 +1,74 @@
+name: SIMD tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'kylix*/**'
+      - '!kylix*/fuzz/**'
+      - '!**/*.md'
+      - '.github/scripts/cpu_features.rs'
+      - '.github/workflows/simd-tests.yml'
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -Dwarnings
+  KYLIX_REQUIRE_ACVP: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simd-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: x86_64-linux
+            os: ubuntu-latest
+          - platform: arm64-linux
+            os: ubuntu-24.04-arm
+          - platform: arm64-macos
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Show the CPU and the backends that the library detects
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            LC_ALL=C lscpu | grep -E '^(Model name|Flags)' || true
+          else
+            sysctl machdep.cpu.brand_string hw.optional.AdvSIMD hw.optional.arm.FEAT_SHA3 || true
+          fi
+          mkdir -p kylix-core/examples
+          cp .github/scripts/cpu_features.rs kylix-core/examples/
+          cargo run --locked -p kylix-core --all-features --example cpu_features |
+            tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/backends"
+          if grep -q '^- AVX-512.*: no$' "$RUNNER_TEMP/backends"; then
+            echo "::warning::Not all AVX-512 code was tested: this runner lacks the features. Rerun the job to get another CPU."
+          fi
+      - name: Test all crates on this CPU
+        run: cargo test --locked --workspace --all-features
+      - name: Build SLH-DSA for AArch64 without NEON
+        if: matrix.platform == 'arm64-linux'
+        run: |
+          rustup target add aarch64-unknown-none-softfloat
+          cargo build --locked -p kylix-slh-dsa --no-default-features \
+            --features simd,slh-dsa-shake-128f --target aarch64-unknown-none-softfloat
