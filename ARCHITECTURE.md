@@ -363,6 +363,10 @@ panic = "abort"
   `finish` methods keep the message representative internal. The `Signer`
   methods reuse the same incremental hash with one update. Expanded
   verification uses the previously computed key hash and matrix.
+- `SigningKey::prepare` borrows the signing key and retains only the public
+  matrix derived from its rho field (FIPS 204 §3.6.3) in a box. Both signing paths
+  finish hashing the message before unpacking secret polynomials. The
+  rejection loop, masks and scratch buffers belong to a single signature.
 - WASM-SIMD128 is implemented for pointwise multiplication only
 
 ### SLH-DSA (FIPS 205)

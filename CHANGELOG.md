@@ -22,6 +22,9 @@ previously published 0.4.x crates have since been removed from crates.io.
 
 ### Added
 
+- ML-DSA signing keys support `prepare()` for repeated one-shot or streaming
+  signatures. The prepared key borrows the original and caches only the public
+  matrix. The signature encoding and deterministic signing policy are unchanged.
 - ML-KEM keys support `prepare()` for repeated encapsulation or decapsulation
   with a borrowed key and a cached public matrix. The one-shot APIs are unchanged.
 - SLH-DSA exposes `WotsHash` and a provided `HashSuite::wots_hash` method.
