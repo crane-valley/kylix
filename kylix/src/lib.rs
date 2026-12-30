@@ -46,6 +46,9 @@
 //! - `slh-dsa` (default): enable SHAKE-based SLH-DSA variants
 //! - `slh-dsa-sha2`: enable SHA2-based SLH-DSA variants; combine with
 //!   `slh-dsa` to get both families
+//! - `keys`: enable the `keys` module, which reads and writes standard key files
+//!   (SubjectPublicKeyInfo and PKCS#8, DER and PEM) of the enabled families.
+//!   Needs an allocator.
 //!
 //! ## Choosing An Algorithm
 //!
@@ -120,6 +123,28 @@
 #![deny(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
+
+#[cfg(all(
+    feature = "keys",
+    any(
+        feature = "ml-kem",
+        feature = "ml-dsa",
+        feature = "slh-dsa",
+        feature = "slh-dsa-sha2"
+    )
+))]
+extern crate alloc;
+
+#[cfg(all(
+    feature = "keys",
+    any(
+        feature = "ml-kem",
+        feature = "ml-dsa",
+        feature = "slh-dsa",
+        feature = "slh-dsa-sha2"
+    )
+))]
+pub mod keys;
 
 pub use kylix_core::{Error, Result};
 
