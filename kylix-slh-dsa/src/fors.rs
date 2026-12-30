@@ -4,12 +4,14 @@
 //! It uses k trees of height a, providing k*a bits of security against
 //! message-dependent attacks.
 //!
-//! FIPS 205, Algorithms 15-17.
+//! FIPS 205, Algorithms 14-17.
 
 use crate::address::{Address, AdrsType};
-use crate::hash::{HashSuite, MAX_N};
+use crate::hash::{HashSuite, SeededHash, MAX_N};
 use crate::utils::base_2b;
-use zeroize::Zeroize;
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+use zeroize::{Zeroize, Zeroizing};
 
 #[cfg(all(test, not(feature = "std")))]
 use alloc::vec;
@@ -19,97 +21,88 @@ use alloc::vec::Vec;
 /// Maximum number of FORS roots across all supported parameter sets.
 const MAX_FORS_TREES: usize = 35;
 
-/// Compute a FORS tree node directly into a caller-provided buffer.
-///
-/// FIPS 205, Algorithm 16: fors_node(SK.seed, i, z, PK.seed, ADRS)
-///
-/// Writes the node value into `out` using stack buffers for recursive children.
-///
-/// # Arguments
-/// * `out` - Output buffer (must be exactly n bytes)
-/// * `sk_seed` - Secret seed
-/// * `tree_idx` - Which FORS tree (0 to k-1)
-/// * `i` - Node index at height z within this tree
-/// * `z` - Height in the tree (0 = leaf level)
-/// * `pk_seed` - Public seed
-/// * `adrs` - Address (will be modified during computation)
-/// * `t` - Number of leaves per tree (2^a)
-///
-/// # Panics
-/// Panics if `out` is not exactly `N` bytes.
-pub(crate) fn fors_tree_node_to<H: HashSuite>(
+/// FIPS 205, Algorithm 14. Both the revealed element and the private
+/// inputs to F use the same global leaf index and FORS_PRF domain.
+fn fors_sk_gen_to(
     out: &mut [u8],
     sk_seed: &[u8],
-    tree_idx: u32,
-    i: u32,
-    z: u32,
+    index: u32,
+    adrs: &Address,
+    hash: &impl SeededHash,
+) {
+    let mut sk_adrs = adrs.with_type(AdrsType::ForsPrf);
+    sk_adrs.set_tree_index(index);
+    hash.prf_to(out, sk_seed, &sk_adrs);
+}
+
+/// FIPS 205, Algorithm 15. The node index spans all trees at this height.
+fn fors_tree_node_to<H: HashSuite>(
+    out: &mut [u8],
+    sk_seed: &[u8],
+    index: u32,
+    height: u32,
     pk_seed: &[u8],
-    adrs: &mut Address,
-    t: u32,
+    adrs: &Address,
+    hash: &impl SeededHash,
 ) {
     let n = H::N;
     debug_assert_eq!(out.len(), n);
+    let mut node = adrs.with_type(AdrsType::ForsTree);
+    node.set_tree_height(height);
+    node.set_tree_index(index);
 
-    if z == 0 {
-        // Leaf node: hash of secret key element
-        let global_idx = tree_idx * t + i;
-
-        let mut sk_adrs = adrs.with_type(AdrsType::ForsPrf);
-        sk_adrs.set_tree_height(0);
-        sk_adrs.set_tree_index(global_idx);
-
-        // PRF into stack buffer, then F into out
-        let mut sk_buf = [0u8; MAX_N];
-        H::prf_to(&mut sk_buf[..n], pk_seed, sk_seed, &sk_adrs);
-
-        adrs.set_type(AdrsType::ForsTree);
-        adrs.set_tree_height(0);
-        adrs.set_tree_index(global_idx);
-        H::f_to(out, pk_seed, adrs, &sk_buf[..n]);
-
-        sk_buf.zeroize();
+    if height == 0 {
+        let mut sk = Zeroizing::new([0u8; MAX_N]);
+        fors_sk_gen_to(&mut sk[..n], sk_seed, index, adrs, hash);
+        hash.f_to(out, &node, &sk[..n]);
     } else {
-        // Internal node: hash of children using stack buffers
         let mut left = [0u8; MAX_N];
         let mut right = [0u8; MAX_N];
-
         fors_tree_node_to::<H>(
             &mut left[..n],
             sk_seed,
-            tree_idx,
-            2 * i,
-            z - 1,
+            2 * index,
+            height - 1,
             pk_seed,
             adrs,
-            t,
+            hash,
         );
         fors_tree_node_to::<H>(
             &mut right[..n],
             sk_seed,
-            tree_idx,
-            2 * i + 1,
-            z - 1,
+            2 * index + 1,
+            height - 1,
             pk_seed,
             adrs,
-            t,
+            hash,
         );
-
-        // Global index for this internal node
-        let nodes_at_level = t >> z;
-        let global_idx = tree_idx * nodes_at_level + i;
-
-        adrs.set_type(AdrsType::ForsTree);
-        adrs.set_tree_height(z);
-        adrs.set_tree_index(global_idx);
-        H::h_to(out, pk_seed, adrs, &left[..n], &right[..n]);
+        H::h_to(out, pk_seed, &node, &left[..n], &right[..n]);
         left.zeroize();
         right.zeroize();
     }
 }
 
+/// Write one revealed element and its authentication path. Constructing
+/// the hash here also keeps a custom suite's state local to each worker.
+fn sign_tree_to<H: HashSuite>(
+    out: &mut [u8],
+    leaf: u32,
+    sk_seed: &[u8],
+    pk_seed: &[u8],
+    adrs: &Address,
+) {
+    let hash = H::fors_hash(pk_seed);
+    let (element, auth) = out.split_at_mut(H::N);
+    fors_sk_gen_to(element, sk_seed, leaf, adrs, &hash);
+    for (height, sibling) in auth.chunks_exact_mut(H::N).enumerate() {
+        let index = (leaf >> height) ^ 1;
+        fors_tree_node_to::<H>(sibling, sk_seed, index, height as u32, pk_seed, adrs, &hash);
+    }
+}
+
 /// Generate a FORS signature into a pre-allocated buffer.
 ///
-/// FIPS 205, Algorithm 17: fors_sign(md, SK.seed, PK.seed, ADRS)
+/// FIPS 205, Algorithm 16: fors_sign(md, SK.seed, PK.seed, ADRS)
 ///
 /// Signs a message digest using FORS, writing the result directly
 /// into the provided output buffer.
@@ -119,64 +112,39 @@ pub(crate) fn fors_tree_node_to<H: HashSuite>(
 /// * `md` - Message digest (determines which leaves to reveal)
 /// * `sk_seed` - Secret seed
 /// * `pk_seed` - Public seed
-/// * `adrs` - Address (will be modified during computation)
+/// * `adrs` - Base address of the forest
 /// * `k` - Number of FORS trees
 /// * `a` - Height of each FORS tree
 ///
 /// # Panics
 /// Panics if `out` is not exactly `k * (1 + a) * n` bytes.
-// With the `parallel` feature the signing path calls `fors_sign_parallel_to`
-// instead, leaving this reachable only from tests.
-#[cfg_attr(feature = "parallel", allow(dead_code))]
-pub fn fors_sign_to<H: HashSuite>(
+pub(crate) fn fors_sign_to<H: HashSuite>(
     out: &mut [u8],
     md: &[u8],
     sk_seed: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
     k: usize,
     a: usize,
 ) {
-    let n = H::N;
-    let t = 1u32 << a;
-    let chunk_size = n + a * n; // Per-tree signature size
-    debug_assert_eq!(out.len(), k * chunk_size);
-
-    // Extract k indices from message digest, each a bits
+    let chunk_size = (1 + a) * H::N;
+    assert_eq!(out.len(), k * chunk_size);
     let indices = base_2b(md, a, k);
 
-    for i in 0..k {
-        let idx = indices[i];
-        let tree_idx = i as u32;
-        let global_leaf_idx = tree_idx * t + idx;
-        let tree_out = &mut out[i * chunk_size..(i + 1) * chunk_size];
+    #[cfg(feature = "parallel")]
+    let trees = out.par_chunks_exact_mut(chunk_size);
+    #[cfg(not(feature = "parallel"))]
+    let trees = out.chunks_exact_mut(chunk_size);
 
-        // Generate secret key element directly into output
-        let mut sk_adrs = adrs.with_type(AdrsType::ForsPrf);
-        sk_adrs.set_tree_height(0);
-        sk_adrs.set_tree_index(global_leaf_idx);
-        H::prf_to(&mut tree_out[..n], pk_seed, sk_seed, &sk_adrs);
-
-        // Compute authentication path
-        for j in 0..a {
-            let sibling_in_tree = (idx >> j) ^ 1;
-            fors_tree_node_to::<H>(
-                &mut tree_out[n + j * n..n + (j + 1) * n],
-                sk_seed,
-                tree_idx,
-                sibling_in_tree,
-                j as u32,
-                pk_seed,
-                adrs,
-                t,
-            );
-        }
-    }
+    trees.enumerate().for_each(|(i, tree)| {
+        let leaf = ((i as u32) << a) + indices[i];
+        sign_tree_to::<H>(tree, leaf, sk_seed, pk_seed, adrs);
+    });
 }
 
 /// Generate a FORS signature.
 ///
-/// FIPS 205, Algorithm 17: fors_sign(md, SK.seed, PK.seed, ADRS)
+/// FIPS 205, Algorithm 16: fors_sign(md, SK.seed, PK.seed, ADRS)
 ///
 /// Signs a message digest using FORS.
 ///
@@ -184,7 +152,7 @@ pub fn fors_sign_to<H: HashSuite>(
 /// * `md` - Message digest (determines which leaves to reveal)
 /// * `sk_seed` - Secret seed
 /// * `pk_seed` - Public seed
-/// * `adrs` - Address (will be modified during computation)
+/// * `adrs` - Base address of the forest
 /// * `k` - Number of FORS trees
 /// * `a` - Height of each FORS tree
 ///
@@ -195,7 +163,7 @@ pub fn fors_sign<H: HashSuite>(
     md: &[u8],
     sk_seed: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
     k: usize,
     a: usize,
 ) -> Vec<u8> {
@@ -316,7 +284,6 @@ pub fn fors_pk_from_sig_to<H: HashSuite>(
 mod tests {
     use super::*;
     use crate::hash_shake::Shake128Hash;
-    use zeroize::Zeroizing;
 
     const N: usize = 16;
     const K: usize = 4; // Small for testing
@@ -331,43 +298,25 @@ mod tests {
         H::prf(pk_seed, sk_seed, adrs)
     }
 
-    /// Test helper: Vec-returning wrapper around fors_tree_node_to.
-    fn fors_tree_node<H: HashSuite>(
-        sk_seed: &[u8],
-        tree_idx: u32,
-        i: u32,
-        z: u32,
-        pk_seed: &[u8],
-        adrs: &mut Address,
-        t: u32,
-    ) -> Vec<u8> {
-        let n = H::N;
-        let mut out = vec![0u8; n];
-        fors_tree_node_to::<H>(&mut out, sk_seed, tree_idx, i, z, pk_seed, adrs, t);
-        out
-    }
-
     /// Test helper: compute FORS public key from secret seed.
     fn fors_pk_gen<H: HashSuite>(
         sk_seed: &[u8],
         pk_seed: &[u8],
-        adrs: &mut Address,
+        adrs: &Address,
         k: usize,
         a: usize,
     ) -> Vec<u8> {
         let n = H::N;
-        let t = 1u32 << a;
         let mut roots = vec![0u8; k * n];
-        for i in 0..k {
+        for (i, root) in roots.chunks_exact_mut(n).enumerate() {
             fors_tree_node_to::<H>(
-                &mut roots[i * n..(i + 1) * n],
+                root,
                 sk_seed,
                 i as u32,
-                0,
                 a as u32,
                 pk_seed,
                 adrs,
-                t,
+                &H::fors_hash(pk_seed),
             );
         }
         let fors_pk_adrs = adrs.with_type(AdrsType::ForsPk);
@@ -404,22 +353,103 @@ mod tests {
     fn test_fors_tree_node_leaf() {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
-        let mut adrs = Address::fors_tree(0, 0, 0, 0, 0);
-        let t = 1u32 << A;
-
-        let leaf = fors_tree_node::<Shake128Hash>(&sk_seed, 0, 0, 0, &pk_seed, &mut adrs, t);
-        assert_eq!(leaf.len(), N);
+        let adrs = Address::fors_tree(1, 2, 3, 4, 5);
+        let mut leaf = [0u8; N];
+        fors_tree_node_to::<Shake128Hash>(
+            &mut leaf,
+            &sk_seed,
+            17,
+            0,
+            &pk_seed,
+            &adrs,
+            &Shake128Hash::fors_hash(&pk_seed),
+        );
+        let sk = Shake128Hash::prf(&pk_seed, &sk_seed, &Address::fors_prf(1, 2, 3, 0, 17));
+        assert_eq!(
+            leaf.as_slice(),
+            Shake128Hash::f(&pk_seed, &Address::fors_tree(1, 2, 3, 0, 17), &sk)
+        );
     }
 
     #[test]
     fn test_fors_tree_node_root() {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
-        let mut adrs = Address::fors_tree(0, 0, 0, 0, 0);
-        let t = 1u32 << A;
+        let adrs = Address::fors_tree(1, 2, 3, 4, 5);
+        let mut root = [0u8; N];
+        fors_tree_node_to::<Shake128Hash>(
+            &mut root,
+            &sk_seed,
+            3,
+            1,
+            &pk_seed,
+            &adrs,
+            &Shake128Hash::fors_hash(&pk_seed),
+        );
+        let leaf = |i| {
+            let sk = Shake128Hash::prf(&pk_seed, &sk_seed, &Address::fors_prf(1, 2, 3, 0, i));
+            Shake128Hash::f(&pk_seed, &Address::fors_tree(1, 2, 3, 0, i), &sk)
+        };
+        assert_eq!(
+            root.as_slice(),
+            Shake128Hash::h(
+                &pk_seed,
+                &Address::fors_tree(1, 2, 3, 1, 3),
+                &leaf(6),
+                &leaf(7)
+            ),
+        );
+    }
 
-        let root = fors_tree_node::<Shake128Hash>(&sk_seed, 0, 0, A as u32, &pk_seed, &mut adrs, t);
-        assert_eq!(root.len(), N);
+    #[test]
+    fn fors_does_not_call_custom_wots_hash() {
+        use core::sync::atomic::{AtomicUsize, Ordering};
+        static WOTS_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+        struct CustomSuite(core::marker::PhantomData<core::cell::Cell<()>>);
+
+        impl HashSuite for CustomSuite {
+            const N: usize = Shake128Hash::N;
+
+            fn wots_hash(pk_seed: &[u8]) -> impl crate::WotsHash {
+                WOTS_CALLS.fetch_add(1, Ordering::Relaxed);
+                Shake128Hash::wots_hash(pk_seed)
+            }
+
+            fn f_to(out: &mut [u8], seed: &[u8], adrs: &Address, m: &[u8]) {
+                Shake128Hash::f_to(out, seed, adrs, m);
+            }
+
+            fn h_to(out: &mut [u8], seed: &[u8], adrs: &Address, left: &[u8], right: &[u8]) {
+                Shake128Hash::h_to(out, seed, adrs, left, right);
+            }
+
+            fn prf_to(out: &mut [u8], seed: &[u8], sk_seed: &[u8], adrs: &Address) {
+                Shake128Hash::prf_to(out, seed, sk_seed, adrs);
+            }
+
+            fn t_l_to(_: &mut [u8], _: &[u8], _: &Address, _: &[u8]) {
+                unreachable!()
+            }
+
+            fn prf_msg_to(_: &mut [u8], _: &[u8], _: &[u8], _: &[u8]) {
+                unreachable!()
+            }
+
+            fn h_msg_to(_: &mut [u8], _: &[u8], _: &[u8], _: &[u8], _: &[u8]) {
+                unreachable!()
+            }
+        }
+
+        let adrs = Address::fors_tree(1, 2, 3, 0, 0);
+        let md = [0x55u8; 8];
+        let sk = [1; N];
+        let pk = [2; N];
+        assert_eq!(
+            fors_sign::<CustomSuite>(&md, &sk, &pk, &adrs, K, A),
+            fors_sign::<Shake128Hash>(&md, &sk, &pk, &adrs, K, A)
+        );
+        assert_eq!(WOTS_CALLS.load(Ordering::Relaxed), 0);
     }
 
     #[test]
@@ -427,9 +457,9 @@ mod tests {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
         let md = [0u8; 8]; // Enough for K * A bits
-        let mut adrs = Address::fors_tree(0, 0, 0, 0, 0);
+        let adrs = Address::fors_tree(0, 0, 0, 0, 0);
 
-        let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &mut adrs, K, A);
+        let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &adrs, K, A);
 
         // Expected size: K * (N + A * N) = K * N * (1 + A)
         assert_eq!(sig.len(), K * N * (1 + A));
@@ -442,12 +472,12 @@ mod tests {
         let md = [0x55u8; 8]; // Some arbitrary digest
 
         // Compute expected public key
-        let mut pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
-        let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &mut pk_adrs, K, A);
+        let pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+        let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &pk_adrs, K, A);
 
         // Sign
-        let mut sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
-        let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &mut sign_adrs, K, A);
+        let sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+        let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &sign_adrs, K, A);
 
         // Verify
         let mut verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
@@ -463,14 +493,14 @@ mod tests {
         let pk_seed = [2u8; N];
 
         // Compute expected pk
-        let mut pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
-        let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &mut pk_adrs, K, A);
+        let pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+        let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &pk_adrs, K, A);
 
         // Test with multiple different message digests
         for byte in 0..=255u8 {
             let md = [byte; 8];
-            let mut sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
-            let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &mut sign_adrs, K, A);
+            let sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+            let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &sign_adrs, K, A);
 
             let mut verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
             let recovered_pk =
@@ -488,12 +518,12 @@ mod tests {
         let wrong_md = [0xAAu8; 8];
 
         // Compute expected pk
-        let mut pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
-        let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &mut pk_adrs, K, A);
+        let pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+        let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &pk_adrs, K, A);
 
         // Sign with correct md
-        let mut sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
-        let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &mut sign_adrs, K, A);
+        let sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+        let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &sign_adrs, K, A);
 
         // Verify with wrong md
         let mut verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);

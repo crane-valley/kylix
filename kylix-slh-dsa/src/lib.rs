@@ -106,10 +106,6 @@ mod hypertree;
 mod wots;
 mod xmss;
 
-// Parallel implementations (requires rayon)
-#[cfg(feature = "parallel")]
-mod parallel;
-
 /// Low-level SLH-DSA signing algorithms, kept public only for ACVP vectors and
 /// timing harnesses that need deterministic entry points.
 ///
@@ -149,7 +145,7 @@ pub mod slh_dsa_sha2_256s;
 
 // Public exports
 pub use address::{Address, AdrsType};
-pub use hash::{HashSuite, WotsHash};
+pub use hash::{HashSuite, SeededHash, WotsHash};
 #[cfg(feature = "any-sha2-variant")]
 pub use hash_sha2::{Sha2_128Hash, Sha2_192Hash, Sha2_256Hash};
 pub use hash_shake::{Shake128Hash, Shake192Hash, Shake256Hash};
