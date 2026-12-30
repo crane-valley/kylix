@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798652674696,
+  "lastUpdate": 1798652677494,
   "repoUrl": "https://github.com/crane-valley/kylix",
   "entries": {
     "Benchmark (x86_64-linux)": [
@@ -63615,6 +63615,192 @@ window.BENCHMARK_DATA = {
             "name": "SLH-DSA-SHAKE-256f/verify",
             "value": 1110314,
             "range": "± 116916",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "kiyoaki.tsurutani@gmail.com",
+            "name": "Kiyoaki Tsurutani",
+            "username": "kiyoaki"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ee90042f754e930de16c56c6bab682531130595b",
+          "message": "ci: stop fetching the old CLI repository (#306)\n\nThe benchmark comparison uses the kylix-bench member of both revisions and the scripts of this repository. The ML-KEM comparison workflow repeats External Tools and SIMD tests, so remove it. Make serde_json an optional dependency of the bench feature.",
+          "timestamp": "2026-12-31T02:37:47+09:00",
+          "tree_id": "3d5b4f957612eeba379a3e09285447e7e8971236",
+          "url": "https://github.com/crane-valley/kylix/commit/ee90042f754e930de16c56c6bab682531130595b"
+        },
+        "date": 1798652676920,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "ML-DSA-44/keygen",
+            "value": 25010,
+            "range": "± 5457",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-44/sign",
+            "value": 27299,
+            "range": "± 4545",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-44/verify",
+            "value": 18436,
+            "range": "± 2092",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/keygen",
+            "value": 29790,
+            "range": "± 4416",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/sign",
+            "value": 124238,
+            "range": "± 20779",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-65/verify",
+            "value": 34770,
+            "range": "± 5597",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/keygen",
+            "value": 78236,
+            "range": "± 14310",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/sign",
+            "value": 150467,
+            "range": "± 40515",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-DSA-87/verify",
+            "value": 76373,
+            "range": "± 29156",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/keygen",
+            "value": 8842,
+            "range": "± 1494",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/encaps",
+            "value": 8069,
+            "range": "± 1473",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-512/decaps",
+            "value": 10206,
+            "range": "± 2732",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/keygen",
+            "value": 13705,
+            "range": "± 3183",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/encaps",
+            "value": 13141,
+            "range": "± 3003",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-768/decaps",
+            "value": 15102,
+            "range": "± 2902",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/keygen",
+            "value": 17805,
+            "range": "± 3199",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/encaps",
+            "value": 15110,
+            "range": "± 2214",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "ML-KEM-1024/decaps",
+            "value": 21302,
+            "range": "± 3769",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/keygen",
+            "value": 496412,
+            "range": "± 905775",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/sign",
+            "value": 11843704,
+            "range": "± 1634355",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-128f/verify",
+            "value": 987058,
+            "range": "± 263979",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/keygen",
+            "value": 714937,
+            "range": "± 143056",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/sign",
+            "value": 18292506,
+            "range": "± 1781225",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-192f/verify",
+            "value": 994096,
+            "range": "± 80603",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/keygen",
+            "value": 1809958,
+            "range": "± 149781",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/sign",
+            "value": 37366541,
+            "range": "± 2920509",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "SLH-DSA-SHAKE-256f/verify",
+            "value": 1209802,
+            "range": "± 306477",
             "unit": "ns/iter"
           }
         ]
