@@ -128,13 +128,15 @@ targets row) are tracked in the sections above, not here.
 - Evaluate public seed reuse in SLH-DSA SHA2 tree hashes (H). WOTS+ and
   FORS signing already reuse the public SHA-256 prefix for F and PRF.
 - ML-KEM SIMD lane utilization in basemul
-- Validate-at-import key types: `from_bytes` checks only the length today, so ML-KEM encaps checks the encapsulation-key coefficients and decaps checks the embedded H(ek) and ek coefficients on every call. Validating keys at import would let these per-call checks be dropped
+- Validate-at-import key types: `from_bytes` checks only the length today, so ML-KEM encaps checks the encapsulation-key coefficients and decaps checks the embedded H(ek) and ek coefficients on every call. Validating keys at import would let these per-call checks be dropped. `kylix_pqc::keys` checks keys at import, but the typed keys it converts to do not record that
 
 ### CI
 
 - Miri and sanitizers for the SIMD code
 - Disassembly check for division instructions on secret paths
 - Root cargo commands run without `--locked`
+- The no_std job does not build `kylix-pqc` with the `keys` feature, and
+  `.github/dependabot.yml` does not list `/kylix/fuzz`
 - The dudect gate cannot reliably catch very small leaks
 - `timing/dudect-gate.sh` shell hardening (P3): `mktemp` / `trap` ordering
 

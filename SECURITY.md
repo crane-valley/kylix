@@ -58,13 +58,13 @@ By default `FUZZ_CRASH_AGE_RECIPIENT` is unset, so no reproducer is kept and a f
 
 2. Set the public key (`age1...`) as the Actions repository variable `FUZZ_CRASH_AGE_RECIPIENT`.
 
-3. Download the `crash-...` artifact from the failed run (retained for 14 days), then decrypt and extract it (`<family>` is `ml-kem`, `ml-dsa`, or `slh-dsa`); the archive holds only what the run left: the fuzzer log (`kylix-fuzz-run.log`), the target's artifact path (`<target>`), or both:
+3. Download the `crash-...` artifact from the failed run (retained for 14 days), then decrypt and extract it (`<family>` is `ml-kem`, `ml-dsa`, `slh-dsa`, or `keys`); the archive holds only what the run left: the fuzzer log (`kylix-fuzz-run.log`), the target's artifact path (`<target>`), or both:
 
    ```bash
    age -d -i key.txt crash-<family>-<target>.tar.age | tar -xf -
    ```
 
-4. Reproduce from the crate directory (`kylix-ml-kem`, `kylix-ml-dsa`, or `kylix-slh-dsa`):
+4. Reproduce from the crate directory (`kylix-ml-kem`, `kylix-ml-dsa`, `kylix-slh-dsa`, or `kylix` for `keys`):
 
    ```bash
    cargo +nightly fuzz run <target> <file>

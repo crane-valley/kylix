@@ -11,6 +11,7 @@ keywords.workspace = true
 description = "Post-quantum cryptography library implementing NIST FIPS standards"
 readme = "../README.md"
 publish = false
+exclude = ["tests/"]
 
 [features]
 default = ["std", "simd", "ml-kem", "ml-dsa", "slh-dsa"]

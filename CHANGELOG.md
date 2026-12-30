@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `kylix-pqc` reads and writes standard key files with the new `keys` feature,
+  which is off by default. `keys::PublicKey` and `keys::PrivateKey` cover
+  SubjectPublicKeyInfo and PKCS#8, as DER or PEM, for all ML-KEM, ML-DSA and
+  SLH-DSA parameter sets, and take the set from the object identifier.
+  ML-KEM and ML-DSA private keys are read as a seed, an expanded key, or both,
+  and written as the seed when it is known.
 - ML-KEM and ML-DSA have a `Seed` type and `keygen_from_seed` on every
   parameter set. Generating the seed first lets a caller keep it, which
   `keygen` does not allow. `keygen` output for a given RNG is unchanged.

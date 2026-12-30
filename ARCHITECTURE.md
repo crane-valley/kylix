@@ -31,7 +31,7 @@ kylix-core provides:
 
 | Path | Package | Notes |
 |------|---------|-------|
-| `kylix/` | `kylix-pqc` | Facade crate |
+| `kylix/` | `kylix-pqc` | Facade crate, and the key file formats in `src/keys/` |
 | `kylix-core/` | `kylix-core` | Shared traits, errors, reduction/NTT/SIMD macros |
 | `kylix-ml-kem/` | `kylix-ml-kem` | ML-KEM implementation crate |
 | `kylix-ml-dsa/` | `kylix-ml-dsa` | ML-DSA implementation crate |
@@ -270,6 +270,12 @@ return its public key. ML-KEM checks the embedded key against its hash,
 ML-DSA recomputes the key from the secret vectors, and SLH-DSA copies the
 stored key without checking it.
 
+The facade adds `keys::PublicKey` and `keys::PrivateKey`, which hold a key of
+any parameter set on the heap together with its `Algorithm`. They read and
+write standard key files and convert to and from the typed keys. An imported
+key is checked as far as its contents allow. See
+[ADR 0006](docs/adr/0006-in-house-key-file-encoding-in-the-facade.md).
+
 ## Feature Flag Design
 
 ### Umbrella Crate (kylix-pqc)
@@ -282,6 +288,7 @@ stored key without checking it.
 | `ml-dsa` | Yes | All ML-DSA variants |
 | `slh-dsa` | Yes | SLH-DSA SHAKE variants |
 | `slh-dsa-sha2` | No | SLH-DSA SHA2 variants; works on its own or together with `slh-dsa` |
+| `keys` | No | SubjectPublicKeyInfo and PKCS#8 key files of the enabled families |
 
 ### Per-Crate Flags
 
@@ -309,9 +316,10 @@ kylix-ml-kem = { git = "https://github.com/crane-valley/kylix.git", rev = "<comm
 |-------|-----------|----------|
 | ACVP compliance | Custom (serde_json) | NIST vectors for every parameter set; see below |
 | Interoperability | OpenSSL 3.6.0 outputs pinned in tests | SLH-DSA signing for all 12 sets; ML-DSA KeyGen boundary seeds |
+| Key files | OpenSSL 4.1.0 files in `kylix/tests/fixtures/` | Every parameter set and private key form, read and written |
 | Property-based | proptest | Roundtrip, determinism, size validation |
 | Constant-time | dudect-bencher | ML-KEM-768 decaps (CI gate); ML-DSA sign harness for manual runs |
-| Fuzz testing | cargo-fuzz (libFuzzer) | Keygen, sign, verify, roundtrip, and untrusted keys, ciphertexts and signatures |
+| Fuzz testing | cargo-fuzz (libFuzzer) | Keygen, sign, verify, roundtrip, and untrusted keys, key files, ciphertexts and signatures |
 | Unit tests | Built-in | Reduction, NTT, encoding, parameter validation |
 | Dependency audit | cargo-audit | CI integration |
 

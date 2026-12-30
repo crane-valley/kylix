@@ -39,8 +39,12 @@ macro_rules! conversions {
 
             fn try_from(key: &PrivateKey) -> Result<Self, Error> {
                 key.public_key().require(Algorithm::$marker)?;
-                Self::from_bytes(key.as_bytes())
-                    .map_err(|_| Error::InvalidKey(Algorithm::$marker))
+                // Cloned out of a wiped temporary: `map_err` would move the key and
+                // leave its first stack copy behind (seen with panic=unwind).
+                match &Self::from_bytes(key.as_bytes()) {
+                    Ok(typed) => Ok(typed.clone()),
+                    Err(_) => Err(Error::InvalidKey(Algorithm::$marker)),
+                }
             }
         }
 
@@ -57,8 +61,7 @@ macro_rules! conversions {
 
             fn try_from(key: &PublicKey) -> Result<Self, Error> {
                 key.require(Algorithm::$marker)?;
-                Self::from_bytes(key.as_bytes())
-                    .map_err(|_| Error::InvalidKey(Algorithm::$marker))
+                Self::from_bytes(key.as_bytes()).map_err(|_| Error::InvalidKey(Algorithm::$marker))
             }
         }
 

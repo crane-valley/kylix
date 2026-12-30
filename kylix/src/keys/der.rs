@@ -16,14 +16,12 @@ pub(super) const PUBLIC_KEY: u8 = 0x81;
 
 const ALGORITHM_LEN: usize = 13;
 
-/// Borrows from the input, so parsing makes no copy of a secret.
 pub(super) struct Reader<'a> {
     input: &'a [u8],
     short: Error,
 }
 
 impl<'a> Reader<'a> {
-    /// Returns the contents of the SEQUENCE that `der` consists of.
     pub(super) fn document(der: &'a [u8]) -> Result<Self, Error> {
         let mut outer = Self {
             input: der,

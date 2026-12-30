@@ -344,6 +344,9 @@ dependencies = [
  "kylix-ml-kem",
  "kylix-slh-dsa",
  "rand",
+ "rand_core",
+ "subtle",
+ "zeroize",
 ]
 
 [[package]]

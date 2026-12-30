@@ -14,28 +14,8 @@ const END: &str = "-----END ";
 const DASHES: &str = "-----";
 const LINE_BYTES: usize = 48;
 
-fn is_whitespace(byte: &u8) -> bool {
-    matches!(byte, b' ' | b'\t' | b'\r' | b'\n')
-}
-
-fn trim(mut text: &[u8]) -> &[u8] {
-    while let [first, rest @ ..] = text {
-        if !is_whitespace(first) {
-            break;
-        }
-        text = rest;
-    }
-    while let [rest @ .., last] = text {
-        if !is_whitespace(last) {
-            break;
-        }
-        text = rest;
-    }
-    text
-}
-
 pub(super) fn is_pem(input: &[u8]) -> bool {
-    trim(input).starts_with(BEGIN.as_bytes())
+    input.trim_ascii().starts_with(BEGIN.as_bytes())
 }
 
 pub(super) fn encode(label: &str, der: &[u8]) -> String {
@@ -65,9 +45,9 @@ pub(super) fn encode(label: &str, der: &[u8]) -> String {
     out
 }
 
-/// Accepts exactly one block with nothing but whitespace around it.
 pub(super) fn decode(label: &str, text: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
-    let block = trim(text)
+    let block = text
+        .trim_ascii()
         .strip_prefix(BEGIN.as_bytes())
         .ok_or(Error::InvalidPem)?;
     let label_len = block
@@ -84,7 +64,10 @@ pub(super) fn decode(label: &str, text: &[u8]) -> Result<Zeroizing<Vec<u8>>, Err
         .and_then(|rest| rest.strip_suffix(label.as_bytes()))
         .and_then(|rest| rest.strip_suffix(END.as_bytes()))
         .ok_or(Error::InvalidPem)?;
-    if !body.first().is_some_and(is_whitespace) || !body.last().is_some_and(is_whitespace) {
+    if ![body.first(), body.last()]
+        .iter()
+        .all(|edge| edge.is_some_and(u8::is_ascii_whitespace))
+    {
         return Err(Error::InvalidPem);
     }
     decode_base64(body)
@@ -96,7 +79,7 @@ fn decode_base64(body: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
     for byte in body {
         // `subtle` rather than `match`: the compiler may turn a match into range
         // tests, whose branches would tell letters from digits in a private key.
-        let whitespace = [b' ', b'\t', b'\r', b'\n']
+        let whitespace = b" \t\r\n"
             .iter()
             .fold(Choice::from(0), |found, space| found | byte.ct_eq(space));
         if whitespace.into() {
@@ -184,7 +167,10 @@ mod tests {
         for len in 0..200 {
             let pem = encode(PRIVATE_KEY, &[0xa5; 200][..len]);
             assert_eq!(pem.len(), pem.capacity(), "length {len}");
-            assert_eq!(*decode(PRIVATE_KEY, pem.as_bytes()).unwrap(), [0xa5; 200][..len]);
+            assert_eq!(
+                *decode(PRIVATE_KEY, pem.as_bytes()).unwrap(),
+                [0xa5; 200][..len]
+            );
         }
     }
 }
