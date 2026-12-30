@@ -1,38 +1,19 @@
-//! Modular arithmetic operations for ML-KEM.
-//!
-//! This module provides constant-time Barrett and Montgomery reduction
-//! for efficient modular arithmetic in the polynomial ring Z_q\[X\]/(X^256 + 1).
-//!
-//! This module uses macros from kylix-core to generate the reduction functions.
-
 use crate::params::common::Q;
 use kylix_core::{
     define_barrett_reduce_rounded, define_caddq, define_montgomery_mul, define_montgomery_reduce,
 };
 
-/// Q inverse mod 2^16: q^(-1) mod 2^16 = -3327
 pub const QINV: i32 = -3327;
 
-/// Montgomery constant: 2^16 mod q = 2285
-// Not called from production paths; exercised by this module's unit tests.
 #[allow(dead_code)]
 pub const MONT: i16 = 2285;
 
-/// R^2 mod q for Montgomery: (2^16)^2 mod q = 1353
 pub const MONT_R2: i32 = 1353;
 
-/// Barrett constant for q=3329: floor(2^26 / q) + 1 = 20159
-/// Using ceiling to ensure correct reduction
 pub const BARRETT_MUL: i32 = 20159;
 
-/// Final inverse-NTT scale: 128^(-1) * R^2 mod q = 1441 (R = 2^16).
-///
-/// The inverse NTT has 7 layers, so it divides by 128 rather than 256. The
-/// Montgomery multiplication by this constant leaves one factor of R in the
-/// output, which is therefore in Montgomery form.
 pub const INV_N_MONT: i16 = 1441;
 
-// Generate Barrett reduction with rounding
 define_barrett_reduce_rounded! {
     name: barrett_reduce,
     coeff: i16,
@@ -42,7 +23,6 @@ define_barrett_reduce_rounded! {
     shift: 26
 }
 
-// Generate Montgomery reduction
 define_montgomery_reduce! {
     name: montgomery_reduce,
     coeff: i16,
@@ -52,7 +32,6 @@ define_montgomery_reduce! {
     shift: 16
 }
 
-// Generate Montgomery multiplication
 define_montgomery_mul! {
     name: montgomery_mul,
     coeff: i16,
@@ -66,50 +45,24 @@ define_caddq! {
     q: Q as i16
 }
 
-/// Conditional reduce: map r from [0, 2q-1] to [0, q-1] (constant-time).
-///
-/// If r >= q, returns r - q; otherwise returns r unchanged.
-/// Uses bitwise selection to avoid data-dependent branches.
 #[inline]
 pub const fn cond_reduce(r: i16) -> i16 {
     let r_minus_q = r - Q as i16;
-    // Arithmetic right shift extracts sign bit as mask:
-    // -1 (all 1s) if r_minus_q < 0 (i.e. r < q), or 0 if r >= q.
     let mask = r_minus_q >> 15;
-    // If r < q: select r (mask=-1), otherwise select r_minus_q (mask=0)
     (r & mask) | (r_minus_q & !mask)
 }
 
-/// Full Barrett reduction to canonical form [0, q-1] (constant-time).
-///
-/// `barrett_reduce` returns a value in (-q, q) for every `i16` input, so a
-/// single conditional add of q is sufficient.
 #[inline]
 pub const fn barrett_reduce_full(a: i16) -> i16 {
     caddq(barrett_reduce(a))
 }
 
-/// Convert a value to Montgomery form: a -> a * R mod q
-///
-/// # Arguments
-/// * `a` - Input value in [0, q-1]
-///
-/// # Returns
-/// Value in Montgomery form
 #[inline]
 pub const fn to_mont(a: i16) -> i16 {
-    // Multiply by R^2, then Montgomery reduce to get a*R
     montgomery_reduce((a as i32) * MONT_R2)
 }
 
 #[cfg(test)]
-/// Convert from Montgomery form: a * R mod q -> a mod q
-///
-/// # Arguments
-/// * `a` - Value in Montgomery form
-///
-/// # Returns
-/// Value in standard form
 #[inline]
 pub const fn from_mont(a: i16) -> i16 {
     montgomery_reduce(a as i32)
@@ -121,7 +74,6 @@ mod tests {
 
     #[test]
     fn test_barrett_reduce_small_positive() {
-        // Values already in range should remain unchanged or be equivalent mod q
         for a in 0..Q as i16 {
             let r = barrett_reduce_full(a);
             assert!(
@@ -182,8 +134,6 @@ mod tests {
 
     #[test]
     fn test_montgomery_reduce_basic() {
-        // Montgomery reduce of R should give 1
-        // R = 2^16, so montgomery_reduce(R) = R * R^(-1) mod q = 1
         let r = montgomery_reduce(1 << 16);
         let r_normalized = barrett_reduce_full(r);
         assert_eq!(
@@ -209,7 +159,6 @@ mod tests {
 
     #[test]
     fn test_montgomery_mul_correctness() {
-        // Test a * b mod q via Montgomery multiplication
         let test_values = [0i16, 1, 100, 500, 1000, 2000, 3000, 3328];
 
         for &a in &test_values {
@@ -237,11 +186,9 @@ mod tests {
         let b = to_mont(456);
         let c = to_mont(789);
 
-        // (a * b) * c
         let ab = montgomery_mul(a, b);
         let abc1 = montgomery_mul(ab, c);
 
-        // a * (b * c)
         let bc = montgomery_mul(b, c);
         let abc2 = montgomery_mul(a, bc);
 
@@ -253,13 +200,10 @@ mod tests {
 
     #[test]
     fn test_constants() {
-        // Verify MONT = 2^16 mod q
         assert_eq!((1i32 << 16) % Q as i32, MONT as i32);
 
-        // Verify MONT_R2 = 2^32 mod q
         assert_eq!((1i64 << 32) % Q as i64, MONT_R2 as i64);
 
-        // Verify BARRETT_MUL is approximately 2^26 / q (using ceiling for better accuracy)
         let floor_val = (1i32 << 26) / Q as i32;
         assert!(
             BARRETT_MUL == floor_val || BARRETT_MUL == floor_val + 1,

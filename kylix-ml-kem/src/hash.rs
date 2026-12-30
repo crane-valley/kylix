@@ -1,12 +1,3 @@
-//! FIPS 203 hash functions for ML-KEM.
-//!
-//! This module provides the hash and XOF functions used in ML-KEM:
-//! - H = SHA3-256: Hash encapsulation key
-//! - G = SHA3-512: Derive seeds and keys
-//! - J = SHAKE256: Implicit rejection PRF
-//! - XOF = SHAKE128: Sample matrix A
-//! - PRF = SHAKE256: Sample noise vectors
-
 use sha3::Sha3_256;
 use shake::{
     digest::{ExtendableOutput, Update, XofReader},
@@ -15,15 +6,6 @@ use shake::{
 
 pub(crate) const XOF_BLOCK_BYTES: usize = 168;
 
-/// H function: SHA3-256.
-///
-/// Used to hash the encapsulation key for domain separation.
-///
-/// # Arguments
-/// * `input` - Data to hash
-///
-/// # Returns
-/// 32-byte hash output
 #[inline]
 pub fn hash_h(input: &[u8]) -> [u8; 32] {
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
@@ -39,13 +21,8 @@ pub fn hash_h(input: &[u8]) -> [u8; 32] {
     output
 }
 
-/// G function: SHA3-512 over `a || b`.
-///
-/// Used to derive seeds and keys:
-/// - G(d || k) -> (rho, sigma) for K-PKE.KeyGen
-/// - G(m || H(ek)) -> (K, r) for ML-KEM.Encaps
 #[inline]
-#[allow(clippy::expect_used)] // SHA3-512 always produces two full 32-byte halves.
+#[allow(clippy::expect_used)]
 pub(crate) fn hash_g<'a>(
     a: &[u8],
     b: &[u8],
@@ -70,17 +47,6 @@ fn hash_g_into(a: &[u8], b: &[u8], out: &mut [u8; 64]) {
     hasher.finalize_into(out);
 }
 
-/// J function: SHAKE256 for implicit rejection.
-///
-/// Used to derive a pseudorandom shared secret when ciphertext
-/// verification fails, providing CCA security.
-///
-/// J(z || c) -> K_bar
-///
-/// # Arguments
-/// * `z` - 32-byte implicit rejection secret from decapsulation key
-/// * `ciphertext` - The ciphertext bytes
-/// * `output` - 32-byte buffer for the rejection key
 #[inline]
 pub fn hash_j(z: &[u8; 32], ciphertext: &[u8], output: &mut [u8; 32]) {
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
@@ -93,8 +59,6 @@ pub fn hash_j(z: &[u8; 32], ciphertext: &[u8], output: &mut [u8; 32]) {
     hasher.finalize_xof().read(output);
 }
 
-/// All three ML-KEM parameter sets need the same number of 136-byte
-/// blocks for H and J. Keep the independent hashes for other input shapes.
 pub(crate) fn decapsulation_hashes(
     ek: &[u8],
     z: &[u8; 32],
@@ -112,10 +76,6 @@ pub(crate) fn decapsulation_hashes(
     hash_h(ek)
 }
 
-/// XOF (Extendable Output Function) for sampling matrix A.
-///
-/// Uses SHAKE128 initialized with `rho || j || i` for `A[i][j]`.
-/// Note: FIPS 203 specifies column-major indexing.
 pub struct Xof {
     reader: shake::Shake128Reader,
     block: [u8; XOF_BLOCK_BYTES],
@@ -124,20 +84,10 @@ pub struct Xof {
 }
 
 impl Xof {
-    /// Create a new XOF for sampling `A[i][j]`.
-    ///
-    /// # Arguments
-    /// * `rho` - 32-byte public seed
-    /// * `i` - Row index
-    /// * `j` - Column index
-    ///
-    /// # Note
-    /// The initialization follows FIPS 203: XOF(rho || j || i)
-    /// where j is the column and i is the row (column-major order).
     pub fn new(rho: &[u8; 32], i: u8, j: u8) -> Self {
         let mut hasher = Shake128::default();
         hasher.update(rho);
-        hasher.update(&[j, i]); // FIPS 203: column-major order
+        hasher.update(&[j, i]);
         let reader = hasher.finalize_xof();
         Self {
             reader,
@@ -147,10 +97,6 @@ impl Xof {
         }
     }
 
-    /// Read bytes from the XOF.
-    ///
-    /// # Arguments
-    /// * `out` - Buffer to fill with XOF output
     #[cfg(any(
         test,
         all(
@@ -183,7 +129,6 @@ impl Xof {
         }
     }
 
-    /// Consume a prefix of the buffered triples, retaining the rest for the next read.
     #[inline]
     pub(crate) fn consume_triples(&mut self, consume: impl FnOnce(&[u8]) -> usize) {
         if self.block_len - self.block_pos < 3 {
@@ -199,14 +144,6 @@ impl Xof {
     }
 }
 
-/// PRF function: SHAKE256 for sampling noise.
-///
-/// PRF(sigma, N) produces pseudorandom bytes for CBD sampling.
-///
-/// # Arguments
-/// * `sigma` - 32-byte secret seed
-/// * `nonce` - Single-byte nonce (counter)
-/// * `output` - Buffer for PRF output
 #[inline]
 pub fn prf(sigma: &[u8; 32], nonce: u8, output: &mut [u8]) {
     let mut hasher = kylix_core::hash::Shake256::new();

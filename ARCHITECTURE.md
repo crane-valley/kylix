@@ -250,6 +250,16 @@ the two ADRs and in `PLANS.md`:
 ### Input Validation
 
 - `from_bytes()` validates length on all key/signature types
+- ML-KEM and ML-DSA reject an eta, compression width or gamma that no FIPS
+  parameter set uses at compile time (`EtaCheck`, `CompressCheck`,
+  `Gamma1Check`, `Gamma2Check`). Combinations are not checked. Without the
+  guards a wrong value would panic, produce a mis-sized signature or, for the
+  ML-DSA eta, sample an all-zero secret.
+- The low-level modules `kylix_ml_kem::kem` and `kylix_ml_dsa::sign` are public
+  only for ACVP vectors, fuzz targets and the timing harness, which need
+  deterministic entry points. Any other caller must supply fresh secret
+  randomness and wipe secrets returned as plain arrays. The modules are hidden
+  from rustdoc, but changes to them are still breaking.
 - ML-KEM: FIPS 203 §7.2 modulus check and §7.3 decapsulation key hash check,
   including a modulus check on the embedded public key. Prepared keys run
   the key checks once and borrow the checked bytes. They retain the public

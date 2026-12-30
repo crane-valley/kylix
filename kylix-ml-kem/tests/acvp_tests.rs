@@ -1,29 +1,17 @@
-// Skip compilation entirely when no variant features are enabled
-// (e.g., --no-default-features), since all test functions are feature-gated.
 #![cfg(any(
     feature = "ml-kem-512",
     feature = "ml-kem-768",
     feature = "ml-kem-1024"
 ))]
 
-//! NIST ACVP (Automated Cryptographic Validation Protocol) tests for ML-KEM.
-//!
-//! These tests use official NIST test vectors from:
-//! https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files
-//!
-//! These tests are skipped when a partial source archive omits the vectors.
-
 use kylix_test_util::acvp::{hex_decode, load_json, AcvpFile, ExpectedGroup, SeedRng};
 use kylix_test_util::skip_if_no_vectors;
 use serde::Deserialize;
 
-/// ACVP prompt file structure
 type AcvpPromptFile = AcvpFile<PromptTestGroup>;
 
-/// ACVP expected results file structure
 type AcvpExpectedFile = AcvpFile<ExpectedGroup<serde_json::Value>>;
 
-/// Test group in prompt file (has parameterSet)
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PromptTestGroup {
@@ -34,7 +22,6 @@ struct PromptTestGroup {
     tests: Vec<serde_json::Value>,
 }
 
-/// KeyGen prompt test case
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct KeyGenPrompt {
@@ -43,7 +30,6 @@ struct KeyGenPrompt {
     z: String,
 }
 
-/// KeyGen expected result
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct KeyGenExpected {
@@ -52,7 +38,6 @@ struct KeyGenExpected {
     dk: String,
 }
 
-/// EncapDecap encapsulation prompt
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct EncapsPrompt {
@@ -61,7 +46,6 @@ struct EncapsPrompt {
     m: String,
 }
 
-/// EncapDecap encapsulation expected result
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct EncapsExpected {
@@ -70,7 +54,6 @@ struct EncapsExpected {
     k: String,
 }
 
-/// EncapDecap decapsulation prompt
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DecapsPrompt {
@@ -79,7 +62,6 @@ struct DecapsPrompt {
     c: String,
 }
 
-/// EncapDecap decapsulation expected result
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DecapsExpected {
@@ -95,7 +77,6 @@ fn load_expected_file(path: &str) -> AcvpExpectedFile {
     load_json(path)
 }
 
-/// Pin the group size as well as checking the pair: both files can be truncated together.
 fn paired_tests<'a>(
     prompt_group: &'a PromptTestGroup,
     expected_group: &'a ExpectedGroup<serde_json::Value>,
@@ -116,10 +97,6 @@ fn paired_tests<'a>(
     prompt_group.tests.iter().zip(expected_group.tests.iter())
 }
 
-// ============================================================================
-// KeyGen Tests
-// ============================================================================
-
 #[cfg(feature = "ml-kem-512")]
 mod keygen_512 {
     use super::*;
@@ -131,14 +108,12 @@ mod keygen_512 {
         let prompt_file = load_prompt_file("tests/acvp/keygen_prompt.json");
         let expected_file = load_expected_file("tests/acvp/keygen_expected.json");
 
-        // Find ML-KEM-512 test group in prompt
         let prompt_group = prompt_file
             .test_groups
             .iter()
             .find(|g| g.parameter_set == "ML-KEM-512")
             .expect("ML-KEM-512 test group not found in prompt");
 
-        // Find corresponding expected group by tgId
         let expected_group = expected_file
             .test_groups
             .iter()
@@ -295,10 +270,6 @@ mod keygen_1024 {
         println!("ML-KEM-1024 KeyGen: {} ACVP tests passed", passed);
     }
 }
-
-// ============================================================================
-// Encapsulation Tests
-// ============================================================================
 
 #[cfg(feature = "ml-kem-512")]
 mod encaps_512 {
@@ -522,10 +493,6 @@ mod encaps_1024 {
     }
 }
 
-// ============================================================================
-// Decapsulation Tests
-// ============================================================================
-
 #[cfg(feature = "ml-kem-512")]
 mod decaps_512 {
     use super::*;
@@ -700,11 +667,6 @@ mod decaps_1024 {
     }
 }
 
-// ============================================================================
-// Key Check Tests (FIPS 203 Sections 7.2 and 7.3)
-// ============================================================================
-
-/// Key check prompt: `ek` for encapsulationKeyCheck, `dk` for decapsulationKeyCheck
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct KeyCheckPrompt {
@@ -713,7 +675,6 @@ struct KeyCheckPrompt {
     key: String,
 }
 
-/// Key check expected result
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct KeyCheckExpected {
@@ -721,9 +682,6 @@ struct KeyCheckExpected {
     test_passed: bool,
 }
 
-/// There is no standalone key-check API: the FIPS 203 input checks run inside
-/// encapsulation (Section 7.2) and decapsulation (Section 7.3), so `accepts`
-/// drives those and reports whether the key was accepted.
 fn run_key_check(parameter_set: &str, function: &str, accepts: impl Fn(&[u8]) -> bool) {
     let prompt_file = load_prompt_file("tests/acvp/encapdecap_prompt.json");
     let expected_file = load_expected_file("tests/acvp/encapdecap_expected.json");

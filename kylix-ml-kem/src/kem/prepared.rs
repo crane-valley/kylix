@@ -1,5 +1,3 @@
-//! Borrow checked keys and retain only the public matrix (FIPS 203 §3.3).
-
 use super::{check_ciphertext, decaps_core, encaps_core, CheckedEk, DecapsulationKeyParts, Matrix};
 use crate::hash::{hash_h, hash_j};
 use crate::k_pke::CiphertextMut;
@@ -42,7 +40,7 @@ impl<'a, const K: usize> PreparedEk<'a, K> {
         c: CiphertextMut<'_, K, DU, DV>,
         shared_secret: &mut [u8; 32],
     ) {
-        // FIPS 203 §3.3 explicitly permits retaining A, but does not list H(ek).
+        // FIPS 203 section 3.3 permits retaining A but does not list H(ek).
         encaps_core::<K, ETA1, ETA2, DU, DV>(
             self.ek.bytes,
             Some(&self.matrix),

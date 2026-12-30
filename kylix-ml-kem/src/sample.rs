@@ -1,27 +1,7 @@
-//! Sampling functions for ML-KEM.
-//!
-//! This module implements FIPS 203 Algorithm 7 (SampleNTT) for sampling
-//! polynomials uniformly from the XOF output.
-
 use crate::hash::Xof;
 use crate::params::common::{N, Q};
 use crate::poly::Poly;
 
-/// Sample a polynomial in NTT domain from XOF output (FIPS 203 Algorithm 7).
-///
-/// Uses rejection sampling to uniformly sample coefficients in [0, q-1].
-/// The XOF output is interpreted as pairs of 12-bit values, and values >= q
-/// are rejected.
-///
-/// # Arguments
-/// * `xof` - XOF instance initialized with the appropriate seed
-///
-/// # Returns
-/// Polynomial with coefficients uniformly distributed in [0, q-1]
-///
-/// # Note
-/// The output is already in NTT domain (it represents evaluations at
-/// roots of unity, not polynomial coefficients).
 pub fn sample_ntt(xof: &mut Xof) -> Poly {
     let mut poly = Poly::new();
     let mut j = 0;
@@ -32,8 +12,6 @@ pub fn sample_ntt(xof: &mut Xof) -> Poly {
     poly
 }
 
-/// Rejected public candidates are overwritten at the same position.
-/// Stop after the triple containing the last accepted coefficient.
 #[inline]
 pub(crate) fn sample_block(block: &[u8], poly: &mut Poly, filled: &mut usize) -> usize {
     let mut n = *filled;
@@ -57,17 +35,6 @@ pub(crate) fn sample_block(block: &[u8], poly: &mut Poly, filled: &mut usize) ->
     used
 }
 
-/// Sample a polynomial in NTT domain with given seed and indices.
-///
-/// Convenience function that creates the XOF and samples the polynomial.
-///
-/// # Arguments
-/// * `rho` - 32-byte public seed
-/// * `i` - Row index
-/// * `j` - Column index
-///
-/// # Returns
-/// Polynomial uniformly sampled in NTT domain
 pub fn sample_ntt_from_seed(rho: &[u8; 32], i: u8, j: u8) -> Poly {
     let mut xof = Xof::new(rho, i, j);
     sample_ntt(&mut xof)
@@ -135,7 +102,6 @@ mod tests {
         let poly2 = sample_ntt_from_seed(&rho, 0, 1);
         let poly3 = sample_ntt_from_seed(&rho, 1, 0);
 
-        // Should be different polynomials
         let same_01 = poly1
             .coeffs
             .iter()
@@ -171,8 +137,6 @@ mod tests {
         let rho = [0x42u8; 32];
         let poly = sample_ntt_from_seed(&rho, 0, 0);
 
-        // Check that we have 256 non-trivial coefficients
-        // (statistically very unlikely to have 256 zeros)
         let nonzero_count = poly.coeffs.iter().filter(|&&c| c != 0).count();
         assert!(
             nonzero_count > 200,
