@@ -48,12 +48,9 @@ See [SECURITY.md](SECURITY.md) for security policy and vulnerability reporting.
 
 ## Installation
 
-The Kylix crates were removed from crates.io, and the workspace is
-distributed from this repository as source only. This project publishes no
-code on crates.io, so do not assume any `kylix-*` crate there comes from
-this project (see [SECURITY.md](SECURITY.md)). Add the Git dependency to
-your `Cargo.toml` and pin a `rev` for reproducible builds (replace
-`<commit>` with the full hash of the commit you want):
+Kylix is [distributed from this repository](SECURITY.md#supported-versions).
+We do not publish packages on crates.io. For reproducible builds, replace
+`<commit>` in `Cargo.toml` with the full hash of a reviewed commit on `main`.
 
 ```toml
 [dependencies]
@@ -61,7 +58,7 @@ kylix-pqc = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>
 rand = "0.10"
 ```
 
-To enable SHA2-based SLH-DSA variants alongside the default algorithms:
+The `slh-dsa-sha2` feature adds SHA2-based SLH-DSA variants to the defaults.
 
 ```toml
 [dependencies]
@@ -70,7 +67,7 @@ rand = "0.10"
 ```
 
 For a SHA2-only SLH-DSA build, disable default features and enable
-`slh-dsa-sha2` on its own (add `slh-dsa` as well to keep the SHAKE variants):
+`slh-dsa-sha2`. Add `slh-dsa` to include the SHAKE variants as well.
 
 ```toml
 [dependencies]

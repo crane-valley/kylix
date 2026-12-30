@@ -11,25 +11,9 @@
 
 ## Supported Versions
 
-Kylix is distributed as source from this repository. Every workspace
-package is `publish = false`. Pin a reviewed commit from `main`. The GitHub
-releases and tags through 0.4.5 have been removed, as have the 0.4.x
-crates on crates.io. This project publishes no code on crates.io, and any `kylix-*`
-crate found there should not be assumed to come from this project or to
-contain Kylix. The `main` branch carries the unreleased 0.5.0 workspace,
-which contains security and correctness fixes that are not in any
-published release (see [CHANGELOG.md](CHANGELOG.md)). Several of them
-change signatures or keys, so they cannot be shipped as compatible 0.4.x
-patch releases.
-
-| Version | Supported |
-| ------- | --------- |
-| `main` (unreleased 0.5.0) | Yes: fixes land here |
-| 0.4.x (formerly crates.io) | No: removed from crates.io; move to a pinned `main` revision |
-| < 0.4   | No        |
-
-Report issues against the current `main` branch. Reports that only affect
-0.4.x are still welcome and will be recorded in the changelog.
+Only the current tip of `main` is supported. [Pin a reviewed commit](README.md#installation)
+from this repository. All workspace packages set `publish = false`.
+This project does not publish any `kylix-*` packages on crates.io.
 
 ---
 
@@ -47,6 +31,7 @@ Instead, please send an email to:
 
 Include the following information where possible:
 
+- Kylix commit hash
 - Type of vulnerability (e.g., buffer overflow, timing attack, key leakage)
 - Affected algorithm and parameter set (ML-KEM / ML-DSA / SLH-DSA, variant)
 - Architecture / target (e.g., x86_64 AVX2, aarch64 NEON, no_std)

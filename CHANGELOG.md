@@ -7,19 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-This release contains breaking API changes. Every item marked BREAKING under
-**Changed** and **Removed** below requires source changes in dependent code.
-
-It also contains breaking output changes. Items marked BREAKING under
-**Fixed** change signatures or derived keys: signatures made by 0.4.x through
-the high-level `Signer` APIs, SLH-DSA SHA2 keys and signatures, and ML-DSA
-keys derived from a small fraction of seeds are not compatible with this
-release.
-
-Kylix is now distributed as source only. Depend on it through Git and pin a
-`rev`; 0.4.5 was the last release published to crates.io, and the
-previously published 0.4.x crates have since been removed from crates.io.
-
 ### Added
 
 - ML-DSA signing keys support `prepare()` for repeated one-shot or streaming
@@ -36,8 +23,8 @@ previously published 0.4.x crates have since been removed from crates.io.
 ### Changed
 
 - **BREAKING** Raise the minimum Rust version from 1.75 to 1.85 while keeping
-  Edition 2021. Public `CryptoRng` bounds now use `rand_core` 0.10. Upgrade
-  `rand` to 0.10 and migrate custom RNG implementations before updating.
+  Edition 2021. The workspace now uses `rand` 0.10 and public `CryptoRng`
+  bounds use `rand_core` 0.10.
 - Remove the temporary ciphertext allocation from typed ML-KEM encapsulation
   and decapsulation, including prepared keys. Typed encapsulation checks the
   key before drawing randomness. Write secret polynomials and products
@@ -59,13 +46,20 @@ previously published 0.4.x crates have since been removed from crates.io.
 - Update RustCrypto dependencies, zeroize, Rayon and dudect-bencher. Pin
   `keccak` 0.2.2 and optional `sha2` 0.11.0 for fresh Rust 1.85 builds.
 
-- **Source-only distribution** (#190): The crates.io publishing workflow is removed and every workspace package is `publish = false`. The previously published 0.4.x crates have since been removed from crates.io. Use a Git dependency on `https://github.com/crane-valley/kylix.git` with a pinned `rev`.
-- **Facade `simd` feature** (`kylix-pqc`): New default feature that forwards to the `simd` features of `kylix-ml-kem` and `kylix-ml-dsa`. The facade previously never enabled them, so facade users got the scalar backends. With `default-features = false`, add `simd` to keep the SIMD backends.
+- Removed the crates.io publishing workflow and set `publish = false` on all
+  workspace packages (#190).
+- Added a default `simd` feature to `kylix-pqc`. It forwards the feature
+  to `kylix-ml-kem` and `kylix-ml-dsa` when those dependencies are enabled.
 - **Facade `slh-dsa-sha2` works on its own** (`kylix-pqc`): `kylix_pqc::slh_dsa` is now available when either `slh-dsa` or `slh-dsa-sha2` is enabled. The SHAKE items (`hash_shake`, `Shake*Hash`, the SHAKE variant modules and `SlhDsaShake*` types) are re-exported only under `slh-dsa`. Previously `slh-dsa-sha2` without `slh-dsa` compiled the SHA2 variants but exposed no module.
-- **BREAKING — ML-DSA `as_bytes` return type**: `as_bytes` on ML-DSA key and signature types now returns `&[u8]` instead of `&[u8; N]`. Callers that relied on the fixed-size array (for example passing it where `[u8; N]` was expected, or indexing past the slice API) must convert explicitly with `try_into()`.
-- **BREAKING — `HashSuite` required methods**: The `*_to` methods of `kylix_slh_dsa::HashSuite` are now the required methods of the trait, and the `Vec`-returning methods are provided defaults implemented in terms of them. External implementors must implement the `*_to` methods; implementations that only provided the `Vec`-returning methods no longer compile.
-- **BREAKING — SLH-DSA `sign::SecretKey` fields are private**: The fields of `kylix_slh_dsa::sign::SecretKey` are no longer public. Code that built the key with a struct literal or read its fields directly must go through the serialization methods instead: `from_bytes` to construct, and `to_bytes` or `write_to` to read. The byte layout is unchanged (`sk_seed || sk_prf || pk_seed || pk_root`), so a round-trip through these methods reproduces the previous field access.
-- **ML-DSA variant module names**: The ML-DSA variant modules are renamed to `ml_dsa_44`, `ml_dsa_65`, and `ml_dsa_87`. The old `dsa44`, `dsa65`, and `dsa87` names remain as deprecated aliases, so existing code keeps compiling. A deprecation warning appears only where a deprecated module is itself imported or referenced (`use kylix_ml_dsa::dsa65;`); paths that pass through it, such as `kylix_ml_dsa::dsa65::SigningKey`, do not warn. The aliases will be removed in a future release.
+- **BREAKING** ML-DSA keys and signatures now return `&[u8]` from
+  `as_bytes` instead of `&[u8; N]`.
+- **BREAKING** `kylix_slh_dsa::HashSuite` now requires the `*_to` methods.
+  The methods returning `Vec` have default implementations built on them.
+- **BREAKING** The fields of `kylix_slh_dsa::sign::SecretKey` are private.
+  `from_bytes`, `to_bytes` and `write_to` retain the byte layout
+  `sk_seed || sk_prf || pk_seed || pk_root`.
+- Renamed the ML-DSA variant modules to `ml_dsa_44`, `ml_dsa_65` and
+  `ml_dsa_87`. The aliases `dsa44`, `dsa65` and `dsa87` are deprecated.
 - **Internal `kem` and `sign` modules are hidden from the documentation**: The internal `kem` module of `kylix-ml-kem` and the `sign` modules of `kylix-ml-dsa` and `kylix-slh-dsa` are now `#[doc(hidden)]`. They are kept public only for ACVP vectors and timing harnesses. They remain `pub` and part of the public API surface, so existing code compiles unchanged and changes to them remain semver-breaking; they are no longer documented and their use is discouraged.
 - **BREAKING — `kylix-pqc` facade narrowed to explicit re-exports**: The facade modules re-export each item individually instead of globbing the algorithm crates, so future internal `pub` items no longer leak into the `kylix-pqc` API. Within `kylix_pqc::slh_dsa`, the SHA2 hash suites and variants are re-exported only when the `slh-dsa-sha2` feature is enabled.
 
@@ -79,8 +73,10 @@ previously published 0.4.x crates have since been removed from crates.io.
 
 ### Removed
 
-- **BREAKING — SLH-DSA `Params` trait and marker structs**: The `Params` trait and its 12 parameter-set marker structs are removed from `kylix-slh-dsa`. Use the per-variant modules and the concrete `SlhDsa*` types instead.
-- **BREAKING — `kylix_core::subtle` re-export**: `kylix-core` no longer re-exports the `subtle` crate and no longer depends on `subtle` or `thiserror`. The implicit `kylix-core/thiserror` feature is gone with them. Depend on `subtle` directly if you used the re-export.
+- **BREAKING** The per-variant modules and concrete `SlhDsa*` types replace
+  the `Params` trait and its 12 parameter-set marker structs in `kylix-slh-dsa`.
+- **BREAKING** Removed the `kylix_core::subtle` re-export, the `subtle` and
+  `thiserror` dependencies of `kylix-core` and its implicit `thiserror` feature.
 - **BREAKING — facade re-exports of internal items**: `kylix_pqc::ml_kem::Poly`, `kylix_pqc::ml_dsa::params`, and `kylix_pqc::slh_dsa::params` are no longer reachable through the facade. They remain available from `kylix-ml-kem`, `kylix-ml-dsa`, and `kylix-slh-dsa` directly.
 
 ### Security
@@ -94,8 +90,14 @@ previously published 0.4.x crates have since been removed from crates.io.
 
 ### Fixed
 
-- **BREAKING - Pure-signature domain separation**: Apply the required empty-context domain prefix (`0 || |ctx| || ctx` with an empty `ctx`) in the public ML-DSA and SLH-DSA `Signer` implementations. 0.4.5 signed and verified the raw message with the internal algorithm, so signatures made by 0.4.5 through these APIs do not verify with this release, and signatures made by this release do not verify with 0.4.5.
-- **BREAKING - SLH-DSA SHA2 compressed address** (#195): All six SHA2 parameter sets built the compressed address (ADRSc) with a layout that differs from FIPS 205 section 11.2, so their keys and signatures were not interoperable with other implementations (0 of 10 ACVP keyGen vectors matched per set and every valid ACVP signature was rejected), and some distinct hash calls shared a tweak. The layout now follows FIPS 205. This is a wire-format change for the SHA2 sets: public keys derived from a seed change, and signatures made by earlier versions do not verify. The SHAKE sets are unaffected.
+- **BREAKING** The public ML-DSA and SLH-DSA `Signer` implementations now
+  prefix messages with `0x00 0x00` when signing and verifying pure
+  signatures with an empty context.
+  Signatures over the unprefixed message are incompatible with this encoding.
+- **BREAKING** Corrected the compressed address layout for all six SLH-DSA
+  SHA2 parameter sets to match FIPS 205 section 11.2 (#195). The fix separates
+  hash calls that shared a tweak. SHA2 keys and signatures are incompatible
+  across this change. The SHAKE variants are unaffected.
 - **BREAKING - ML-DSA KeyGen Power2Round input** (#193): KeyGen could pass a value in `[q, q + eta)` to Power2Round for roughly 1 in 6,000 to 30,000 seeds, producing public keys, secret keys and `tr` that differ from FIPS 204 (confirmed against OpenSSL 3.6.0). `t` is now fully reduced before Power2Round. Keys derived from affected seeds change; keys from other seeds are unchanged. The ML-DSA Barrett constant is also corrected to floor(2^48 / q); no existing call site reached the inputs where the old value was wrong.
 - **Fuzz workflow** (#196): `workflow_dispatch` inputs are passed via environment variables rather than interpolated into shell, and actions are pinned by commit SHA.
 - **Constant-time CI gate** (#197): The dudect step could never fail. It now runs two ML-KEM-768 decaps benches with 1M measurements each and warns above |max t| = 4.5. A bench above 10 is rerun and fails the job when a majority of up to three runs exceed 10; a run that exits abnormally or does not complete, a missing or unparsable result, or a failed comparison also fails the job.
