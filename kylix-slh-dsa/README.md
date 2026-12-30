@@ -10,6 +10,7 @@ Part of the [Kylix](https://github.com/crane-valley/kylix) post-quantum cryptogr
 ## Features
 
 - All 12 parameter sets: SHAKE and SHA2 variants at 128/192/256-bit security, fast and small
+- Multi-lane Keccak for the SHAKE variants (AVX2, AVX-512, AArch64 SHA-3), with a scalar fallback
 - Optional parallel signing via `rayon`
 - `no_std` compatible (requires `alloc`)
 - Constant-time comparisons via `subtle` (best-effort, not formally verified)
@@ -95,6 +96,7 @@ such as `slh-dsa-sha2-128f` or `slh-dsa-sha2-256s`.
 | Flag | Default | Description |
 |------|---------|-------------|
 | `std` | Yes | Standard library support |
+| `simd` | Yes | Multi-lane Keccak for the SHAKE variants |
 | `slh-dsa-shake-128f` | Yes | Default variant |
 | `slh-dsa-shake-{128s,192s,192f,256s,256f}` | No | Other SHAKE variants |
 | `slh-dsa-sha2-{128s,128f,192s,192f,256s,256f}` | No | SHA2-based variants |

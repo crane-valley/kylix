@@ -103,6 +103,7 @@ mod wipe_sha2;
 // Building blocks
 mod fors;
 mod hypertree;
+mod lanes;
 mod wots;
 mod xmss;
 

@@ -19,9 +19,10 @@ exclude = [
 ]
 
 [features]
-default = ["std", "slh-dsa-shake-128f"]
+default = ["std", "slh-dsa-shake-128f", "simd"]
 std = ["kylix-core/std"]
 parallel = ["std", "rayon"]
+simd = ["kylix-core/simd"]  # Multi-lane Keccak for the SHAKE variants
 
 # Internal meta-features (not for direct use)
 any-variant = []

@@ -14,11 +14,15 @@ publish = false
 [features]
 default = ["std"]
 std = []
+simd = ["dep:rustversion"]  # Multi-lane Keccak backends (AVX2, AVX-512, NEON with SHA-3)
 
 [dependencies]
 zeroize.workspace = true
 rand_core.workspace = true
 keccak.workspace = true
+
+[target.'cfg(target_arch = "x86_64")'.dependencies]
+rustversion = { version = "1", optional = true }
 
 [dev-dependencies]
 sha3.workspace = true

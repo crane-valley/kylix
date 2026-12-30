@@ -38,6 +38,7 @@ Compile-time code generation for lattice-based cryptography:
 ### Hash
 
 - `hash` module — SHA3-256, SHA3-512, SHAKE128 and SHAKE256 (FIPS 202) whose Keccak state is wiped after finalization and on drop, for hashing secret inputs
+- `lanes` module — Keccak-f[1600] on 2, 4 or 8 states at once, wiped on drop. `Engine::detect` returns `None` without the `simd` feature or a supported CPU
 
 ### Re-exports
 
@@ -47,7 +48,8 @@ Compile-time code generation for lattice-based cryptography:
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `std` | Yes | Enables the `std::error::Error` impl for `Error` |
+| `std` | Yes | Enables the `std::error::Error` impl for `Error` and run-time CPU detection in `lanes` |
+| `simd` | No | Compiles the vector backends of `lanes` |
 
 ### no_std
 

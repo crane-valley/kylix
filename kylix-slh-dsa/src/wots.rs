@@ -8,6 +8,7 @@
 
 use crate::address::{Address, AdrsType};
 use crate::hash::{HashSuite, WotsHash, MAX_N};
+use crate::lanes;
 use crate::params::common::{LG_W, W};
 use crate::utils::{base_2b, wots_checksum};
 use zeroize::Zeroizing;
@@ -87,17 +88,21 @@ fn generate_chains<H: HashSuite>(
     out: &mut [u8],
     sk_seed: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
     steps: impl Fn(usize) -> u32,
 ) {
+    if H::is_shake(lanes::Internal) && lanes::wots_generate(out, sk_seed, pk_seed, adrs, &steps) {
+        return;
+    }
     let hash = H::wots_hash(pk_seed);
+    let mut adrs = *adrs;
     let mut sk_adrs = adrs.with_type(AdrsType::WotsPrf);
     for (i, chain) in out.chunks_exact_mut(H::N).enumerate() {
         let mut sk_buf = Zeroizing::new([0u8; MAX_N]);
         sk_adrs.set_chain(i as u32);
         hash.prf_to(&mut sk_buf[..H::N], sk_seed, &sk_adrs);
         adrs.set_chain(i as u32);
-        wots_chain_to(chain, &sk_buf[..H::N], 0, steps(i), &hash, adrs);
+        wots_chain_to(chain, &sk_buf[..H::N], 0, steps(i), &hash, &mut adrs);
     }
 }
 
@@ -111,7 +116,7 @@ fn generate_chains<H: HashSuite>(
 /// # Arguments
 /// * `sk_seed` - Secret seed
 /// * `pk_seed` - Public seed
-/// * `adrs` - Address (will be modified during computation)
+/// * `adrs` - Address
 ///
 /// # Returns
 /// WOTS+ public key (n bytes)
@@ -119,7 +124,7 @@ fn generate_chains<H: HashSuite>(
 pub fn wots_pk_gen<H: HashSuite, const WOTS_LEN: usize>(
     sk_seed: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
 ) -> Vec<u8> {
     let mut pk = vec![0u8; H::N];
     wots_pk_gen_to::<H, WOTS_LEN>(&mut pk, sk_seed, pk_seed, adrs);
@@ -131,7 +136,7 @@ pub fn wots_pk_gen_to<H: HashSuite, const WOTS_LEN: usize>(
     out: &mut [u8],
     sk_seed: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
 ) {
     let n = H::N;
     let w = W as u32;
@@ -164,7 +169,7 @@ pub fn wots_pk_gen_to<H: HashSuite, const WOTS_LEN: usize>(
 /// * `message` - Message to sign (n bytes)
 /// * `sk_seed` - Secret seed
 /// * `pk_seed` - Public seed
-/// * `adrs` - Address (will be modified during computation)
+/// * `adrs` - Address
 ///
 /// # Panics
 /// Panics if `out` is not exactly `WOTS_LEN * n` bytes.
@@ -173,7 +178,7 @@ pub fn wots_sign_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>
     message: &[u8],
     sk_seed: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
 ) {
     let n = H::N;
     debug_assert_eq!(out.len(), WOTS_LEN * n);
@@ -195,7 +200,7 @@ pub fn wots_sign_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>
 /// * `message` - Message to sign (n bytes)
 /// * `sk_seed` - Secret seed
 /// * `pk_seed` - Public seed
-/// * `adrs` - Address (will be modified during computation)
+/// * `adrs` - Address
 ///
 /// # Returns
 /// WOTS+ signature (WOTS_LEN * n bytes)
@@ -204,7 +209,7 @@ pub fn wots_sign<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>(
     message: &[u8],
     sk_seed: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
 ) -> Vec<u8> {
     let mut sig = vec![0u8; WOTS_LEN * H::N];
     wots_sign_to::<H, WOTS_LEN, WOTS_LEN1>(&mut sig, message, sk_seed, pk_seed, adrs);
@@ -222,7 +227,7 @@ pub fn wots_sign<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>(
 /// * `sig` - WOTS+ signature (WOTS_LEN * n bytes)
 /// * `message` - Original message (n bytes)
 /// * `pk_seed` - Public seed
-/// * `adrs` - Address (will be modified during computation)
+/// * `adrs` - Address
 ///
 /// # Returns
 /// Recovered WOTS+ public key (n bytes)
@@ -231,7 +236,7 @@ pub fn wots_pk_from_sig<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: us
     sig: &[u8],
     message: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
 ) -> Vec<u8> {
     let mut pk = vec![0u8; H::N];
     wots_pk_from_sig_to::<H, WOTS_LEN, WOTS_LEN1>(&mut pk, sig, message, pk_seed, adrs);
@@ -244,7 +249,7 @@ pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
     sig: &[u8],
     message: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
 ) {
     let w = W as u32;
     let n = H::N;
@@ -258,8 +263,9 @@ pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
     let wots_pk_adrs = adrs.with_type(AdrsType::WotsPk);
 
     let tmp_len = WOTS_LEN * n;
-    let hash = H::wots_hash(pk_seed);
-    let mut fill_tmp = |tmp: &mut [u8]| {
+    let fill_tmp = |tmp: &mut [u8]| {
+        let hash = H::wots_hash(pk_seed);
+        let mut adrs = *adrs;
         for i in 0..WOTS_LEN {
             adrs.set_chain(i as u32);
             let sig_i = &sig[i * n..(i + 1) * n];
@@ -269,7 +275,7 @@ pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
                 msg[i],
                 w - 1 - msg[i],
                 &hash,
-                adrs,
+                &mut adrs,
             );
         }
     };
@@ -283,7 +289,11 @@ pub fn wots_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
         heap_tmp.as_mut()
     };
 
-    fill_tmp(tmp);
+    if !(H::is_shake(lanes::Internal)
+        && lanes::wots_complete(tmp, &sig[..tmp_len], &msg, pk_seed, adrs))
+    {
+        fill_tmp(tmp);
+    }
     H::t_l_to(out, pk_seed, &wots_pk_adrs, tmp);
 }
 
@@ -355,14 +365,14 @@ mod tests {
     fn test_wots_pk_gen() {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
-        let mut adrs = Address::wots_hash(0, 0, 0, 0, 0);
+        let adrs = Address::wots_hash(0, 0, 0, 0, 0);
 
-        let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &mut adrs);
+        let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &adrs);
         assert_eq!(pk.len(), N);
 
         // Determinism check
-        let mut adrs2 = Address::wots_hash(0, 0, 0, 0, 0);
-        let pk2 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &mut adrs2);
+        let adrs2 = Address::wots_hash(0, 0, 0, 0, 0);
+        let pk2 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &adrs2);
         assert_eq!(pk, pk2);
     }
 
@@ -371,24 +381,24 @@ mod tests {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
         let message = [3u8; N];
-        let mut adrs = Address::wots_hash(0, 0, 0, 0, 0);
+        let adrs = Address::wots_hash(0, 0, 0, 0, 0);
 
         // Generate public key
-        let mut pk_adrs = Address::wots_hash(0, 0, 0, 0, 0);
-        let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &mut pk_adrs);
+        let pk_adrs = Address::wots_hash(0, 0, 0, 0, 0);
+        let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &pk_adrs);
 
         // Sign
         let sig =
-            wots_sign::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(&message, &sk_seed, &pk_seed, &mut adrs);
+            wots_sign::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(&message, &sk_seed, &pk_seed, &adrs);
         assert_eq!(sig.len(), WOTS_LEN * N);
 
         // Recover public key from signature
-        let mut verify_adrs = Address::wots_hash(0, 0, 0, 0, 0);
+        let verify_adrs = Address::wots_hash(0, 0, 0, 0, 0);
         let recovered_pk = wots_pk_from_sig::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(
             &sig,
             &message,
             &pk_seed,
-            &mut verify_adrs,
+            &verify_adrs,
         );
 
         assert_eq!(pk, recovered_pk);
@@ -400,23 +410,23 @@ mod tests {
         let pk_seed = [2u8; N];
         let message = [3u8; N];
         let wrong_message = [4u8; N];
-        let mut adrs = Address::wots_hash(0, 0, 0, 0, 0);
+        let adrs = Address::wots_hash(0, 0, 0, 0, 0);
 
         // Generate public key
-        let mut pk_adrs = Address::wots_hash(0, 0, 0, 0, 0);
-        let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &mut pk_adrs);
+        let pk_adrs = Address::wots_hash(0, 0, 0, 0, 0);
+        let pk = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &pk_adrs);
 
         // Sign correct message
         let sig =
-            wots_sign::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(&message, &sk_seed, &pk_seed, &mut adrs);
+            wots_sign::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(&message, &sk_seed, &pk_seed, &adrs);
 
         // Try to verify with wrong message
-        let mut verify_adrs = Address::wots_hash(0, 0, 0, 0, 0);
+        let verify_adrs = Address::wots_hash(0, 0, 0, 0, 0);
         let recovered_pk = wots_pk_from_sig::<Shake128Hash, WOTS_LEN, WOTS_LEN1>(
             &sig,
             &wrong_message,
             &pk_seed,
-            &mut verify_adrs,
+            &verify_adrs,
         );
 
         assert_ne!(pk, recovered_pk);
@@ -427,11 +437,11 @@ mod tests {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
 
-        let mut adrs1 = Address::wots_hash(0, 0, 0, 0, 0);
-        let mut adrs2 = Address::wots_hash(0, 0, 1, 0, 0); // Different keypair
+        let adrs1 = Address::wots_hash(0, 0, 0, 0, 0);
+        let adrs2 = Address::wots_hash(0, 0, 1, 0, 0); // Different keypair
 
-        let pk1 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &mut adrs1);
-        let pk2 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &mut adrs2);
+        let pk1 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &adrs1);
+        let pk2 = wots_pk_gen::<Shake128Hash, WOTS_LEN>(&sk_seed, &pk_seed, &adrs2);
 
         // Different addresses should produce different keys
         assert_ne!(pk1, pk2);

@@ -43,6 +43,10 @@ macro_rules! impl_shake_hash_suite {
         impl HashSuite for $name {
             const N: usize = $n;
 
+            fn is_shake(_: crate::lanes::Internal) -> bool {
+                cfg!(feature = "simd")
+            }
+
             fn prf_msg_to(out: &mut [u8], sk_prf: &[u8], opt_rand: &[u8], message: &[u8]) {
                 // PRFmsg(SK.prf, OptRand, M) = SHAKE256(SK.prf || OptRand || M, 8n)
                 debug_assert_eq!(out.len(), $n);

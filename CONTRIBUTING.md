@@ -37,6 +37,7 @@ cargo build --package kylix-pqc --no-default-features --features ml-kem,ml-dsa,s
 cargo build --package kylix-core --no-default-features --target aarch64-unknown-none-softfloat
 cargo build --package kylix-ml-kem --no-default-features --features "simd,$KEM" --target aarch64-unknown-none-softfloat
 cargo build --package kylix-ml-dsa --no-default-features --features "simd,$DSA" --target aarch64-unknown-none-softfloat
+cargo build --package kylix-slh-dsa --no-default-features --features simd,slh-dsa-shake-128f --target aarch64-unknown-none-softfloat
 cargo build --package kylix-pqc --no-default-features --features ml-kem,ml-dsa,slh-dsa --target aarch64-unknown-none-softfloat
 
 RUSTFLAGS="-Dwarnings -C target-feature=+simd128" cargo check --package kylix-ml-dsa --no-default-features --features simd,ml-dsa-44,ml-dsa-65,ml-dsa-87 --target wasm32-unknown-unknown
