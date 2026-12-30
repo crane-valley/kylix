@@ -7,20 +7,9 @@
 
 ## Supported Versions
 
-[Build the current tip of `main`](README.md#installation) and record the
-CLI commit. Retired binaries, older source builds and current builds can
-all report `0.5.3`. The first revision with both the pure
-signature interface and the shared-secret stdout fix was
-[`6a5e2b9`](https://github.com/crane-valley/kylix-cli/commit/6a5e2b9c8fb87bee730eea789e9d6d87c0d9a4ee).
-That commit alone lacks later protections. For example,
-[`6d67675`](https://github.com/crane-valley/kylix-cli/commit/6d6767560508c9638c41a165f9568ce2343bcc69)
-added checks against overwriting input files. See the
-[security changes](CHANGELOG.md#security) and [migration notes](CHANGELOG.md#unreleased).
-
-| Revision | Receives fixes |
-| -------- | -------------- |
-| Current `main` | Yes |
-| Older source revisions and releases through v0.5.3 | No |
+Only the current tip of `main` is supported. Identify a [source build](README.md#installation)
+by its full CLI commit hash. The lockfile at that commit identifies the
+Kylix revision.
 
 ## Reporting a Vulnerability
 
@@ -30,7 +19,7 @@ Use GitHub private vulnerability reporting on this repository: Security tab -> "
 
 Include the following details where possible:
 
-- `kylix-cli` version or commit
+- Full `kylix-cli` commit hash
 - Operating system
 - Command line used
 - Step-by-step instructions to reproduce the issue

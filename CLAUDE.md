@@ -24,9 +24,9 @@ Before committing or creating a PR, always run:
 Routine dependency updates stay on `main` without a release or tag.
 Only resume distribution for an explicit release request.
 
-1. Verify that the release workflow is active and check the tag trigger, installer builds and attestations. Update `README.md` and `SECURITY.md` for the intended distribution, including artifact verification and legacy warnings.
+1. Verify that the release workflow is active and check the tag trigger, installer builds and attestations. Update `README.md` and `SECURITY.md` for the intended distribution, including artifact verification.
 2. Update the workspace and internal `kylix-bench` dependency versions together. Regenerate `Cargo.lock` and run the checks above.
-3. Move Unreleased notes to `[X.Y.Z]` in `CHANGELOG.md`. Use the planned `vX.Y.Z` tag as the new comparison endpoint and the `[Unreleased]` base. Preserve historical commit links. Recheck the migration, security and dependency links in `README.md` and `SECURITY.md` against the new headings.
+3. Move Unreleased notes to `[X.Y.Z]` in `CHANGELOG.md`. Use the planned `vX.Y.Z` tag as the new comparison endpoint and the `[Unreleased]` base. Preserve historical commit links. Recheck links to the renamed headings.
 4. Push only the approved `vX.Y.Z` tag at the reviewed commit. The workflow creates the GitHub release. Do not run `gh release create`.
 
 ## Dependencies

@@ -14,42 +14,21 @@ See [SECURITY.md](SECURITY.md) for this CLI's security policy and vulnerability 
 
 ## Installation
 
-> [!WARNING]
-> Historical releases through v0.5.3 exposed shared secrets on stdout and
-> made non-standard signatures. Older source builds can have the same
-> issues. Both old and current builds can report `0.5.3`. Read the
-> [revision guidance](SECURITY.md#supported-versions) and
-> [migration notes](CHANGELOG.md#unreleased) before reusing old files.
+Install from this repository with Rust 1.85 or later. Any `kylix-cli`
+package on crates.io is unrelated to this project.
 
-Use Rust 1.85 or later. Run the following in Bash or PowerShell 7+
-from a full clone of this CLI repository. For a fresh clone, run
-`git clone --no-tags https://github.com/crane-valley/kylix-cli` and
-enter the `kylix-cli` directory.
+The first column of the following command's output identifies the latest
+commit on `main`.
 
 ```sh
-git fetch --no-tags https://github.com/crane-valley/kylix-cli refs/heads/main &&
-  git merge-base --is-ancestor 6d6767560508c9638c41a165f9568ce2343bcc69 FETCH_HEAD &&
-  git rev-parse --verify FETCH_HEAD
+git ls-remote --exit-code https://github.com/crane-valley/kylix-cli refs/heads/main
 ```
 
-Proceed only if the entire block succeeds and prints a full CLI commit
-hash. This checks that `main` includes the input-file protection and the
-earlier fixes described in [SECURITY.md](SECURITY.md#supported-versions).
-Record the hash and substitute it for `<cli-commit>` below.
-
-```sh
-git show "<cli-commit>:CHANGELOG.md"
-git show "<cli-commit>:Cargo.toml"
-git show "<cli-commit>:Cargo.lock"
-```
-
-Review the selected CLI revision. Compare the full Kylix hash in that
-revision's changelog link with the `kylix-pqc` pin and all five Kylix Git
-sources in its lockfile. This checks consistency. To authenticate a build
-input, compare its hash with a separately trusted commit hash.
-
-Check `cargo install --list` for a previous Cargo-managed installation.
-The command below also updates a Cargo-managed copy.
+Review that commit on GitHub. Check that the Kylix Git sources in
+`Cargo.lock` match the repository and revision pinned in `Cargo.toml`.
+To authenticate the source, compare the CLI commit hash with one from a
+trusted independent source. Record the full hash and substitute it for
+`<cli-commit>` below.
 
 ```sh
 cargo install --locked --git https://github.com/crane-valley/kylix-cli --rev "<cli-commit>" kylix-cli
@@ -57,17 +36,6 @@ cargo install --locked --git https://github.com/crane-valley/kylix-cli --rev "<c
 
 Add `--features bench` to include benchmarks. Use current stable Rust for
 workspace tests and Criterion benchmarks.
-
-The retired installers also used Cargo's bin directory by default.
-If Cargo reports a conflict with an unmanaged legacy binary, move the
-confirmed old copy out of that directory and off your PATH before retrying.
-After installation, use `type -a kylix` in Bash or `Get-Command kylix -All`
-in PowerShell to check that the newly installed binary comes first.
-
-The GitHub releases, installers and tags have been removed. Any
-`kylix-cli` package on crates.io is unrelated to this project. The removed
-release revisions v0.5.0 through v0.5.3 require `kylix-pqc` from crates.io,
-which can no longer supply it for a fresh build.
 
 ## Usage
 
@@ -128,7 +96,8 @@ kylix sign --key slh.sec --algo slh-dsa-shake-128f -i document.txt -o document.s
 kylix verify --pub slh.pub --algo slh-dsa-shake-128f -i document.txt -s document.slh.sig
 ```
 
-Signatures use the FIPS 204/205 pure signature interface with an empty context string, so signatures made with 0.5.3 and earlier must be re-created from the original files. Do not rely on an old signature that still verifies: one made over a file beginning with the bytes `00 00` verifies against the rest of that file, which is not the content that was signed.
+ML-DSA and SLH-DSA use the pure signature interface defined in FIPS 204
+and FIPS 205 with an empty context string.
 
 For `sign` and `encaps`, use a separate output file. The CLI refuses to overwrite the signing key, input message, or encapsulation public key, including through hard links and symbolic links.
 

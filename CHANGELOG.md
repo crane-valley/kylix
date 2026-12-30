@@ -12,29 +12,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ML-DSA signing and verification stream message files through a 64 KiB
   buffer. Verification rejects malformed signatures before opening the
   message. This preserves the pure ML-DSA signature encoding.
-- Move `kylix-pqc` from 0.4.5 (`b0c7c1da`) to
+- Pin `kylix-pqc` to
   [Kylix `e6137946`](https://github.com/crane-valley/kylix/commit/e6137946d3bd0ab8c83174286df771d9edad4115)
   (workspace version 0.5.0) with `rand` 0.10 and `zeroize` 1.9.
   The library now supports reusing the ML-DSA matrix across signatures,
   shares the SLH-DSA FORS signing code and writes ML-KEM ciphertexts
-  directly into output buffers. Hex, base64 and PEM keys from the 0.5.3
-  release remain compatible for all 12 algorithms.
+  directly into output buffers.
 - **Pure signature interface** (breaking). `kylix sign` and `kylix verify`
-  now use the FIPS 204 / FIPS 205 pure interface with an empty context
-  (`0x00 || 0x00` before the message). Releases through v0.5.3 and source
-  builds before [`0fc9480`](https://github.com/crane-valley/kylix-cli/commit/0fc948035527f0ba1c6a0504f45c20206264ca7d)
-  used the internal interface on the raw message. For the same message,
-  signatures do not verify across that change in either direction.
-  Re-sign the original files. See the legacy signature warning under
-  **Security**. A failed verification reports `Error: Signature verification failed.`
-  and exits with code 1.
-  With Kylix `e6137946`, signatures from `kylix sign` verified in OpenSSL
-  3.6.0, and `kylix verify` accepted OpenSSL signatures for all nine CLI
-  variants (ML-DSA-44/65/87 and SLH-DSA-SHAKE-128/192/256, both s and f).
-  Earlier OpenSSL 3.5.9 checks covered the three ML-DSA variants and
-  SLH-DSA-SHAKE-128s/128f. CLI tests also cover NIST ACVP vectors.
-- **`--format` flag behavior** (breaking): `--format` now controls both input decoding and output encoding. Previously it only affected output while input was always auto-detected. If you relied on `--format` to set the output format only, remove the flag to restore auto-detect input with hex output, or ensure input files match the specified format.
-- **Shared secret output** (breaking): `decaps` and `encaps` never write the shared secret to stdout. Both write it to `--secret-file <path>` when given, or otherwise print it to stderr as `Shared secret: <value>` (for `-f pem`, a `Shared secret:` line followed by the PEM block) only when stderr is a terminal (`decaps` additionally requires stdout to be a terminal). Otherwise the command refuses before reading any input or doing any work (exit code 1, nothing on stdout, no secret printed, any existing `-o` file left untouched), preventing secrets from landing in CI logs or `2>` redirects (or a 0.5.3-era `kylix decaps ... > ss.txt` exiting 0 with the secret in the log). When `-o` is omitted, `encaps` writes only the ciphertext to stdout. Scripts and CI must use `--secret-file`.
+  now use the FIPS 204 and FIPS 205 pure signature interface with an empty
+  context. With Kylix `e6137946`, the CLI and OpenSSL 3.6.0 verified each
+  other's signatures for all three ML-DSA and six SLH-DSA-SHAKE variants.
+  CLI tests also cover NIST ACVP vectors.
+- **Input and output formats** (breaking). `--format` now controls both input decoding
+  and output encoding. The defaults are automatic input detection and hex
+  output. An explicit `--key-format` takes precedence for key inputs.
+- **Shared secret output** (breaking). `encaps` and `decaps` write the shared
+  secret to `--secret-file` when supplied. Otherwise they print the secret to
+  stderr only if it is a terminal. In that mode, `decaps` also requires stdout
+  to be a terminal. If a required stream is not a terminal, the command
+  exits with code 1 before reading input or writing output files.
 - **PEM label matching** (breaking): PEM input must carry the label the operation expects (kind: public key, secret key, ciphertext, or signature; and algorithm family). Mismatches fail with an error naming the expected and found labels (for example, a public key PEM can no longer be passed as a secret key, and PEM files with foreign labels are rejected). Hex and base64 inputs have no label and are still identified by length.
 - **Atomic `keygen` staging**: `keygen` writes both keys to temporary files first, then renames the secret key followed by the public key, so a failure before the first rename leaves an existing pair untouched. The two renames are not atomic as a pair: if the second rename fails, a new `.sec` sits next to the old `.pub`. Overwriting an existing public key keeps its Unix permission bits, and output paths that are directories are rejected up front.
 - **Signature `--algo` validation**: `sign` and `verify` `--algo` now accept only signature algorithms; KEM algorithm names are rejected during argument parsing with exit code 2.
@@ -52,18 +48,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Zeroize intermediate buffers in PEM decoding (CRLF normalization, base64 body)
-- **Legacy signature domain-separation ambiguity**: A signature made by 0.5.3 or earlier over a file whose bytes begin with `00 00` is a valid standard signature over the rest of the file (the content after those two bytes) in OpenSSL and in the new `kylix` build. Anyone who signed attacker-influenced files with an old build should treat those signatures accordingly.
-- **ML-KEM decapsulation-key validation**: Enforce the FIPS 203 section 7.3 check in ML-KEM decapsulation, rejecting a secret key whose embedded `H(ek)` does not match its embedded encapsulation key with `Decapsulation failed: EncodingError` (previously decaps exited 0 and printed a shared secret). Keys generated by any `kylix-cli` version are unaffected.
+- **Signature domain separation.** Signing and verification now include the
+  empty-context prefix `0x00 0x00`. For messages beginning with these bytes,
+  the internal interface treated them as content. The same signature could
+  therefore verify against different messages across the two interfaces.
+- **ML-KEM decapsulation-key validation.** `decaps` rejects a key whose
+  embedded `H(ek)` does not match its encapsulation key (FIPS 203 section 7.3).
 - **ML-DSA signing `ct0` norm check**: Enforce the `ct0` norm check of FIPS 204 `ML-DSA.Sign_internal` during signing.
 - **ML-KEM constant-time arithmetic**: Remove secret-dependent division (KyberSlash class; affected `opt-level` 0 and `z` builds).
 - **Secret-absorbing state cleanup**: Wipe secret-absorbing hash state and intermediate secret buffers in ML-KEM, ML-DSA, and SLH-DSA.
 - **ML-DSA KeyGen**: Fix the `Power2Round` input so keys from a small fraction of seeds now match FIPS 204.
-- **Shared secret stdout exposure removed**: Shared secrets from `encaps` and `decaps` are never written to stdout, preventing capture by pipes, redirections, and command substitutions; terminal-only stderr printing keeps them out of CI logs and `2>` redirects.
+- Shared secrets from `encaps` and `decaps` no longer appear on stdout.
 - **Owner-only atomic secret files**: Secret files (`.sec` from `keygen` and `--secret-file`) are created via a temporary file accessible only to the current user (mode `0600` on Unix, depending on the file system honouring permissions; an explicit protected ACL granting access to the current user only on Windows) and renamed over the destination, with temporary files removed on failure (though they can remain if the process is killed). Previously Windows wrote a normal file with inherited permissions, non-atomically, with a warning. On Windows file systems without ACL support (FAT/exFAT, some network shares), `kylix` prints a warning and continues.
 - **Single-allocation PEM secret encoding**: PEM text for secrets is built in a single zeroized allocation.
 - **Same-path `--secret-file` guard**: `--secret-file` must not refer to the same file as `--key` or `--input` (`decaps`), or `--pub` or `--output` (`encaps`), failing with `--secret-file and <flag> refer to the same file: <path>`. Detection is repeated in `encaps` after the ciphertext has been written to `--output` and before the secret file is committed (renamed into place), catching aliases of an `--output` path that did not exist yet (such as a Windows trailing dot or a symlink to the future secret path) and exiting 1 with `The ciphertext was written, but the shared secret was not saved` (cause: `--secret-file and --output refer to the same file: <path>`), leaving the ciphertext file in place and the secret file neither created nor changed. The check remains best effort because it compares paths rather than open file identities, so a shell redirection of stdout or stdin to the same file as `--secret-file` is not detected.
 - **Secret-key decode error redaction**: Secret-key decode errors (`decaps` and `sign`; hex, base64, and PEM base64 body) no longer quote the offending character or its position, reporting `The <what> is not valid hex/base64` instead.
-- **Release build provenance attestations**: Release artifacts built after this change carry GitHub build provenance attestations: the platform archives and their checksum files, the installer scripts (`kylix-cli-installer.sh`, `kylix-cli-installer.ps1`), `sha256.sum`, and the source tarball. Releases v0.5.3 and earlier have none.
+- Configured the release workflow to generate GitHub build provenance
+  attestations for platform archives, installers, checksums and the source
+  tarball when a release is built.
 - **CI and release workflow hardening**: Apply least-privilege tokens (only the job that creates the GitHub release can write), pin all actions by commit SHA, checksum-verify cargo-dist tooling before it runs, restrict release triggers to `v*` version tags, isolate benchmark publishing from code that runs dependencies, run a `cargo audit` workflow on dependency changes and weekly, and build CI with `--locked`.
 - **Dependencies**: Update `rand` 0.9.2 -> 0.9.5 (RUSTSEC-2026-0097) and `crossbeam-epoch` 0.9.18 -> 0.9.20 (RUSTSEC-2026-0204, dev dependency).
 
