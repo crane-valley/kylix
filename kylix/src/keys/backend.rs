@@ -96,8 +96,8 @@ macro_rules! conversions {
     };
 }
 
-// The macros below borrow each generated pair instead of destructuring it: moving
-// the private key out would leave its first stack copy unwiped.
+// The macros below borrow seeds and private keys instead of moving them out of a
+// result or pair, because a move can leave the first stack copy unwiped.
 
 #[cfg(feature = "ml-kem")]
 macro_rules! ml_kem {
@@ -110,13 +110,14 @@ macro_rules! ml_kem {
             }
 
             fn derive_public(&self, private: &[u8]) -> Option<Vec<u8>> {
-                let key = kylix_ml_kem::$module::DecapsulationKey::from_bytes(private).ok()?;
+                let key = &kylix_ml_kem::$module::DecapsulationKey::from_bytes(private);
+                let key = key.as_ref().ok()?;
                 Some(key.encapsulation_key().ok()?.as_bytes().to_vec())
             }
 
             fn expand(&self, seed: &[u8]) -> Option<Pair> {
-                let seed = kylix_ml_kem::Seed::from_bytes(seed).ok()?;
-                let (private, public) = &Self::keygen_from_seed(&seed);
+                let seed = &kylix_ml_kem::Seed::from_bytes(seed);
+                let (private, public) = &Self::keygen_from_seed(seed.as_ref().ok()?);
                 Some(Pair {
                     private: Zeroizing::new(private.as_bytes().to_vec()),
                     public: public.as_bytes().to_vec(),
@@ -146,13 +147,14 @@ macro_rules! ml_dsa {
     ($($marker:ident: $module:ident;)*) => {$(
         impl Backend for crate::ml_dsa::$marker {
             fn derive_public(&self, private: &[u8]) -> Option<Vec<u8>> {
-                let key = kylix_ml_dsa::$module::SigningKey::from_bytes(private).ok()?;
+                let key = &kylix_ml_dsa::$module::SigningKey::from_bytes(private);
+                let key = key.as_ref().ok()?;
                 Some(key.verification_key().ok()?.as_bytes().to_vec())
             }
 
             fn expand(&self, seed: &[u8]) -> Option<Pair> {
-                let seed = kylix_ml_dsa::Seed::from_bytes(seed).ok()?;
-                let (private, public) = &Self::keygen_from_seed(&seed);
+                let seed = &kylix_ml_dsa::Seed::from_bytes(seed);
+                let (private, public) = &Self::keygen_from_seed(seed.as_ref().ok()?);
                 Some(Pair {
                     private: Zeroizing::new(private.as_bytes().to_vec()),
                     public: public.as_bytes().to_vec(),
@@ -182,7 +184,8 @@ macro_rules! slh_dsa {
     ($($marker:ident: $module:ident;)*) => {$(
         impl Backend for crate::slh_dsa::$marker {
             fn derive_public(&self, private: &[u8]) -> Option<Vec<u8>> {
-                let key = kylix_slh_dsa::$module::SigningKey::from_bytes(private).ok()?;
+                let key = &kylix_slh_dsa::$module::SigningKey::from_bytes(private);
+                let key = key.as_ref().ok()?;
                 Some(key.verification_key().as_bytes().to_vec())
             }
 

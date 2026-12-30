@@ -571,7 +571,7 @@ fn pem_armor_is_strict() {
         armor(&format!("={symbols}8")),
         armor(&format!("{symbols}\x0c8=")),
         armor(&format!("{symbols}\u{e9}=")),
-        armor(&"A".repeat(0x2_0000)),
+        armor(&("A".repeat(87_388) + "AA==")),
     ] {
         assert_eq!(
             PrivateKey::from_pem(&rejected).unwrap_err(),

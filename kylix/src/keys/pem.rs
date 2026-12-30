@@ -13,7 +13,7 @@ const BEGIN: &str = "-----BEGIN ";
 const END: &str = "-----END ";
 const DASHES: &str = "-----";
 const LINE_BYTES: usize = 48;
-const MAX_DECODED_LEN: usize = (4 + 0xffff_usize).next_multiple_of(3);
+const MAX_SYMBOLS: usize = (4 + 0xffff_usize).div_ceil(3) * 4;
 
 pub(super) fn is_pem(input: &[u8]) -> bool {
     input.trim_ascii().starts_with(BEGIN.as_bytes())
@@ -29,10 +29,10 @@ pub(super) fn encode(label: &str, der: &[u8]) -> String {
     for line in der.chunks(LINE_BYTES) {
         for chunk in line.chunks(3) {
             let byte = |i: usize| u32::from(chunk.get(i).copied().unwrap_or(0));
-            let group = byte(0) << 16 | byte(1) << 8 | byte(2);
+            let group = Zeroizing::new(byte(0) << 16 | byte(1) << 8 | byte(2));
             for i in 0..4 {
                 out.push(if i <= chunk.len() {
-                    symbol(group >> (18 - 6 * i) & 0x3f)
+                    symbol(*group >> (18 - 6 * i) & 0x3f)
                 } else {
                     '='
                 });
@@ -74,9 +74,10 @@ fn is_newline(byte: &u8) -> bool {
 }
 
 fn decode_base64(body: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
-    let capacity = body.len().div_ceil(4) * 3;
-    let mut out = Zeroizing::new(Vec::with_capacity(capacity.min(MAX_DECODED_LEN)));
-    let (mut group, mut symbols, mut padding, mut invalid) = (0u32, 0usize, 0usize, 0i16);
+    let capacity = body.len().min(MAX_SYMBOLS).div_ceil(4) * 3;
+    let mut out = Zeroizing::new(Vec::with_capacity(capacity));
+    let mut group = Zeroizing::new(0u32);
+    let (mut symbols, mut padding, mut invalid) = (0usize, 0usize, 0i16);
     for byte in body {
         // `subtle` rather than `match`: the compiler may turn a match into range
         // tests, whose branches would tell letters from digits in a private key.
@@ -90,33 +91,30 @@ fn decode_base64(body: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
             padding += 1;
             continue;
         }
-        if padding != 0 {
+        if padding != 0 || symbols == MAX_SYMBOLS {
             return Err(Error::InvalidPem);
         }
         let value = value(*byte);
         invalid |= value;
-        group = group << 6 | u32::from(value as u16 & 0x3f);
+        *group = *group << 6 | u32::from(value as u16 & 0x3f);
         symbols += 1;
         if symbols % 4 == 0 {
-            if out.len() == MAX_DECODED_LEN {
-                return Err(Error::InvalidPem);
-            }
-            out.push((group >> 16) as u8);
-            out.push((group >> 8) as u8);
-            out.push(group as u8);
-            group = 0;
+            out.push((*group >> 16) as u8);
+            out.push((*group >> 8) as u8);
+            out.push(*group as u8);
+            *group = 0;
         }
     }
     let unused_bits = match (symbols % 4, padding) {
         (0, 0) => 0,
         (2, 2) => {
-            out.push((group >> 4) as u8);
-            group & 0xf
+            out.push((*group >> 4) as u8);
+            *group & 0xf
         }
         (3, 1) => {
-            out.push((group >> 10) as u8);
-            out.push((group >> 2) as u8);
-            group & 0x3
+            out.push((*group >> 10) as u8);
+            out.push((*group >> 2) as u8);
+            *group & 0x3
         }
         _ => return Err(Error::InvalidPem),
     };
