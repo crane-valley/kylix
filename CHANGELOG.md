@@ -313,13 +313,13 @@ CLI-only release with security improvements and new features.
 - Constant-time operations using `subtle` crate
 - Zeroization of sensitive data using `zeroize` crate
 
-[Unreleased]: https://github.com/crane-valley/kylix/compare/v0.4.5...HEAD
-[0.4.5]: https://github.com/crane-valley/kylix/compare/v0.4.4...v0.4.5
-[0.4.4]: https://github.com/crane-valley/kylix/compare/v0.4.3...v0.4.4
-[0.4.3]: https://github.com/crane-valley/kylix/compare/v0.4.2...v0.4.3
-[0.4.2]: https://github.com/crane-valley/kylix/compare/v0.4.1...v0.4.2
-[0.4.1]: https://github.com/crane-valley/kylix/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/crane-valley/kylix/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/crane-valley/kylix/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/crane-valley/kylix/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/crane-valley/kylix/releases/tag/v0.1.0
+[Unreleased]: https://github.com/crane-valley/kylix/compare/b0c7c1da71472fb8a43d6a370c4d713a3bc44d1f...main
+[0.4.5]: https://github.com/crane-valley/kylix/compare/675e6fab4ef0b15a629e311deca8c90c2d93049d...b0c7c1da71472fb8a43d6a370c4d713a3bc44d1f
+[0.4.4]: https://github.com/crane-valley/kylix/compare/df5dae7d1350bce54b044f38d259e95900d71881...675e6fab4ef0b15a629e311deca8c90c2d93049d
+[0.4.3]: https://github.com/crane-valley/kylix/compare/35c850589be7af04a2787c2b8826d2693126e43e...df5dae7d1350bce54b044f38d259e95900d71881
+[0.4.2]: https://github.com/crane-valley/kylix/compare/b1d31beab8615ef1d3681a5c0c9f019887d005c8...35c850589be7af04a2787c2b8826d2693126e43e
+[0.4.1]: https://github.com/crane-valley/kylix/compare/7bafcbb573cbee2c75cfa494633876123b55f3b8...b1d31beab8615ef1d3681a5c0c9f019887d005c8
+[0.4.0]: https://github.com/crane-valley/kylix/compare/b3644e61f7aa35aa897ec54ecb01d89e60d4ce6e...7bafcbb573cbee2c75cfa494633876123b55f3b8
+[0.3.0]: https://github.com/crane-valley/kylix/compare/8bf594c0dc56785a2ca5e38f152aeefbe49861b0...b3644e61f7aa35aa897ec54ecb01d89e60d4ce6e
+[0.2.0]: https://github.com/crane-valley/kylix/compare/2fa9667643af86b4c19c2334b34903079ddf6761...8bf594c0dc56785a2ca5e38f152aeefbe49861b0
+[0.1.0]: https://github.com/crane-valley/kylix/commit/2fa9667643af86b4c19c2334b34903079ddf6761

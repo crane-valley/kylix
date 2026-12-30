@@ -5,7 +5,8 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![MSRV](https://img.shields.io/badge/MSRV-1.85-blue.svg)](https://blog.rust-lang.org/2025/02/20/Rust-1.85.0/)
 
-A post-quantum cryptography library implementing NIST FIPS standards in pure Rust.
+Kylix is an experimental implementation of NIST post-quantum cryptography
+standards in pure Rust. It is available as source only.
 
 ## Security
 
@@ -164,24 +165,8 @@ The `Signer::sign` implementations for ML-DSA and SLH-DSA sign deterministically
 
 ## Command-Line Interface
 
-The `kylix` CLI is available in a separate repository: [crane-valley/kylix-cli](https://github.com/crane-valley/kylix-cli)
-
-```bash
-# Linux/macOS
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/crane-valley/kylix-cli/releases/latest/download/kylix-cli-installer.sh | sh
-```
-
-```powershell
-# Windows PowerShell
-powershell -ExecutionPolicy ByPass -c "irm https://github.com/crane-valley/kylix-cli/releases/latest/download/kylix-cli-installer.ps1 | iex"
-```
-
-```bash
-# Install from source
-cargo install --git https://github.com/crane-valley/kylix-cli kylix-cli
-```
-
-See the [kylix-cli repository](https://github.com/crane-valley/kylix-cli) for full usage documentation.
+Build the [`kylix` CLI from source](https://github.com/crane-valley/kylix-cli#installation)
+at a reviewed CLI commit. The CLI workspace pins its own Kylix revision.
 
 ## Repository Guide
 
@@ -223,9 +208,8 @@ This project is licensed under the [MIT License](LICENSE).
 
 ## Contributing
 
-Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for the
-human-facing workflow and checks, then see [CLAUDE.md](CLAUDE.md) for additional
-repository-specific guidance used by coding agents.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and checks, and
+[CLAUDE.md](CLAUDE.md) for repository-specific guidance for coding agents.
 
 ## References
 

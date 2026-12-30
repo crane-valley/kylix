@@ -11,7 +11,7 @@ packaging, or audit readiness are deferred unless the project direction changes.
 
 ## Current Status
 
-- **Latest published release**: `v0.4.5` (the `0.4.x` crates were removed from crates.io; the workspace is now source-only)
+- Pin a reviewed commit from `main` for source builds. Historical versions in [CHANGELOG.md](CHANGELOG.md) link to commits.
 - **Workspace version on `main`**: `0.5.0` (unreleased; see `CHANGELOG.md`)
 
 ### Completed on `main`

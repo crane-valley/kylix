@@ -12,9 +12,9 @@
 ## Supported Versions
 
 Kylix is distributed as source from this repository. Every workspace
-package is `publish = false`. The last published release was 0.4.5; the
-0.4.x crates were removed from crates.io and can no longer be downloaded
-there. This project publishes no code on crates.io, and any `kylix-*`
+package is `publish = false`. Pin a reviewed commit from `main`. The GitHub
+releases and tags through 0.4.5 have been removed, as have the 0.4.x
+crates on crates.io. This project publishes no code on crates.io, and any `kylix-*`
 crate found there should not be assumed to come from this project or to
 contain Kylix. The `main` branch carries the unreleased 0.5.0 workspace,
 which contains security and correctness fixes that are not in any
