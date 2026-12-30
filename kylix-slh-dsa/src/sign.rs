@@ -450,7 +450,7 @@ pub(crate) fn slh_sign_with_prefix<
     let md = scratch_slice(&mut md_stack, &mut md_heap, md_bytes);
     let (md_len, idx_tree, idx_leaf) = parse_digest_to::<K, A, H_PRIME, D>(md, digest);
 
-    let mut adrs = fors_tree_address(idx_tree, idx_leaf);
+    let adrs = fors_tree_address(idx_tree, idx_leaf);
 
     // Pre-allocate single signature buffer: R || SIG_FORS || SIG_HT
     let (fors_sig_len, sig_len) = signature_lengths::<N, WOTS_LEN, H_PRIME, D, K, A>();
@@ -478,7 +478,7 @@ pub(crate) fn slh_sign_with_prefix<
         &signature[N..N + fors_sig_len],
         &md[..md_len],
         sk.pk_seed,
-        &mut adrs,
+        &adrs,
         K,
         A,
     );
@@ -614,7 +614,7 @@ fn slh_verify_impl<
     let md = scratch_slice(&mut md_stack, &mut md_heap, md_bytes);
     let (md_len, idx_tree, idx_leaf) = parse_digest_to::<K, A, H_PRIME, D>(md, digest);
 
-    let mut adrs = fors_tree_address(idx_tree, idx_leaf);
+    let adrs = fors_tree_address(idx_tree, idx_leaf);
 
     // Recover FORS public key from signature (sequential)
     let mut pk_fors = [0u8; MAX_N];
@@ -623,7 +623,7 @@ fn slh_verify_impl<
         sig_fors,
         &md[..md_len],
         &pk.pk_seed,
-        &mut adrs,
+        &adrs,
         K,
         A,
     );

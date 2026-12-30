@@ -196,11 +196,11 @@ Hashes that absorb secret material run on wipeable state:
   SHAKE sets (in SLH-DSA: PRF, PRF_msg and F) use the sponge in
   `kylix_core::hash`. Its Keccak state is its only storage and is wiped after
   finalization and on drop
-  (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). Batched SLH-DSA PRF
-  and F calls use `kylix_core::lanes::State` instead, which is also wiped on
-  drop (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). Hashes over public
-  inputs (for example matrix expansion, and SLH-DSA H, T_l and H_msg) stay on
-  the `sha3` and `sha2` crates.
+  (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). Batched SLH-DSA PRF,
+  F and FORS H calls use `kylix_core::lanes::State` instead, which is also
+  wiped on drop (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). Other
+  hashes over public inputs (for example matrix expansion, and SLH-DSA H in
+  XMSS trees, T_l and H_msg) stay on the `sha3` and `sha2` crates.
 - In the SLH-DSA SHA2 sets, PRF (SK.seed) and the HMAC PRF_msg (SK.prf) run on
   in-crate SHA-256/SHA-512 hashers whose state and buffer are wiped after
   finalization and on drop, and whose compression wipes its message schedule

@@ -190,7 +190,7 @@ pub fn fors_sign<H: HashSuite>(
 /// * `sig_fors` - FORS signature
 /// * `md` - Message digest
 /// * `pk_seed` - Public seed
-/// * `adrs` - Address (will be modified during computation)
+/// * `adrs` - Address
 /// * `k` - Number of FORS trees
 /// * `a` - Height of each FORS tree
 ///
@@ -201,7 +201,7 @@ pub fn fors_pk_from_sig<H: HashSuite>(
     sig_fors: &[u8],
     md: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
     k: usize,
     a: usize,
 ) -> Vec<u8> {
@@ -216,7 +216,7 @@ pub fn fors_pk_from_sig_to<H: HashSuite>(
     sig_fors: &[u8],
     md: &[u8],
     pk_seed: &[u8],
-    adrs: &mut Address,
+    adrs: &Address,
     k: usize,
     a: usize,
 ) {
@@ -228,8 +228,8 @@ pub fn fors_pk_from_sig_to<H: HashSuite>(
 
     let sig_elem_size = n + a * n; // sk element + auth path
     let roots_len = k * n;
-    let forest_adrs = *adrs;
-    let mut fill_roots = |roots: &mut [u8]| {
+    let fill_roots = |roots: &mut [u8]| {
+        let mut adrs = *adrs;
         let mut node = [0u8; MAX_N];
         let mut tmp = [0u8; MAX_N];
 
@@ -244,7 +244,7 @@ pub fn fors_pk_from_sig_to<H: HashSuite>(
             adrs.set_type(AdrsType::ForsTree);
             adrs.set_tree_height(0);
             adrs.set_tree_index(leaf);
-            H::f_to(&mut node[..n], pk_seed, adrs, sk);
+            H::f_to(&mut node[..n], pk_seed, &adrs, sk);
 
             // Climb the tree using authentication path
             for j in 0..a {
@@ -255,9 +255,9 @@ pub fn fors_pk_from_sig_to<H: HashSuite>(
                 adrs.set_tree_index(leaf >> (j + 1));
 
                 if (leaf >> j) & 1 == 0 {
-                    H::h_to(&mut tmp[..n], pk_seed, adrs, &node[..n], auth_j);
+                    H::h_to(&mut tmp[..n], pk_seed, &adrs, &node[..n], auth_j);
                 } else {
-                    H::h_to(&mut tmp[..n], pk_seed, adrs, auth_j, &node[..n]);
+                    H::h_to(&mut tmp[..n], pk_seed, &adrs, auth_j, &node[..n]);
                 }
                 node[..n].copy_from_slice(&tmp[..n]);
             }
@@ -284,7 +284,7 @@ pub fn fors_pk_from_sig_to<H: HashSuite>(
             &sig_fors[..k * sig_elem_size],
             &leaves,
             pk_seed,
-            &forest_adrs,
+            adrs,
         ))
     {
         fill_roots(roots);
@@ -556,9 +556,9 @@ mod tests {
         let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &sign_adrs, K, A);
 
         // Verify
-        let mut verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+        let verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let recovered_pk =
-            fors_pk_from_sig::<Shake128Hash>(&sig, &md, &pk_seed, &mut verify_adrs, K, A);
+            fors_pk_from_sig::<Shake128Hash>(&sig, &md, &pk_seed, &verify_adrs, K, A);
 
         assert_eq!(expected_pk, recovered_pk);
     }
@@ -578,9 +578,9 @@ mod tests {
             let sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
             let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &sign_adrs, K, A);
 
-            let mut verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+            let verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
             let recovered_pk =
-                fors_pk_from_sig::<Shake128Hash>(&sig, &md, &pk_seed, &mut verify_adrs, K, A);
+                fors_pk_from_sig::<Shake128Hash>(&sig, &md, &pk_seed, &verify_adrs, K, A);
 
             assert_eq!(expected_pk, recovered_pk, "Failed for md byte {byte}");
         }
@@ -602,9 +602,9 @@ mod tests {
         let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &sign_adrs, K, A);
 
         // Verify with wrong md
-        let mut verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
+        let verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let recovered_pk =
-            fors_pk_from_sig::<Shake128Hash>(&sig, &wrong_md, &pk_seed, &mut verify_adrs, K, A);
+            fors_pk_from_sig::<Shake128Hash>(&sig, &wrong_md, &pk_seed, &verify_adrs, K, A);
 
         assert_ne!(expected_pk, recovered_pk);
     }

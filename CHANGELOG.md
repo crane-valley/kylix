@@ -17,8 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ML-KEM first checks the hash and the coefficients of the embedded key, not
   the secret vector. ML-DSA recomputes the key and rejects secret vectors that
   are out of range or do not match `t0` and `tr`.
-- `kylix-core` exposes `lanes`, a multi-lane Keccak-f[1600] behind the optional
-  `simd` feature (ADR 0005).
+- `kylix-core` exposes `lanes`, a multi-lane Keccak-f[1600]. Its vector
+  backends need the new `simd` feature and a supported CPU (ADR 0005).
 - ML-DSA signing keys support `prepare()` for repeated one-shot or streaming
   signatures. The prepared key borrows the original and caches only the public
   matrix. The signature encoding and deterministic signing policy are unchanged.

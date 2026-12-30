@@ -45,7 +45,7 @@ pub fn xmss_node<H: HashSuite, const WOTS_LEN: usize>(
         let mut leaf_adrs = *adrs;
         leaf_adrs.set_type(AdrsType::WotsHash);
         leaf_adrs.set_keypair(i);
-        wots_pk_gen::<H, WOTS_LEN>(sk_seed, pk_seed, &mut leaf_adrs)
+        wots_pk_gen::<H, WOTS_LEN>(sk_seed, pk_seed, &leaf_adrs)
     } else {
         // Internal node: hash of children
         // Pass copies of address to children to avoid mutation issues
@@ -88,7 +88,7 @@ pub fn xmss_node_to<H: HashSuite, const WOTS_LEN: usize>(
         let mut leaf_adrs = *adrs;
         leaf_adrs.set_type(AdrsType::WotsHash);
         leaf_adrs.set_keypair(i);
-        wots_pk_gen_to::<H, WOTS_LEN>(out, sk_seed, pk_seed, &mut leaf_adrs);
+        wots_pk_gen_to::<H, WOTS_LEN>(out, sk_seed, pk_seed, &leaf_adrs);
     } else {
         // Internal node: hash of children using stack buffers
         let mut left = [0u8; MAX_N];
@@ -146,7 +146,7 @@ pub fn xmss_sign_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1: usize>
         message,
         sk_seed,
         pk_seed,
-        &mut wots_adrs,
+        &wots_adrs,
     );
 
     // Compute authentication path directly into output buffer
@@ -252,7 +252,7 @@ pub fn xmss_pk_from_sig_to<H: HashSuite, const WOTS_LEN: usize, const WOTS_LEN1:
         sig_wots,
         message,
         pk_seed,
-        &mut wots_adrs,
+        &wots_adrs,
     );
 
     // Climb the tree using authentication path with stack buffers
