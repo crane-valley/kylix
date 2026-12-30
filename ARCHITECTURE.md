@@ -264,6 +264,12 @@ All types provide:
 - `as_bytes() -> &[u8]` for serialization
 - Fixed-size arrays (stack-allocated) except SLH-DSA `Signature` (heap, up to 49 KB)
 
+ML-KEM and ML-DSA also have a `Seed` type, one per crate and shared by all
+parameter sets. `keygen_from_seed` expands it. Every private key type can
+return its public key. ML-KEM checks the hash and the coefficients of the
+embedded key, ML-DSA recomputes the key from the secret vectors, and SLH-DSA
+copies the stored key without checking it.
+
 ## Feature Flag Design
 
 ### Umbrella Crate (kylix-pqc)

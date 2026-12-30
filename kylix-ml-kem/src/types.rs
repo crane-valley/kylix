@@ -107,8 +107,9 @@ macro_rules! define_ml_kem_variant {
         ss_size: $ss_size:expr
     ) => {
         use crate::k_pke::CiphertextMut;
-        use crate::kem::prepared::{PreparedDk, PreparedEk};
+        use crate::kem::prepared::{embedded_ek, PreparedDk, PreparedEk};
         use crate::kem::{ml_kem_decaps_into, ml_kem_keygen_into, CheckedEk};
+        use crate::Seed;
         use kylix_core::{Kem, Result};
         use rand_core::CryptoRng;
         use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
@@ -146,6 +147,19 @@ macro_rules! define_ml_kem_variant {
             )
         }
 
+        // Out of line for the same reason as `generate_keypair`.
+        #[inline(never)]
+        fn expand_seed(seed: &Seed) -> (DecapsulationKey, EncapsulationKey) {
+            let (d, z) = seed.halves();
+            let mut dk = DecapsulationKey { bytes: [0u8; DECAPSULATION_KEY_SIZE] };
+            let mut ek = [0u8; ENCAPSULATION_KEY_SIZE];
+            ml_kem_keygen_into::<K, ETA1>(d, z, &mut dk.bytes, &mut ek);
+            (
+                DecapsulationKey { bytes: dk.bytes },
+                EncapsulationKey { bytes: ek },
+            )
+        }
+
         /// A checked public key and its expanded public matrix.
         /// Encapsulation recomputes the public key hash on each call.
         /// Created by [`EncapsulationKey::prepare`].
@@ -173,6 +187,14 @@ macro_rules! define_ml_kem_variant {
             /// is expanded (2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024).
             pub fn prepare(&self) -> Result<PreparedDecapsulationKey<'_>> {
                 PreparedDk::new(self.as_bytes()).map(PreparedDecapsulationKey)
+            }
+
+            /// Get the embedded encapsulation key after the hash check of FIPS 203
+            /// section 7.3 and the modulus check of section 7.2.
+            ///
+            /// The secret vector and the implicit rejection value `z` are not checked.
+            pub fn encapsulation_key(&self) -> Result<EncapsulationKey> {
+                embedded_ek::<K>(self.as_bytes()).and_then(EncapsulationKey::from_bytes)
             }
         }
 
@@ -212,6 +234,13 @@ macro_rules! define_ml_kem_variant {
 
         $(#[$variant_doc])*
         pub struct $variant_name;
+
+        impl $variant_name {
+            /// Expand a seed into its key pair, as `Kem::keygen` does with a fresh one.
+            pub fn keygen_from_seed(seed: &Seed) -> (DecapsulationKey, EncapsulationKey) {
+                expand_seed(seed)
+            }
+        }
 
         impl Kem for $variant_name {
             type DecapsulationKey = DecapsulationKey;
@@ -276,6 +305,37 @@ macro_rules! define_ml_kem_variant {
                 assert_eq!($variant_name::ENCAPSULATION_KEY_SIZE, $ek_size);
                 assert_eq!($variant_name::CIPHERTEXT_SIZE, $ct_size);
                 assert_eq!($variant_name::SHARED_SECRET_SIZE, $ss_size);
+            }
+
+            #[test]
+            fn seed_expansion_matches_keygen_and_the_low_level_function() {
+                use rand::{rngs::StdRng, SeedableRng};
+                let seed = Seed::generate(&mut StdRng::from_seed([9; 32]));
+                let (dk, ek) = $variant_name::keygen_from_seed(&seed);
+                let (random_dk, random_ek) =
+                    $variant_name::keygen(&mut StdRng::from_seed([9; 32])).unwrap();
+                assert_eq!(dk.as_bytes(), random_dk.as_bytes());
+                assert_eq!(ek.as_bytes(), random_ek.as_bytes());
+
+                let mut bytes = [0x11; 64];
+                bytes[32..].fill(0x22);
+                let (dk, ek) =
+                    $variant_name::keygen_from_seed(&Seed::from_bytes(&bytes).unwrap());
+                let (raw_dk, raw_ek) = ml_kem_keygen::<K, ETA1>(&[0x11; 32], &[0x22; 32]);
+                assert_eq!(dk.as_bytes(), raw_dk);
+                assert_eq!(ek.as_bytes(), raw_ek);
+                assert_eq!(dk.encapsulation_key().unwrap().as_bytes(), raw_ek);
+            }
+
+            #[test]
+            fn encapsulation_key_rejects_a_damaged_public_part() {
+                let seed = Seed::from_bytes(&[3; 64]).unwrap();
+                let hash = DECAPSULATION_KEY_SIZE - 64;
+                for offset in [hash - 1, hash] {
+                    let (mut dk, _) = $variant_name::keygen_from_seed(&seed);
+                    dk.bytes[offset] ^= 1;
+                    assert!(matches!(dk.encapsulation_key(), Err(Error::EncodingError)));
+                }
             }
 
             #[test]
@@ -352,6 +412,7 @@ macro_rules! define_ml_kem_variant {
                 ek[1] |= 0x0f;
                 tail[..32].copy_from_slice(&crate::hash::hash_h(ek));
                 assert!(matches!(dk.prepare(), Err(Error::EncodingError)));
+                assert!(matches!(dk.encapsulation_key(), Err(Error::EncodingError)));
             }
 
             #[test]

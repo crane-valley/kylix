@@ -12,6 +12,12 @@ fn expand<const K: usize>(ek: &[u8]) -> Result<Matrix<K>> {
     Ok(sample_matrix(rho, true))
 }
 
+pub(crate) fn embedded_ek<const K: usize>(dk: &[u8]) -> Result<&[u8]> {
+    let parts = DecapsulationKeyParts::<K>::parse(dk)?;
+    parts.check(&hash_h(parts.ek))?;
+    Ok(parts.ek)
+}
+
 pub(crate) struct PreparedEk<'a, const K: usize> {
     ek: CheckedEk<'a, K>,
     matrix: Matrix<K>,
