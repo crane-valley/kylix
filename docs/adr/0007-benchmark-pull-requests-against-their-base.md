@@ -40,10 +40,11 @@ Chosen option: 2, with a job that fails on the repeated measurement.
 - `.github/workflows/benchmarks.yml` compares the pull request merge
   commit with its first parent. They differ only by the pull request, even
   when its branch is behind `main`.
-- `kylix-bench` from a pinned CLI commit becomes a workspace member of
-  both checkouts. Each revision keeps its own `Cargo.toml`, `Cargo.lock`
-  and `.cargo/config.toml`, so dependency and profile changes are measured
-  too. Option 1 would use the CLI lockfile for both sides and hide them.
+- `kylix-bench` is a workspace member of both checkouts. Until ADR 0009 it
+  was copied there from a pinned CLI commit. Each revision keeps its own
+  `Cargo.toml`, `Cargo.lock` and `.cargo/config.toml`, so dependency and
+  profile changes are measured too. Option 1 would use the CLI lockfile for
+  both sides and hide them.
 - The CLI comparison script runs unmodified. On Linux it measures four
   alternating pairs, then rechecks each case that looks at least 3% slower.
   Option 3 would duplicate that script and its tests.
@@ -54,7 +55,7 @@ Chosen option: 2, with a job that fails on the repeated measurement.
   in one of four runs.
 - A change confined to one algorithm crate runs that family. Any other
   build input, such as `kylix-core`, the facade, the workspace manifest, the
-  lockfile, `.cargo/` or the workflow, runs all three.
+  lockfile, `.cargo/`, `kylix-bench` or the workflow, runs all three.
 - SLH-DSA uses the SHAKE-128f, 192f and 256f sets. The s sets run the same
   code with other tree sizes and take about ten times longer to sign.
 - x86_64 Linux covers AVX2 and, on most runners, AVX-512. Both arm64 runners
@@ -106,7 +107,3 @@ slowdown on macOS in only two of those six runs.
   security control.
 - SLH-DSA with SHA-2 is not measured because `kylix-bench` has no such
   benchmark.
-- Until the repositories are merged, a change to the public API that the
-  pinned benchmarks use fails the build in this workflow. Afterwards the
-  CLI checkout and the step that adds the crate can be deleted, and the
-  script path changes.

@@ -176,8 +176,8 @@ Run: commit 57c10df (2026-01-25) for the Kylix and libcrux rows, commit 85e3b23
 for the RustCrypto and pqcrypto rows. Not comparable with the Summary above, and
 older than several optimizations of Kylix. These are historical figures and cannot
 be reproduced with the current `kylix-bench` crate. The
-[pull request reports](#ml-kem-pull-request-reports) compare the current code
-with liboqs.
+[External Tools reports](#ml-kem-and-ml-dsa-against-liboqs) compare the current
+code with liboqs.
 
 | Library | KeyGen | Encaps | Decaps |
 |---------|--------|--------|--------|
@@ -209,8 +209,8 @@ separate measurement.
 ### Pull requests against their base
 
 The [benchmark workflow](.github/workflows/benchmarks.yml) runs on PRs to
-`main` that change library sources, a manifest, `Cargo.lock`, `.cargo/` or
-the workflow itself. It measures the PR and its base in alternation on the
+`main` that change library sources, a manifest, `Cargo.lock`, `.cargo/`,
+`kylix-bench/`, the comparison scripts or the workflow itself. It measures the PR and its base in alternation on the
 same runner, on x86_64 Linux, ARM64 Linux and ARM64 macOS. A PR that changes
 only algorithm crates measures those families; any other change measures
 ML-KEM, ML-DSA and SLH-DSA.
@@ -334,20 +334,6 @@ Reports remain available for seven days as
 **Benchmark Track** publishes [single-revision results](https://crane-valley.github.io/kylix/dev/bench/)
 of every commit on `main`. Separate points can come from different hosts. Use a
 same-runner comparison to investigate a change.
-
-### ML-KEM pull request reports
-
-The [ML-KEM comparison workflow](.github/workflows/ml-kem-comparison.yml)
-runs on PRs to `main` that change `kylix-core/src/`, `kylix-ml-kem/src/` or
-the workflow itself.
-Each Linux and macOS job summarizes the comparison with liboqs. For
-same-repository PRs, except Dependabot runs, a separate job posts one
-comment per OS once both comparisons succeed, with a link to the producing
-attempt.
-
-If a comment is missing, rerun the appropriate `compare` job to post a
-fresh report for that OS. Rerunning only `comment` succeeds without
-reposting earlier results. Earlier comments remain unchanged.
 
 ### Using kylix CLI (Recommended)
 

@@ -203,7 +203,6 @@ def report(summary, raw, suites, cases, selected, checks, minutes):
     print("Median times in ns/iter. Changes use paired ratios. Negative is faster.\n", file=summary)
     print("| Benchmark | Base | Candidate | Screen | Range | Faster pairs | Assessment |", file=summary)
     print("|---|---:|---:|---:|---:|---:|---|", file=summary)
-    alert = False
     for name in sorted(base.targets.keys() | candidate.targets.keys()):
         if name not in cases:
             status = "Added" if name in candidate.targets else "Removed"
@@ -216,7 +215,6 @@ def report(summary, raw, suites, cases, selected, checks, minutes):
         status, advisory = assess(screen, evidence, name in selected)
         if advisory:
             print(f"::warning::{name} median time at least doubled in both passes on this runner")
-            alert = True
         elif (not screen.control and not screen.changed and screen.change >= ADVISORY_RATIO
               and evidence is None):
             print(f"::notice::{name} needs manual review. The screen time at least doubled, "
@@ -260,7 +258,6 @@ def report(summary, raw, suites, cases, selected, checks, minutes):
             print(f"| `{name}` | {pct(e.change):+.2f}% | {pct(e.low):+.2f}% to {pct(e.high):+.2f}% "
                   f"| {pct(e.base_noise):.2f}% | {pct(e.candidate_noise):.2f}% | {e.above}/16 |",
                   file=summary)
-    return alert
 
 
 def main():
@@ -319,10 +316,7 @@ def main():
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary, \
             open("results.csv", "w", newline="") as raw:
         print(heading, file=summary)
-        alert = report(summary, raw, suites, cases, selected, checks, minutes)
-    if alert:
-        with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-            print(f"{os.environ['PLATFORM']}=true", file=out)
+        report(summary, raw, suites, cases, selected, checks, minutes)
 
 
 if __name__ == "__main__":

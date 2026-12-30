@@ -15,7 +15,7 @@ path = "src/main.rs"
 
 [features]
 default = []
-bench = ["dep:kylix-bench", "dep:which"]
+bench = ["dep:kylix-bench", "dep:serde_json", "dep:which"]
 
 [dependencies]
 kylix-pqc = { workspace = true, features = ["keys"] }
@@ -27,9 +27,9 @@ base64.workspace = true
 anyhow.workspace = true
 rand.workspace = true
 zeroize.workspace = true
-serde_json.workspace = true
 
 kylix-bench = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 which = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
