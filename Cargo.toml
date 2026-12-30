@@ -7,6 +7,7 @@ members = [
     "kylix-ml-dsa",
     "kylix-slh-dsa",
     "kylix-test-util",
+    "tools/comment-check",
 ]
 exclude = [
     "kylix/fuzz",

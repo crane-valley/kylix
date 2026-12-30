@@ -16,6 +16,7 @@ Before committing or creating a PR, always run:
 2. `cargo clippy --all-targets --all-features -- -D warnings`
 3. `cargo clippy --all-targets --no-default-features -- -D warnings`
 4. `cargo test --workspace --all-features`
+5. `cargo run -p comment-check`
 
 ## Security: Handling Sensitive Data
 
@@ -85,7 +86,7 @@ Three dispatch flavors (macros in kylix-core):
 
 - dudect-based timing tests in `timing/` directory (excluded from workspace)
 - Run: `cargo run --release --manifest-path timing/Cargo.toml --bin ml_kem` (must be release for meaningful timing)
-- CI gate: `timing/dudect-gate.sh` runs the ML-KEM benches (1M measurements each). A bench with `|max t| > 10` (dudect's own failure level) is rerun and fails the job only if a majority of up to three runs exceed 10, since one noisy shared-runner run can; `4.5 < |max t| <= 10` is a warning. A crashed or incomplete run, a missing or unparsable result, or a failed threshold comparison also fails.
+- CI gate: `timing/dudect-gate.sh` runs the ML-KEM benches; limits and reruns are in ARCHITECTURE.md
 - All secret-dependent branches must use `subtle::Choice` / `subtle::ct_eq`
 - NEVER use `if` / `match` / `==` on secret data -- use `subtle` crate operations
 

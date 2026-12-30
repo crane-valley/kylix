@@ -38,6 +38,7 @@ kylix-core provides:
 | `kylix-ml-dsa/` | `kylix-ml-dsa` | ML-DSA implementation crate |
 | `kylix-slh-dsa/` | `kylix-slh-dsa` | SLH-DSA implementation crate |
 | `timing/` | `kylix-timing` | Dudect-based timing checks, excluded from the default workspace |
+| `tools/comment-check/` | `comment-check` | Counts source comments against a recorded budget (`docs/adr/0008-count-source-comments-against-a-recorded-budget.md`) |
 | `{crate}/fuzz/` | cargo-fuzz targets | Per-crate fuzz harnesses, excluded from the default workspace |
 
 ## Module Layout

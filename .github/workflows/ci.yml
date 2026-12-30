@@ -25,6 +25,8 @@ jobs:
           toolchain: stable
           components: rustfmt
       - run: cargo fmt --all --check
+      - run: cargo test --locked -p comment-check
+      - run: cargo run --locked -p comment-check
       - name: Verify workspace packages are not publishable
         run: |
           cargo metadata --no-deps --format-version 1 |

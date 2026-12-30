@@ -1,0 +1,137 @@
+# Comment lines in each Rust file, checked by `cargo run -p comment-check`. A file
+# without an entry has none. `doc` counts doc comments outside the public API, `long` the
+# `//` blocks over three lines. `doc any` allows docs that are program text, such as
+# command-line help. In a merge conflict keep every entry, with `doc any` or the larger
+# number, and run the command with `-- --lower`. If it still fails, both branches added
+# comments: enter the counts that it prints.
+kylix-core/src/hash.rs
+  comment 2
+kylix-core/src/lanes.rs
+  comment 6
+kylix-core/src/simd.rs
+  comment 1
+kylix-ml-dsa/fuzz/fuzz_targets/fuzz_verify_bytes.rs
+  comment 3
+kylix-ml-dsa/src/lib.rs
+  comment 2
+kylix-ml-dsa/src/poly.rs
+  comment 3
+kylix-ml-dsa/src/polyvec.rs
+  comment 4
+kylix-ml-dsa/src/reduce.rs
+  comment 2
+kylix-ml-dsa/src/rounding.rs
+  comment 3
+kylix-ml-dsa/src/sample.rs
+  comment 2
+kylix-ml-dsa/src/sign.rs
+  comment 32
+kylix-ml-dsa/src/simd/avx2.rs
+  comment 1
+kylix-ml-dsa/src/simd/avx512.rs
+  comment 3
+kylix-ml-dsa/src/simd/dot.rs
+  comment 2
+kylix-ml-dsa/src/simd/norm.rs
+  comment 2
+kylix-ml-dsa/src/simd/rounding.rs
+  comment 1
+kylix-ml-dsa/src/simd/single.rs
+  doc 3
+  comment 2
+kylix-ml-dsa/src/simd/transform.rs
+  comment 2
+kylix-ml-dsa/src/simd/unpack.rs
+  comment 1
+kylix-ml-dsa/src/simd/vbmi.rs
+  comment 3
+kylix-ml-dsa/src/simd/xof.rs
+  doc 2
+  comment 40
+kylix-ml-dsa/src/types.rs
+  comment 5
+kylix-ml-kem/fuzz/fuzz_targets/fuzz_decaps.rs
+  comment 2
+kylix-ml-kem/src/encode.rs
+  comment 6
+kylix-ml-kem/src/k_pke.rs
+  comment 1
+kylix-ml-kem/src/kem.rs
+  comment 8
+kylix-ml-kem/src/kem/prepared.rs
+  comment 1
+kylix-ml-kem/src/lib.rs
+  comment 1
+kylix-ml-kem/src/ntt.rs
+  comment 2
+kylix-ml-kem/src/poly.rs
+  comment 4
+kylix-ml-kem/src/simd/avx2.rs
+  comment 13
+kylix-ml-kem/src/simd/neon.rs
+  comment 5
+kylix-ml-kem/src/simd/shake.rs
+  doc 14
+  comment 34
+kylix-ml-kem/src/simd/shake/bulk.rs
+  doc 1
+  comment 15
+kylix-ml-kem/src/simd/shake/bulk/rank2.rs
+  doc 3
+  comment 12
+kylix-ml-kem/src/simd/shake/mixed.rs
+  doc 3
+  comment 26
+kylix-ml-kem/src/simd/shake/rows.rs
+  doc 2
+  comment 2
+kylix-ml-kem/src/simd/shake/single.rs
+  doc 2
+  comment 7
+kylix-ml-kem/src/simd/shake/wide.rs
+  doc 2
+  comment 20
+kylix-ml-kem/src/simd/shake/wide/encaps.rs
+  doc 4
+  comment 6
+kylix-ml-kem/src/types.rs
+  comment 7
+kylix-slh-dsa/fuzz/fuzz_targets/fuzz_verify_bytes.rs
+  comment 6
+kylix-slh-dsa/src/fors.rs
+  comment 2
+kylix-slh-dsa/src/hash.rs
+  comment 1
+kylix-slh-dsa/src/hash_sha2.rs
+  comment 2
+kylix-slh-dsa/src/lanes.rs
+  doc 5
+  comment 1
+kylix-slh-dsa/src/lib.rs
+  comment 2
+kylix-slh-dsa/src/sign.rs
+  comment 4
+kylix-slh-dsa/src/types.rs
+  comment 3
+kylix-slh-dsa/src/wipe_sha2.rs
+  comment 6
+kylix-slh-dsa/tests/acvp_tests.rs
+  comment 3
+kylix-slh-dsa/tests/deterministic_fixtures.rs
+  comment 1
+kylix/src/keys/backend.rs
+  comment 4
+kylix/src/keys/der.rs
+  comment 3
+kylix/src/keys/mod.rs
+  comment 2
+kylix/src/keys/pem.rs
+  comment 4
+kylix/src/lib.rs
+  comment 2
+kylix/tests/key_files.rs
+  comment 2
+timing/src/bin/ml_dsa.rs
+  comment 3
+timing/src/bin/ml_kem.rs
+  comment 6
