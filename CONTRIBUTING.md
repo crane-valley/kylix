@@ -18,6 +18,7 @@ cargo fmt --all
 cargo clippy --all-targets --all-features -- -D warnings
 cargo clippy --all-targets --no-default-features -- -D warnings
 cargo test --workspace --all-features
+cargo run -p comment-check
 ```
 
 CI runs `cargo fmt --all --check` (instead of `cargo fmt --all`) and also fails a PR on the documentation, MSRV (`1.85.0`), `no_std`, and `wasm32` SIMD128 checks below, as well as tests at `opt-level` 0 and `z`, the `cargo audit` job, and the constant-time (dudect) gate (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
