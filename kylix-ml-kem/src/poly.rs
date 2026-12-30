@@ -99,8 +99,6 @@ pub fn poly_add(a: &Poly, b: &Poly) -> Poly {
 }
 
 /// Add polynomial `b` to `a` in place.
-// Currently unused; kept as part of the complete FIPS 203 primitive set.
-#[allow(dead_code)]
 pub fn poly_add_assign(a: &mut Poly, b: &Poly) {
     for i in 0..N {
         a.coeffs[i] += b.coeffs[i];

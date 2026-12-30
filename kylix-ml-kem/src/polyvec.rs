@@ -3,19 +3,14 @@
 //! This module provides the `PolyVec` type representing a vector of K polynomials,
 //! along with arithmetic operations, NTT transforms, and serialization.
 
-#![allow(clippy::wrong_self_convention)]
-
-use crate::encode::{poly_from_bytes, poly_to_bytes};
-use crate::ntt::{inv_ntt, ntt};
-use crate::params::common::N;
-use crate::poly::{
-    poly_add, poly_basemul_acc, poly_compress, poly_decompress, poly_reduce, poly_reduce_full, Poly,
-};
-use zeroize::Zeroize;
+use crate::encode::{poly_from_bytes_into, poly_to_bytes};
+use crate::ntt::ntt;
+use crate::poly::{poly_add, poly_basemul_acc, poly_decompress, poly_reduce_full, Poly};
+use zeroize::{Zeroize, Zeroizing};
 
 /// A vector of K polynomials.
 ///
-/// Used to represent vectors s, e, r, t, u in ML-KEM.
+/// Used to represent vectors s, e, r and u in ML-KEM.
 #[derive(Clone)]
 pub struct PolyVec<const K: usize> {
     /// The K polynomials in the vector.
@@ -51,35 +46,10 @@ impl<const K: usize> PolyVec<K> {
         }
     }
 
-    /// Apply inverse NTT to all polynomials in the vector.
-    pub fn inv_ntt(&mut self) {
-        for poly in &mut self.polys {
-            inv_ntt(poly);
-        }
-    }
-
-    /// Reduce all coefficients using Barrett reduction.
-    pub fn reduce(&mut self) {
-        for poly in &mut self.polys {
-            poly_reduce(poly);
-        }
-    }
-
     /// Reduce all coefficients to canonical form [0, q-1].
     pub fn reduce_full(&mut self) {
         for poly in &mut self.polys {
             poly_reduce_full(poly);
-        }
-    }
-
-    /// Convert all polynomials to Montgomery form.
-    ///
-    /// Called after a basemul accumulation to cancel the R^-1 factor that
-    /// Montgomery multiplication leaves in the product.
-    pub fn to_mont(&mut self) {
-        use crate::poly::poly_to_mont;
-        for poly in &mut self.polys {
-            poly_to_mont(poly);
         }
     }
 
@@ -94,25 +64,23 @@ impl<const K: usize> PolyVec<K> {
         result
     }
 
-    /// Add another polynomial vector to self in place.
-    pub fn add_assign(&mut self, other: &Self) {
-        for i in 0..K {
-            for j in 0..N {
-                self.polys[i].coeffs[j] += other.polys[i].coeffs[j];
-            }
+    /// Overwrite the destination with one row of a matrix-vector product in the NTT domain.
+    pub fn row_product_into(&self, row: &[Poly; K], out: &mut Poly) {
+        out.coeffs.fill(0);
+        for (a, b) in row.iter().zip(&self.polys) {
+            poly_basemul_acc(out, a, b);
         }
     }
 
-    /// Compute inner product of two vectors in NTT domain.
-    ///
-    /// Returns sum of component-wise basemul: sum_i(self[i] * other[i]).
-    /// Both vectors must be in NTT domain.
-    pub fn inner_product(&self, other: &Self) -> Poly {
-        let mut result = Poly::new();
+    /// Compute the NTT inner product with a 12-bit encoded key vector.
+    /// Only the current polynomial of the secret key needs to be decoded.
+    pub fn encoded_product_into(&self, encoded: &[u8], out: &mut Poly) {
+        let mut decoded = Zeroizing::new(Poly::new());
+        out.coeffs.fill(0);
         for i in 0..K {
-            poly_basemul_acc(&mut result, &self.polys[i], &other.polys[i]);
+            poly_from_bytes_into(&encoded[i * 384..(i + 1) * 384], &mut decoded);
+            poly_basemul_acc(out, &decoded, &self.polys[i]);
         }
-        result
     }
 
     /// Encode the polynomial vector to bytes (d=12, uncompressed).
@@ -121,32 +89,6 @@ impl<const K: usize> PolyVec<K> {
     pub fn to_bytes(&self, bytes: &mut [u8]) {
         for i in 0..K {
             poly_to_bytes(&self.polys[i], &mut bytes[i * 384..(i + 1) * 384]);
-        }
-    }
-
-    /// Decode a polynomial vector from bytes (d=12, uncompressed).
-    pub fn from_bytes(bytes: &[u8]) -> Self {
-        let mut result = Self::new();
-        for i in 0..K {
-            let poly_bytes = &bytes[i * 384..(i + 1) * 384];
-            result.polys[i] = poly_from_bytes(poly_bytes);
-        }
-        result
-    }
-
-    /// Compress the polynomial vector and encode to bytes.
-    ///
-    /// # Arguments
-    /// * `du` - Compression parameter (10 or 11)
-    /// * `bytes` - Destination of K * 32 * du bytes
-    pub fn compress(&self, du: usize, bytes: &mut [u8]) {
-        let bytes_per_poly = 32 * du;
-        for i in 0..K {
-            poly_compress(
-                &self.polys[i],
-                du as u32,
-                &mut bytes[i * bytes_per_poly..(i + 1) * bytes_per_poly],
-            );
         }
     }
 
@@ -171,7 +113,8 @@ impl<const K: usize> PolyVec<K> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::params::common::Q;
+    use crate::params::common::{N, Q};
+    use crate::poly::poly_compress;
 
     #[test]
     fn test_polyvec_new() {
@@ -218,11 +161,10 @@ mod tests {
         let mut bytes = [0u8; 3 * 384];
         pv.to_bytes(&mut bytes);
 
-        let recovered: PolyVec<3> = PolyVec::from_bytes(&bytes);
-        for i in 0..3 {
-            for j in 0..N {
-                assert_eq!(pv.polys[i].coeffs[j], recovered.polys[i].coeffs[j]);
-            }
+        let mut recovered = Poly::new();
+        for (original, encoded) in pv.polys.iter().zip(bytes.chunks_exact(384)) {
+            poly_from_bytes_into(encoded, &mut recovered);
+            assert_eq!(original.coeffs, recovered.coeffs);
         }
     }
 
@@ -238,7 +180,9 @@ mod tests {
 
         // Test with du=10
         let mut compressed = [0u8; 2 * 320];
-        pv.compress(10, &mut compressed);
+        for (poly, dest) in pv.polys.iter().zip(compressed.chunks_exact_mut(320)) {
+            poly_compress(poly, 10, dest);
+        }
 
         let decompressed: PolyVec<2> = PolyVec::decompress(&compressed, 10);
 
@@ -261,24 +205,38 @@ mod tests {
     }
 
     #[test]
-    fn test_polyvec_inner_product() {
-        // Simple test: inner product of unit vectors
-        let mut pv1: PolyVec<2> = PolyVec::new();
-        let mut pv2: PolyVec<2> = PolyVec::new();
+    fn row_product_overwrites_nonzero_output_for_zero_vector() {
+        let row = core::array::from_fn(|_| Poly::from_coeffs([42; N]));
+        let mut out = Poly::from_coeffs([17; N]);
+        PolyVec::<2>::new().row_product_into(&row, &mut out);
+        assert_eq!(out.coeffs, [0; N]);
+    }
 
-        // Set some coefficients
-        pv1.polys[0].coeffs[0] = 1;
-        pv2.polys[0].coeffs[0] = 2;
+    #[test]
+    fn encoded_product_matches_matrix_row_and_overwrites_output() {
+        fn check<const K: usize>() {
+            let mut lhs = PolyVec::<K>::new();
+            let mut rhs = PolyVec::<K>::new();
+            for i in 0..K {
+                for j in 0..N {
+                    lhs.polys[i].coeffs[j] = ((i + 1) * (j + 1)) as i16;
+                    rhs.polys[i].coeffs[j] = (3 * i + j + 1) as i16;
+                }
+            }
+            let mut encoded = [0u8; 4 * 384];
+            lhs.to_bytes(&mut encoded[..K * 384]);
 
-        // Need to be in NTT domain for inner_product
-        pv1.ntt();
-        pv2.ntt();
+            let mut out = Poly::from_coeffs([-1; N]);
+            let mut expected = Poly::new();
+            rhs.row_product_into(&lhs.polys, &mut expected);
+            assert!(expected.coeffs.iter().any(|&x| x != 0));
+            rhs.encoded_product_into(&encoded[..K * 384], &mut out);
+            assert_eq!(out.coeffs, expected.coeffs);
+        }
 
-        let result = pv1.inner_product(&pv2);
-
-        // Result should be nonzero
-        let has_nonzero = result.coeffs.iter().any(|&c| c != 0);
-        assert!(has_nonzero);
+        check::<2>();
+        check::<3>();
+        check::<4>();
     }
 
     #[test]

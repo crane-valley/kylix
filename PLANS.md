@@ -60,7 +60,7 @@ Dudect-based timing tests in `timing/` directory.
 - ML-DSA subroutine-level timing tests (NTT, poly ops, secret vector operations)
 - SLH-DSA timing tests (LOW — inherently constant-time hash-based design)
 - Formal verification (ct-verif / ctgrind) for critical paths
-- Secret polynomial arithmetic still returns by value before being wrapped in `Zeroizing` (ML-KEM `PolyVec::from_bytes` of dk_pke, `inner_product`, `matrix_vec_mul`; ML-DSA `mul_vec`, `pointwise_mul`, `Poly::add`), and the public `kem::ml_kem_encaps`/`ml_kem_decaps` return the shared secret as a plain array; write into caller-owned zeroizing destinations where feasible (see docs/adr/0001)
+- Write ML-DSA `mul_vec`, `pointwise_mul` and `Poly::add` results into caller-owned zeroizing destinations where feasible. The public ML-KEM `kem::ml_kem_encaps`/`ml_kem_decaps` still return the shared secret as a plain array (see docs/adr/0001).
 - Other zeroization residuals (see docs/adr/0001 and docs/adr/0002): the `Kem` trait methods return `SharedSecret` by value, so the move can leave an unwiped copy; registers and stack spills are not wiped (the per-lane word in sponge absorb and squeeze, the scratch lanes inside `keccak::Keccak::with_f1600`, and the round temporaries and byte-wise digest output of the SLH-DSA in-crate SHA-2 compression); SLH-DSA SHA2 F runs on `sha2::block_api::compress256`, whose portable backend (CPUs without SHA-NI, thumbv7em) copies PK.seed, ADRSc and one-time WOTS+ or FORS values into unwiped locals
 
 ---

@@ -107,10 +107,12 @@ macro_rules! define_ml_kem_variant {
         ss_size: $ss_size:expr
     ) => {
         use crate::kem::prepared::{PreparedDk, PreparedEk};
-        use crate::kem::{ml_kem_decaps_into, ml_kem_encaps_into, ml_kem_keygen_into};
+        use crate::kem::{ml_kem_decaps_into, ml_kem_keygen_into, CheckedEk};
         use kylix_core::{Kem, Result};
         use rand_core::CryptoRng;
         use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
+
+        const _: () = assert!(CIPHERTEXT_SIZE == 32 * (K * DU + DV));
 
         crate::types::define_kem_types! {
             dk_size: DECAPSULATION_KEY_SIZE,
@@ -176,7 +178,9 @@ macro_rules! define_ml_kem_variant {
         impl PreparedEncapsulationKey<'_> {
             /// Encapsulate with fresh randomness and the prepared public matrix.
             pub fn encaps(&self, rng: &mut impl CryptoRng) -> Result<(Ciphertext, SharedSecret)> {
-                encapsulate(rng, |m, ss| Ok(self.0.encaps_into::<ETA1, ETA2, DU, DV>(m, ss)))
+                Ok(encapsulate(rng, |m, c, ss| {
+                    self.0.encaps_into::<ETA1, ETA2, DU, DV>(m, c, ss);
+                }))
             }
         }
 
@@ -189,18 +193,19 @@ macro_rules! define_ml_kem_variant {
             }
         }
 
-        #[cfg(not(feature = "std"))]
-        use alloc::vec::Vec;
-
+        // Returning the pair from an out-of-line helper avoids an additional
+        // tuple copy in the MSVC release build. Wipe the local secret independently.
+        #[inline(never)]
         fn encapsulate(
             rng: &mut impl CryptoRng,
-            operation: impl FnOnce(&[u8; 32], &mut [u8; 32]) -> Result<Vec<u8>>,
-        ) -> Result<(Ciphertext, SharedSecret)> {
+            operation: impl FnOnce(&[u8; 32], &mut [u8; CIPHERTEXT_SIZE], &mut [u8; 32]),
+        ) -> (Ciphertext, SharedSecret) {
             let mut m = Zeroizing::new([0u8; 32]);
             rng.fill_bytes(m.as_mut());
-            let mut ss = SharedSecret { bytes: [0u8; SHARED_SECRET_SIZE] };
-            let ct = operation(&m, &mut ss.bytes)?;
-            Ok((Ciphertext::from_bytes(&ct)?, ss))
+            let mut ct = Ciphertext { bytes: [0u8; CIPHERTEXT_SIZE] };
+            let mut ss = Zeroizing::new([0u8; SHARED_SECRET_SIZE]);
+            operation(&m, &mut ct.bytes, &mut ss);
+            (ct, SharedSecret { bytes: *ss })
         }
 
         $(#[$variant_doc])*
@@ -227,9 +232,10 @@ macro_rules! define_ml_kem_variant {
                 ek: &Self::EncapsulationKey,
                 rng: &mut impl CryptoRng,
             ) -> Result<(Self::Ciphertext, Self::SharedSecret)> {
-                encapsulate(rng, |m, ss| {
-                    ml_kem_encaps_into::<K, ETA1, ETA2, DU, DV>(ek.as_bytes(), m, ss)
-                })
+                let checked = CheckedEk::<K>::new(ek.as_bytes())?;
+                Ok(encapsulate(rng, |m, c, ss| {
+                    checked.encaps_into::<ETA1, ETA2, DU, DV>(m, c, ss);
+                }))
             }
 
             fn decaps(
@@ -297,7 +303,8 @@ macro_rules! define_ml_kem_variant {
 
             #[test]
             fn prepared_keys_match_repeated_one_shot_operations() {
-                use rand::{rngs::StdRng, SeedableRng};
+                use crate::kem::{ml_kem_decaps, ml_kem_encaps};
+                use rand::{rngs::StdRng, Rng, SeedableRng};
                 let mut rng = StdRng::from_seed([42; 32]);
                 let (dk, ek) = $variant_name::keygen(&mut rng).unwrap();
                 let sender = ek.prepare().unwrap();
@@ -305,8 +312,16 @@ macro_rules! define_ml_kem_variant {
                 let mut rng = StdRng::from_seed([7; 32]);
                 let mut reference = StdRng::from_seed([7; 32]);
 
-                for i in [0, CIPHERTEXT_SIZE / 2, CIPHERTEXT_SIZE - 1] {
+                let mut low_level = StdRng::from_seed([7; 32]);
+                let boundary = 32 * K * DU;
+                for i in [0, CIPHERTEXT_SIZE / 2, boundary - 1, boundary, CIPHERTEXT_SIZE - 1] {
+                    let mut m = [0; 32];
+                    low_level.fill_bytes(&mut m);
+                    let (raw, raw_secret) =
+                        ml_kem_encaps::<K, ETA1, ETA2, DU, DV>(ek.as_bytes(), &m).unwrap();
                     let (expected, secret) = $variant_name::encaps(&ek, &mut reference).unwrap();
+                    assert_eq!(expected.as_bytes(), raw);
+                    assert_eq!(secret.as_ref(), raw_secret);
                     let (mut ct, sent) = sender.encaps(&mut rng).unwrap();
                     assert_eq!(ct.as_bytes(), expected.as_bytes());
                     assert_eq!(sent.as_ref(), secret.as_ref());
@@ -314,8 +329,15 @@ macro_rules! define_ml_kem_variant {
 
                     ct.bytes[i] ^= 1;
                     let rejected = $variant_name::decaps(&dk, &ct).unwrap();
+                    let raw_rejected =
+                        ml_kem_decaps::<K, ETA1, ETA2, DU, DV>(dk.as_bytes(), ct.as_bytes()).unwrap();
+                    let z = dk.as_bytes().last_chunk::<32>().unwrap();
+                    let mut fallback = [0; 32];
+                    crate::hash::hash_j(z, ct.as_bytes(), &mut fallback);
                     assert_ne!(rejected.as_ref(), secret.as_ref());
-                    assert_eq!(receiver.decaps(&ct).unwrap().as_ref(), rejected.as_ref());
+                    assert_eq!(rejected.as_ref(), fallback);
+                    assert_eq!(raw_rejected, fallback);
+                    assert_eq!(receiver.decaps(&ct).unwrap().as_ref(), fallback);
                 }
             }
 
@@ -345,6 +367,19 @@ macro_rules! define_ml_kem_variant {
                 // Decaps should succeed but return different key
                 let ss_bad = $variant_name::decaps(&dk, &ct_bad).unwrap();
                 assert_ne!(ss_sender.as_ref(), ss_bad.as_ref());
+            }
+
+            #[test]
+            fn invalid_encapsulation_key_does_not_consume_randomness() {
+                use rand::{rngs::StdRng, Rng, SeedableRng};
+                let mut actual = StdRng::from_seed([7; 32]);
+                let mut expected = StdRng::from_seed([7; 32]);
+                let ek = EncapsulationKey::from_bytes(&[0xff; ENCAPSULATION_KEY_SIZE]).unwrap();
+                assert!(matches!(
+                    $variant_name::encaps(&ek, &mut actual),
+                    Err(Error::EncodingError)
+                ));
+                assert_eq!(actual.next_u64(), expected.next_u64());
             }
 
             #[test]

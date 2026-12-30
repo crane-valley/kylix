@@ -45,7 +45,17 @@ pub fn hash_h(input: &[u8]) -> [u8; 32] {
 /// - G(d || k) -> (rho, sigma) for K-PKE.KeyGen
 /// - G(m || H(ek)) -> (K, r) for ML-KEM.Encaps
 #[inline]
-pub fn hash_g(a: &[u8], b: &[u8], out: &mut [u8; 64]) {
+#[allow(clippy::expect_used)] // SHA3-512 always produces two full 32-byte halves.
+pub fn hash_g<'a>(a: &[u8], b: &[u8], out: &'a mut [u8; 64]) -> (&'a [u8; 32], &'a [u8; 32]) {
+    hash_g_into(a, b, out);
+    (
+        out.first_chunk().expect("first half"),
+        out.last_chunk().expect("second half"),
+    )
+}
+
+#[inline]
+fn hash_g_into(a: &[u8], b: &[u8], out: &mut [u8; 64]) {
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     if crate::simd::mixed::try_g(a, b, out) {
         return;
@@ -100,7 +110,7 @@ pub(crate) fn decapsulation_hashes(
 
 /// XOF (Extendable Output Function) for sampling matrix A.
 ///
-/// Uses SHAKE128 initialized with rho || j || i for A[i][j].
+/// Uses SHAKE128 initialized with `rho || j || i` for `A[i][j]`.
 /// Note: FIPS 203 specifies column-major indexing.
 pub struct Xof {
     reader: shake::Shake128Reader,
@@ -110,7 +120,7 @@ pub struct Xof {
 }
 
 impl Xof {
-    /// Create a new XOF for sampling A[i][j].
+    /// Create a new XOF for sampling `A[i][j]`.
     ///
     /// # Arguments
     /// * `rho` - 32-byte public seed

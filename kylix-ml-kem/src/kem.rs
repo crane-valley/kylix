@@ -9,11 +9,11 @@ use alloc::{vec, vec::Vec};
 
 use crate::encode::check_ek_modulus;
 use crate::hash::{decapsulation_hashes, hash_g, hash_h};
-use crate::k_pke::{encrypt_prepared, k_pke_decrypt, k_pke_encrypt, k_pke_keygen};
+use crate::k_pke::{encrypt_prepared, k_pke_decrypt, k_pke_encrypt, k_pke_keygen, CiphertextMut};
 use crate::poly::Poly;
 use kylix_core::{Error, Result};
-use subtle::{ConditionallySelectable, ConstantTimeEq};
-use zeroize::Zeroizing;
+use subtle::{Choice, ConditionallySelectable, ConstantTimeEq};
+use zeroize::{Zeroize, Zeroizing};
 
 #[cfg(any(
     feature = "ml-kem-512",
@@ -116,57 +116,58 @@ pub fn ml_kem_encaps<
     ek: &[u8],
     m: &[u8; 32],
 ) -> Result<(Vec<u8>, [u8; 32])> {
+    let checked = CheckedEk::<K>::new(ek)?;
     let mut shared_secret = Zeroizing::new([0u8; 32]);
-    let c = ml_kem_encaps_into::<K, ETA1, ETA2, DU, DV>(ek, m, &mut shared_secret)?;
+    let mut c = vec![0u8; 32 * (K * DU + DV)];
+    checked.encaps_into::<ETA1, ETA2, DU, DV>(m, &mut c, &mut shared_secret);
     Ok((c, *shared_secret))
 }
 
-pub(crate) fn ml_kem_encaps_into<
-    const K: usize,
-    const ETA1: usize,
-    const ETA2: usize,
-    const DU: usize,
-    const DV: usize,
->(
-    ek: &[u8],
-    m: &[u8; 32],
-    shared_secret: &mut [u8; 32],
-) -> Result<Vec<u8>> {
-    check_ek::<K>(ek)?;
-
-    // 1. h = H(ek)
-    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-    let inputs = crate::simd::prepare_encaps::<K>(ek);
-    #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-    let (h, matrix) = inputs
-        .as_ref()
-        .map_or_else(|| (hash_h(ek), None), |(h, a)| (*h, Some(a)));
-    #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
-    let (h, matrix) = (hash_h(ek), None);
-
-    Ok(encaps_core::<K, ETA1, ETA2, DU, DV>(
-        ek,
-        matrix,
-        &h,
-        m,
-        shared_secret,
-    ))
+pub(crate) struct CheckedEk<'a, const K: usize> {
+    bytes: &'a [u8],
 }
 
-fn check_ek<const K: usize>(ek: &[u8]) -> Result<()> {
-    let expected_ek_size = K * 384 + 32;
-    if ek.len() != expected_ek_size {
-        return Err(Error::InvalidKeyLength {
-            expected: expected_ek_size,
-            actual: ek.len(),
-        });
+impl<'a, const K: usize> CheckedEk<'a, K> {
+    pub(crate) fn new(ek: &'a [u8]) -> Result<Self> {
+        let expected_ek_size = K * 384 + 32;
+        if ek.len() != expected_ek_size {
+            return Err(Error::InvalidKeyLength {
+                expected: expected_ek_size,
+                actual: ek.len(),
+            });
+        }
+
+        // FIPS 203 §7.2: Modulus check — verify all ek coefficients are in [0, q-1]
+        if !check_ek_modulus(ek) {
+            return Err(Error::EncodingError);
+        }
+        Ok(Self { bytes: ek })
     }
 
-    // FIPS 203 §7.2: Modulus check — verify all ek coefficients are in [0, q-1]
-    if !check_ek_modulus(ek) {
-        return Err(Error::EncodingError);
+    pub(crate) fn encaps_into<
+        const ETA1: usize,
+        const ETA2: usize,
+        const DU: usize,
+        const DV: usize,
+    >(
+        &self,
+        m: &[u8; 32],
+        c: &mut [u8],
+        shared_secret: &mut [u8; 32],
+    ) {
+        let ek = self.bytes;
+        // 1. h = H(ek)
+        #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+        let inputs = crate::simd::prepare_encaps::<K>(ek);
+        #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+        let (h, matrix) = inputs
+            .as_ref()
+            .map_or_else(|| (hash_h(ek), None), |(h, a)| (*h, Some(a)));
+        #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
+        let (h, matrix) = (hash_h(ek), None);
+
+        encaps_core::<K, ETA1, ETA2, DU, DV>(ek, matrix, &h, m, c, shared_secret);
     }
-    Ok(())
 }
 
 #[inline]
@@ -181,7 +182,7 @@ fn encrypt<
     matrix: Option<&Matrix<K>>,
     m: &[u8; 32],
     r: &[u8; 32],
-    c: &mut [u8],
+    c: CiphertextMut<'_>,
 ) {
     match matrix {
         Some(a) => encrypt_prepared::<K, ETA1, ETA2, DU, DV>(ek, m, r, c, a),
@@ -201,20 +202,16 @@ fn encaps_core<
     matrix: Option<&Matrix<K>>,
     h: &[u8; 32],
     m: &[u8; 32],
+    c: &mut [u8],
     shared_secret: &mut [u8; 32],
-) -> Vec<u8> {
+) {
     // 2. (K, r) = G(m || h)
     let mut g_output = Zeroizing::new([0u8; 64]);
-    hash_g(m, h, &mut g_output);
-
-    let mut r = Zeroizing::new([0u8; 32]);
-    shared_secret.copy_from_slice(&g_output[..32]);
-    r.copy_from_slice(&g_output[32..]);
+    let (k, r) = hash_g(m, h, &mut g_output);
+    shared_secret.copy_from_slice(k);
 
     // 3. c = K-PKE.Encrypt(ek, m, r)
-    let mut c = vec![0u8; 32 * (K * DU + DV)];
-    encrypt::<K, ETA1, ETA2, DU, DV>(ek, matrix, m, &r, &mut c);
-    c
+    encrypt::<K, ETA1, ETA2, DU, DV>(ek, matrix, m, r, CiphertextMut::split::<K, DU>(c));
 }
 
 /// ML-KEM Decapsulation (FIPS 203 Algorithm 18).
@@ -340,7 +337,7 @@ impl<'a, const K: usize> DecapsulationKeyParts<'a, K> {
             return Err(Error::EncodingError);
         }
         // Also enforce the public-key modulus check on the embedded key.
-        check_ek::<K>(self.ek)
+        CheckedEk::<K>::new(self.ek).map(|_| ())
     }
 }
 
@@ -355,7 +352,52 @@ fn check_ciphertext<const K: usize, const DU: usize, const DV: usize>(c: &[u8]) 
     Ok(())
 }
 
-#[allow(clippy::expect_used)] // fixed chunks after ciphertext length validation
+// Stable const generics cannot express [u8; 32 * (K * DU + DV)].
+// Nested arrays keep each part exactly sized without padding to the largest rank.
+struct Reencrypted<const K: usize, const DU: usize, const DV: usize> {
+    c1: [[[u8; 32]; DU]; K],
+    c2: [[u8; 32]; DV],
+}
+
+impl<const K: usize, const DU: usize, const DV: usize> Reencrypted<K, DU, DV> {
+    fn destination(&mut self) -> CiphertextMut<'_> {
+        CiphertextMut {
+            c1: self.c1.as_flattened_mut().as_flattened_mut(),
+            c2: self.c2.as_flattened_mut(),
+        }
+    }
+
+    fn matches(&self, c: &[u8]) -> Choice {
+        let (c1, c2) = c.split_at(K * 32 * DU);
+        words_equal(c1, self.c1.as_flattened().as_flattened())
+            & words_equal(c2, self.c2.as_flattened())
+    }
+}
+
+impl<const K: usize, const DU: usize, const DV: usize> Drop for Reencrypted<K, DU, DV> {
+    fn drop(&mut self) {
+        let dest = self.destination();
+        dest.c1.zeroize();
+        dest.c2.zeroize();
+    }
+}
+
+// Both validated parts contain complete words. Keep subtle's barrier on every
+// comparison and combine both parts without short-circuiting.
+#[allow(clippy::expect_used)] // chunks_exact yields full words.
+#[inline]
+fn words_equal(a: &[u8], b: &[u8]) -> Choice {
+    debug_assert_eq!(a.len(), b.len());
+    debug_assert_eq!(a.len() % 8, 0);
+    let mut equal = Choice::from(1);
+    for (x, y) in a.chunks_exact(8).zip(b.chunks_exact(8)) {
+        let x = u64::from_le_bytes(x.try_into().expect("eight-byte chunk"));
+        let y = u64::from_le_bytes(y.try_into().expect("eight-byte chunk"));
+        equal &= x.ct_eq(&y);
+    }
+    equal
+}
+
 #[inline]
 fn decaps_core<
     const K: usize,
@@ -376,28 +418,17 @@ fn decaps_core<
 
     // 2. (K', r') = G(m' || h)
     let mut g_output = Zeroizing::new([0u8; 64]);
-    hash_g(&m_prime[..], dk.h, &mut g_output);
-
-    let mut k_prime = Zeroizing::new([0u8; 32]);
-    let mut r_prime = Zeroizing::new([0u8; 32]);
-    k_prime.copy_from_slice(&g_output[..32]);
-    r_prime.copy_from_slice(&g_output[32..]);
+    let (k_prime, r_prime) = hash_g(&m_prime[..], dk.h, &mut g_output);
 
     // 3. c' = K-PKE.Encrypt(ek, m', r')
-    let mut c_prime = Zeroizing::new(vec![0u8; c.len()]);
-    encrypt::<K, ETA1, ETA2, DU, DV>(dk.ek, matrix, &m_prime, &r_prime, &mut c_prime);
+    let mut c_prime = Reencrypted::<K, DU, DV> {
+        c1: [[[0; 32]; DU]; K],
+        c2: [[0; 32]; DV],
+    };
+    encrypt::<K, ETA1, ETA2, DU, DV>(dk.ek, matrix, &m_prime, r_prime, c_prime.destination());
 
-    // 5. Constant-time comparison and selection
-    // If c == c': return K', else return K_bar
-    // The length check above and the 32-byte size factor give complete
-    // words on both sides. Retain subtle's barrier on every comparison.
-    let mut ciphertexts_equal = subtle::Choice::from(1);
-    for (x, y) in c.chunks_exact(8).zip(c_prime.chunks_exact(8)) {
-        let x = u64::from_le_bytes(x.try_into().expect("eight-byte chunk"));
-        let y = u64::from_le_bytes(y.try_into().expect("eight-byte chunk"));
-        ciphertexts_equal &= x.ct_eq(&y);
-    }
-
+    // 5. Select K' on equality, otherwise K_bar.
+    let ciphertexts_equal = c_prime.matches(c);
     for i in 0..32 {
         shared_secret[i] = u8::conditional_select(&k_bar[i], &k_prime[i], ciphertexts_equal);
     }
@@ -430,6 +461,32 @@ mod tests {
     const ETA2_1024: usize = 2;
     const DU_1024: usize = 11;
     const DV_1024: usize = 5;
+
+    #[test]
+    fn reencryption_comparison_covers_every_byte() {
+        fn check<const K: usize, const DU: usize, const DV: usize>() {
+            let mut reencrypted = Reencrypted::<K, DU, DV> {
+                c1: [[[0; 32]; DU]; K],
+                c2: [[0; 32]; DV],
+            };
+            let mut c = vec![0; 32 * (K * DU + DV)];
+            let dest = reencrypted.destination();
+            dest.c1.fill(0x5a);
+            dest.c2.fill(0xa5);
+            c[..K * 32 * DU].fill(0x5a);
+            c[K * 32 * DU..].fill(0xa5);
+            assert!(bool::from(reencrypted.matches(&c)));
+            for i in 0..c.len() {
+                c[i] ^= 1;
+                assert!(!bool::from(reencrypted.matches(&c)), "offset {i}");
+                c[i] ^= 1;
+            }
+        }
+
+        check::<K512, DU_512, DV_512>();
+        check::<K768, DU_768, DV_768>();
+        check::<K1024, DU_1024, DV_1024>();
+    }
 
     #[test]
     fn test_ml_kem_keygen_deterministic() {

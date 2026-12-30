@@ -1,9 +1,6 @@
 //! Borrow checked keys and retain only the public matrix (FIPS 203 §3.3).
 
-#[cfg(not(feature = "std"))]
-use alloc::vec::Vec;
-
-use super::{check_ciphertext, check_ek, decaps_core, encaps_core, DecapsulationKeyParts, Matrix};
+use super::{check_ciphertext, decaps_core, encaps_core, CheckedEk, DecapsulationKeyParts, Matrix};
 use crate::hash::{hash_h, hash_j};
 use crate::matrix::sample_matrix;
 use kylix_core::{Error, Result};
@@ -15,15 +12,14 @@ fn expand<const K: usize>(ek: &[u8]) -> Result<Matrix<K>> {
 }
 
 pub(crate) struct PreparedEk<'a, const K: usize> {
-    ek: &'a [u8],
+    ek: CheckedEk<'a, K>,
     matrix: Matrix<K>,
 }
 
 impl<'a, const K: usize> PreparedEk<'a, K> {
     pub(crate) fn new(ek: &'a [u8]) -> Result<Self> {
-        check_ek::<K>(ek)?;
         Ok(Self {
-            ek,
+            ek: CheckedEk::new(ek)?,
             matrix: expand(ek)?,
         })
     }
@@ -36,14 +32,16 @@ impl<'a, const K: usize> PreparedEk<'a, K> {
     >(
         &self,
         m: &[u8; 32],
+        c: &mut [u8],
         shared_secret: &mut [u8; 32],
-    ) -> Vec<u8> {
+    ) {
         // FIPS 203 §3.3 explicitly permits retaining A, but does not list H(ek).
         encaps_core::<K, ETA1, ETA2, DU, DV>(
-            self.ek,
+            self.ek.bytes,
             Some(&self.matrix),
-            &hash_h(self.ek),
+            &hash_h(self.ek.bytes),
             m,
+            c,
             shared_secret,
         )
     }
