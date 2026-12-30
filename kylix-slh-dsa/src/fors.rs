@@ -406,7 +406,7 @@ mod tests {
         use core::sync::atomic::{AtomicUsize, Ordering};
         static WOTS_CALLS: AtomicUsize = AtomicUsize::new(0);
 
-        struct CustomSuite(core::marker::PhantomData<core::cell::Cell<()>>);
+        struct CustomSuite(core::marker::PhantomData<*const ()>);
 
         impl HashSuite for CustomSuite {
             const N: usize = Shake128Hash::N;
@@ -450,6 +450,70 @@ mod tests {
             fors_sign::<Shake128Hash>(&md, &sk, &pk, &adrs, K, A)
         );
         assert_eq!(WOTS_CALLS.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn fors_binds_one_worker_local_hash_per_tree() {
+        use core::marker::PhantomData;
+        use core::sync::atomic::{AtomicUsize, Ordering};
+        static TREES: AtomicUsize = AtomicUsize::new(0);
+
+        // Both the suite and its per-tree state are !Send and !Sync.
+        struct LocalSuite(PhantomData<*const ()>);
+        struct LocalHash<'a>(&'a [u8], PhantomData<*const ()>);
+
+        impl SeededHash for LocalHash<'_> {
+            fn f_to(&self, out: &mut [u8], adrs: &Address, input: &[u8]) {
+                Shake128Hash::f_to(out, self.0, adrs, input);
+            }
+
+            fn prf_to(&self, out: &mut [u8], sk_seed: &[u8], adrs: &Address) {
+                Shake128Hash::prf_to(out, self.0, sk_seed, adrs);
+            }
+        }
+
+        impl HashSuite for LocalSuite {
+            const N: usize = Shake128Hash::N;
+
+            fn fors_hash(pk_seed: &[u8]) -> impl SeededHash {
+                TREES.fetch_add(1, Ordering::Relaxed);
+                LocalHash(pk_seed, PhantomData)
+            }
+
+            fn h_to(out: &mut [u8], seed: &[u8], adrs: &Address, left: &[u8], right: &[u8]) {
+                Shake128Hash::h_to(out, seed, adrs, left, right);
+            }
+
+            fn f_to(_: &mut [u8], _: &[u8], _: &Address, _: &[u8]) {
+                unreachable!("F must use the tree's seeded hash")
+            }
+
+            fn prf_to(_: &mut [u8], _: &[u8], _: &[u8], _: &Address) {
+                unreachable!("PRF must use the tree's seeded hash")
+            }
+
+            fn t_l_to(_: &mut [u8], _: &[u8], _: &Address, _: &[u8]) {
+                unreachable!()
+            }
+
+            fn prf_msg_to(_: &mut [u8], _: &[u8], _: &[u8], _: &[u8]) {
+                unreachable!()
+            }
+
+            fn h_msg_to(_: &mut [u8], _: &[u8], _: &[u8], _: &[u8], _: &[u8]) {
+                unreachable!()
+            }
+        }
+
+        let adrs = Address::fors_tree(1, 2, 3, 0, 0);
+        let md = [0xa5; 8];
+        let sk = [1; N];
+        let pk = [2; N];
+        assert_eq!(
+            fors_sign::<LocalSuite>(&md, &sk, &pk, &adrs, K, A),
+            fors_sign::<Shake128Hash>(&md, &sk, &pk, &adrs, K, A)
+        );
+        assert_eq!(TREES.load(Ordering::Relaxed), K);
     }
 
     #[test]
