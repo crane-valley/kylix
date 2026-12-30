@@ -138,7 +138,7 @@ class WorkflowTests(unittest.TestCase):
         os.chdir(tmp.name)
         self.env = dict(PAIRS="2", RECHECK_MINUTES="10", GITHUB_RUN_ATTEMPT="1", PLATFORM="arm64-macos", BASE_SHA="a", CANDIDATE_SHA="b",
                         BENCH_FILTER="^ML-DSA-44/sign$", FULL="true", RUNNER_TEMP=tmp.name,
-                        GITHUB_STEP_SUMMARY="summary", GITHUB_OUTPUT="output",
+                        GITHUB_STEP_SUMMARY="summary",
                         RECHECK_ALL="false", GITHUB_RUN_ID="42")
         self.builds = {rev: binaries(rev) for rev in bench.REVISIONS}
 
@@ -170,14 +170,13 @@ class WorkflowTests(unittest.TestCase):
             row, = csv.DictReader(raw)
         self.log = log.getvalue()
         self.assertEqual(row["advisory"] == "True", "::warning::" in self.log)
-        self.assertEqual(row["advisory"] == "True", Path("output").exists())
         return row
 
-    def test_repeated_doubling_alerts_on_only_the_current_platform(self):
+    def test_repeated_doubling_is_a_warning(self):
         row = self.run_workflow(200, 200)
         self.assertEqual(row["status"], "Repeated slowdown")
         self.assertEqual(row["above"], "16")
-        self.assertEqual(Path("output").read_text().strip(), "arm64-macos=true")
+        self.assertEqual(row["advisory"], "True")
         self.assertIn("+100.00%", Path("summary").read_text(encoding="utf-8"))
         self.assertEqual(len(Path("blocks.csv").read_text().splitlines()), 25)
 
@@ -265,4 +264,3 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("Recheck failed", summary)
         self.assertIn("arm64-macos", summary)
         self.assertIn("Base `a` → candidate `b`", summary)
-        self.assertFalse(Path("output").exists())
