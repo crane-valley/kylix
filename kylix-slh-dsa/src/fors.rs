@@ -56,8 +56,8 @@ fn fors_tree_node_to<H: HashSuite>(
         fors_sk_gen_to(&mut sk[..n], sk_seed, index, adrs, hash);
         hash.f_to(out, &node, &sk[..n]);
     } else {
-        let mut left = [0u8; MAX_N];
-        let mut right = [0u8; MAX_N];
+        let mut left = Zeroizing::new([0u8; MAX_N]);
+        let mut right = Zeroizing::new([0u8; MAX_N]);
         fors_tree_node_to::<H>(
             &mut left[..n],
             sk_seed,
@@ -77,8 +77,6 @@ fn fors_tree_node_to<H: HashSuite>(
             hash,
         );
         H::h_to(out, pk_seed, &node, &left[..n], &right[..n]);
-        left.zeroize();
-        right.zeroize();
     }
 }
 
