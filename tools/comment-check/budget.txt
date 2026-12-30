@@ -7,7 +7,7 @@
 kylix-core/src/hash.rs
   comment 2
 kylix-core/src/lanes.rs
-  comment 9
+  comment 11
 kylix-core/src/simd.rs
   comment 1
 kylix-ml-dsa/fuzz/fuzz_targets/fuzz_verify_bytes.rs

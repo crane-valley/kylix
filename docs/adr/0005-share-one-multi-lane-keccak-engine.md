@@ -77,12 +77,16 @@ words. The private bodies had been inlined into their callers, where the
 compiler kept most of the state in registers.
 
 `Engine::permute_while` takes a closure that reads or absorbs a block and
-decides whether to permute again. It is compiled into the loop of the backend,
-so the compiler may keep words in registers from one block to the next.
-`Engine::permute` is the same loop with one iteration. A closure that is
-defined outside a `#[target_feature]` function has to be inlined. Out of line it
-is compiled without AVX, and the 16-byte halves that it stores stall the wider
-loads of the next permutation. Such callers mark it `#[inline(always)]`.
+decides whether to permute again. On x86-64 it is compiled into the loop of the
+backend, so the compiler may keep words in registers from one block to the next.
+On AArch64 the permutation is a function of its own: with the closure in the
+loop, CI measured ML-DSA key generation and verification 3 to 6% slower than
+the private body on an Apple M1, and within 2% of it without.
+`Engine::permute` is the same loop with one iteration. A closure that writes to
+the state has to be inlined on x86-64 unless the function that defines it has
+the vector features of the engine. Out of line it is compiled without AVX, and
+the 16-byte halves that it stores stall the wider loads of the next permutation.
+Such callers mark it `#[inline(always)]`.
 
 On AVX2 and AVX-512 both forms keep one vector-aligned local that they never
 read. Without it LLVM gives vector spills 16-byte slots, and on AVX2 one

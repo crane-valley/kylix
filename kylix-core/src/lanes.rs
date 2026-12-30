@@ -99,9 +99,9 @@ impl<const L: usize> Engine<L> {
 
     /// Permute every state, call `next`, and repeat while it returns `true`.
     ///
-    /// `next` reads or absorbs a block. It is compiled into the loop, so the
-    /// states can stay in registers from one permutation to the next. Mark a
-    /// closure `#[inline(always)]` unless it is defined in a function with the
+    /// `next` reads or absorbs a block. On `x86_64` it is compiled into the loop,
+    /// so the states can stay in registers from one permutation to the next. Mark
+    /// a closure `#[inline(always)]` unless it is defined in a function with the
     /// target features of the engine.
     #[inline]
     pub fn permute_while(self, state: &mut State<L>, next: impl FnMut(&mut State<L>) -> bool) {
@@ -117,9 +117,9 @@ impl<const L: usize> Engine<L> {
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
             (1, _) => unsafe { bmi::run(state, next) },
             #[cfg(all(feature = "simd", target_arch = "aarch64", target_feature = "neon"))]
-            (2, true) => unsafe { neon::run_sha3(state, next) },
+            (2, true) => unsafe { neon::run(state, next, neon::permute_sha3) },
             #[cfg(all(feature = "simd", target_arch = "aarch64", target_feature = "neon"))]
-            (2, false) => unsafe { neon::run(state, next) },
+            (2, false) => unsafe { neon::run(state, next, neon::permute) },
             _ => {
                 let _ = (state, next);
                 unreachable!("no engine has this width");
@@ -577,20 +577,32 @@ mod neon {
         }
     }
 
-    #[target_feature(enable = "neon")]
+    #[inline(always)]
     pub(super) unsafe fn run<const L: usize>(
         state: &mut State<L>,
-        next: impl FnMut(&mut State<L>) -> bool,
+        mut next: impl FnMut(&mut State<L>) -> bool,
+        permute: unsafe fn(&mut State<L>),
     ) {
-        unsafe { rounds::run_in_registers::<uint64x2_t, L>(state, next) }
+        loop {
+            unsafe { permute(state) };
+            if !next(state) {
+                return;
+            }
+        }
     }
 
+    // Not inlined: with the block loop of ML-DSA around it, LLVM spills more words,
+    // and each permutation took about 15 ns longer on an Apple M1.
+    #[inline(never)]
     #[target_feature(enable = "neon,sha3")]
-    pub(super) unsafe fn run_sha3<const L: usize>(
-        state: &mut State<L>,
-        next: impl FnMut(&mut State<L>) -> bool,
-    ) {
-        unsafe { rounds::run_in_registers::<Sha3, L>(state, next) }
+    pub(super) unsafe fn permute_sha3<const L: usize>(state: &mut State<L>) {
+        unsafe { rounds::run_in_registers::<Sha3, L>(state, |_| false) }
+    }
+
+    #[inline(never)]
+    #[target_feature(enable = "neon")]
+    pub(super) unsafe fn permute<const L: usize>(state: &mut State<L>) {
+        unsafe { rounds::run_in_registers::<uint64x2_t, L>(state, |_| false) }
     }
 }
 
