@@ -16,20 +16,30 @@ pub(crate) fn first_block(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
 }
 
 fn hash<const L: usize>(engine: Engine<L>, first: &[u8], second: &[u8], out: &mut [u8]) {
-    let mut state = State::new();
-    let mut pos = 0;
-    for bytes in first.chunks_exact(8).chain(second.chunks_exact(8)) {
-        let word = u64::from_le_bytes(core::array::from_fn(|i| bytes[i]));
-        state.words[pos] = state.words[pos].map(|lane| lane ^ word);
-        pos += 1;
-        if pos == 17 {
-            engine.permute(&mut state);
-            pos = 0;
+    let mut words = first
+        .chunks_exact(8)
+        .chain(second.chunks_exact(8))
+        .map(|bytes| u64::from_le_bytes(core::array::from_fn(|i| bytes[i])));
+    let mut absorb = |state: &mut State<L>| {
+        for i in 0..17 {
+            let Some(word) = words.next() else {
+                state.words[i] = state.words[i].map(|lane| lane ^ 0x1f);
+                state.words[16] = state.words[16].map(|lane| lane ^ 1 << 63);
+                return false;
+            };
+            state.words[i] = state.words[i].map(|lane| lane ^ word);
         }
-    }
-    state.words[pos] = state.words[pos].map(|lane| lane ^ 0x1f);
-    state.words[16] = state.words[16].map(|lane| lane ^ 1 << 63);
-    engine.permute(&mut state);
+        true
+    };
+    let mut state = State::new();
+    let mut more = absorb(&mut state);
+    engine.permute_while(&mut state, |state| {
+        let absorbed = more;
+        if absorbed {
+            more = absorb(state);
+        }
+        absorbed
+    });
     for (dst, words) in out.chunks_exact_mut(8).zip(&state.words) {
         dst.copy_from_slice(&words[0].to_le_bytes());
     }

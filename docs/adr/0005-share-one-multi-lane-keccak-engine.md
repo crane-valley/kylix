@@ -76,6 +76,11 @@ runner and 11 to 15% slower on macOS arm64, because every round stored all 25
 words. The private bodies had been inlined into their callers, where the
 compiler kept most of the state in registers.
 
+`Engine::permute_while` takes a closure that reads or absorbs a block and
+decides whether to permute again. The closure is compiled into the loop of the
+backend, so a sponge does not have to write out and reload all 25 words between
+blocks. `Engine::permute` is the same loop with one iteration.
+
 Both forms keep one vector-aligned local that they never read. Without it
 LLVM gives vector spills 16-byte slots, and on AVX2 one permutation took 358,
 408 or 440 ns depending on where the thread's stack happened to start. The

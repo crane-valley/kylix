@@ -36,8 +36,8 @@ macro_rules! backend {
             }
             state.words[seed.len() / 8] = suffix;
             state.words[RATE - 1] = [1 << 63; W];
-            for block in 0..BLOCKS {
-                engine.permute(state);
+            let mut block = 0;
+            engine.permute_while(state, |state| {
                 #[cfg(target_arch = "x86_64")]
                 let first = {
                     let end = RATE / W * W;
@@ -66,7 +66,9 @@ macro_rules! backend {
                         out[lane][block][j] = state.words[j][lane];
                     }
                 }
-            }
+                block += 1;
+                block < BLOCKS
+            });
         }
 
         #[target_feature(enable = $features)]
