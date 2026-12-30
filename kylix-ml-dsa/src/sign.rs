@@ -13,7 +13,7 @@ use alloc::{vec, vec::Vec};
 use crate::hash::{h2, hash_message_parts, hash_pk, Shake128Xof};
 use crate::packing::*;
 use crate::poly::{Poly, N};
-use crate::polyvec::{Matrix, PolyVecK, PolyVecL};
+use crate::polyvec::{Matrix, MatrixRows, PolyVecK, PolyVecL};
 #[cfg(test)]
 use crate::reduce::freeze;
 use crate::reduce::{caddq, Q};
@@ -606,13 +606,13 @@ pub(crate) fn ml_dsa_verify_expanded_with_prefix<
 /// Expand matrix A from seed rho.
 pub fn expand_a<const K: usize, const L: usize>(rho: &[u8; 32]) -> Matrix<K, L> {
     let mut a = Matrix::<K, L>::zero();
-    expand_a_into(rho, &mut a);
+    expand_a_into(rho, &mut a.rows);
     a
 }
 
 // Fill the caller's matrix directly. Returning a separate matrix from
 // each dispatch arm can copy up to 56 KiB after expansion.
-fn expand_a_into<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut Matrix<K, L>) {
+fn expand_a_into<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut MatrixRows<K, L>) {
     #[cfg(all(
         feature = "simd",
         target_endian = "little",
@@ -628,7 +628,7 @@ fn expand_a_into<const K: usize, const L: usize>(rho: &[u8; 32], a: &mut Matrix<
     for i in 0..K {
         for j in 0..L {
             let mut xof = Shake128Xof::new(rho, i as u8, j as u8);
-            a.rows[i].polys[j] = sample_ntt(&mut xof);
+            a[i].polys[j] = sample_ntt(&mut xof);
         }
     }
 }
@@ -727,7 +727,7 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
 
     // 2. Sample matrix A
     let mut a = Matrix::<K, L>::zero();
-    expand_a_into(&rho, &mut a);
+    expand_a_into(&rho, &mut a.rows);
 
     // 3. Sample secret vectors s1, s2
     let mut s1 = Zeroizing::new(PolyVecL::<L>::zero());
@@ -744,7 +744,7 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     s1_ntt.ntt();
 
     let mut t = Zeroizing::new(PolyVecK::<K>::zero());
-    a.mul_for_inverse(&s1_ntt, &mut t);
+    Matrix::mul_for_inverse(&a.rows, &s1_ntt, &mut t);
     t.inv_ntt();
     // 5-6. Add s2 before normalizing. The final inverse multiplication
     // bounds |t| by Q/2 + 20989 and |s2| <= 4, so one caddq suffices.
@@ -911,14 +911,17 @@ fn unpack_eta_vec<const ETA: usize>(bytes: &[u8], out: &mut [Poly]) {
 #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
 pub(crate) struct PreparedSigning<'a, const K: usize, const L: usize, const ETA: usize> {
     parts: SigningKeyParts<'a>,
-    matrix: Box<Matrix<K, L>>,
+    matrix: Box<MatrixRows<K, L>>,
 }
 
 #[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
 impl<'a, const K: usize, const L: usize, const ETA: usize> PreparedSigning<'a, K, L, ETA> {
     pub(crate) fn new(sk: &'a [u8]) -> Option<Self> {
         let parts = SigningKeyParts::parse::<K, L, ETA>(sk)?;
-        let mut matrix = Box::new(Matrix::zero());
+        // Box::new(Matrix::zero()) still builds a full stack temporary at opt-level=z.
+        let mut rows = Vec::with_capacity(K);
+        rows.resize_with(K, PolyVecL::<L>::zero);
+        let mut matrix: Box<MatrixRows<K, L>> = rows.into_boxed_slice().try_into().ok()?;
         expand_a_into(parts.rho, &mut matrix);
         Some(Self { parts, matrix })
     }
@@ -973,7 +976,7 @@ pub(crate) fn sign_internal<
         return None;
     }
     let mu = mu_from_tr(parts.tr);
-    let mut sign = |a: &Matrix<K, L>| {
+    let mut sign = |a: &MatrixRows<K, L>| {
         sign_with_matrix::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
             parts, a, &mu, rnd, sig,
         )
@@ -989,11 +992,11 @@ pub(crate) fn sign_internal<
 #[inline(never)]
 fn with_signing_matrix<const K: usize, const L: usize>(
     rho: &[u8; 32],
-    sign: impl FnOnce(&Matrix<K, L>) -> Option<()>,
+    sign: impl FnOnce(&MatrixRows<K, L>) -> Option<()>,
 ) -> Option<()> {
     let mut a = Matrix::zero();
-    expand_a_into(rho, &mut a);
-    sign(&a)
+    expand_a_into(rho, &mut a.rows);
+    sign(&a.rows)
 }
 
 fn sign_with_matrix<
@@ -1008,7 +1011,7 @@ fn sign_with_matrix<
     const C_TILDE_BYTES: usize,
 >(
     sk: &SigningKeyParts<'_>,
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     mu: &[u8; 64],
     rnd: &[u8; 32],
     sig: &mut [u8],
@@ -1087,7 +1090,7 @@ fn sign_with_matrix<
         }
         y_hat.ntt();
 
-        a.mul_for_inverse(y_hat, &mut w);
+        Matrix::mul_for_inverse(a, y_hat, &mut w);
         w.inv_ntt();
         w.caddq();
 
@@ -1296,7 +1299,7 @@ pub(crate) fn verify_parsed<
         return false;
     }
     let mut a = Matrix::<K, L>::zero();
-    expand_a_into(rho, &mut a);
+    expand_a_into(rho, &mut a.rows);
     let t1_2d_hat = decode_t1_hat::<K>(t1);
 
     verify_core::<K, L, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(mu, &a, &t1_2d_hat, parsed)

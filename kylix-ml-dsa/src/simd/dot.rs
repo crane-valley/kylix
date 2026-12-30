@@ -1,10 +1,10 @@
 //! Accumulate each short matrix row in 64-bit lanes before reduction.
 use crate::poly::N;
-use crate::polyvec::{Matrix, PolyVecK, PolyVecL};
+use crate::polyvec::{MatrixRows, PolyVecK, PolyVecL};
 use crate::reduce::{Q, QINV};
 
 pub(crate) fn product<const K: usize, const L: usize>(
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     s: &PolyVecL<L>,
     t: &mut PolyVecK<K>,
 ) -> bool {
@@ -26,7 +26,7 @@ pub(crate) fn product<const K: usize, const L: usize>(
 #[cfg(target_arch = "x86_64")]
 #[rustversion::before(1.89)]
 fn try_product_wide<const K: usize, const L: usize>(
-    _: &Matrix<K, L>,
+    _: &MatrixRows<K, L>,
     _: &PolyVecL<L>,
     _: &mut PolyVecK<K>,
 ) -> bool {
@@ -36,7 +36,7 @@ fn try_product_wide<const K: usize, const L: usize>(
 #[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
 fn try_product_wide<const K: usize, const L: usize>(
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     s: &PolyVecL<L>,
     t: &mut PolyVecK<K>,
 ) -> bool {
@@ -51,7 +51,7 @@ fn try_product_wide<const K: usize, const L: usize>(
 #[cfg(target_arch = "x86_64")]
 #[rustversion::before(1.89)]
 pub(crate) fn verify<const K: usize, const L: usize>(
-    _: &Matrix<K, L>,
+    _: &MatrixRows<K, L>,
     _: &PolyVecL<L>,
     _: &crate::poly::Poly,
     _: &PolyVecK<K>,
@@ -63,7 +63,7 @@ pub(crate) fn verify<const K: usize, const L: usize>(
 #[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
 pub(crate) fn verify<const K: usize, const L: usize>(
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     z: &PolyVecL<L>,
     c: &crate::poly::Poly,
     t1: &PolyVecK<K>,
@@ -81,7 +81,7 @@ pub(crate) fn verify<const K: usize, const L: usize>(
 #[rustversion::since(1.89)]
 #[target_feature(enable = "avx512f")]
 unsafe fn product_wide<const K: usize, const L: usize>(
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     s: &PolyVecL<L>,
     t: &mut PolyVecK<K>,
 ) {
@@ -92,7 +92,7 @@ unsafe fn product_wide<const K: usize, const L: usize>(
 #[rustversion::since(1.89)]
 #[target_feature(enable = "avx512f")]
 unsafe fn verify_wide<const K: usize, const L: usize>(
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     z: &PolyVecL<L>,
     c: &crate::poly::Poly,
     t1: &PolyVecK<K>,
@@ -108,7 +108,7 @@ unsafe fn verify_wide<const K: usize, const L: usize>(
 #[allow(clippy::inline_always)]
 #[inline(always)]
 unsafe fn accumulate_wide<const K: usize, const L: usize>(
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     z: &PolyVecL<L>,
     subtract: Option<(&crate::poly::Poly, &PolyVecK<K>)>,
     w: &mut PolyVecK<K>,
@@ -116,7 +116,7 @@ unsafe fn accumulate_wide<const K: usize, const L: usize>(
     use core::arch::x86_64::*;
     let q = _mm512_set1_epi32(Q);
     let inv = _mm512_set1_epi32(QINV);
-    for (r, (row, out)) in a.rows.iter().zip(&mut w.polys).enumerate() {
+    for (r, (row, out)) in a.iter().zip(&mut w.polys).enumerate() {
         for i in (0..N).step_by(16) {
             let mut even = _mm512_setzero_si512();
             let mut odd = even;
@@ -151,14 +151,14 @@ unsafe fn accumulate_wide<const K: usize, const L: usize>(
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 unsafe fn inner<const K: usize, const L: usize>(
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     s: &PolyVecL<L>,
     t: &mut PolyVecK<K>,
 ) {
     use core::arch::x86_64::*;
     let q = _mm256_set1_epi32(Q);
     let inv = _mm256_set1_epi32(QINV);
-    for (row, out) in a.rows.iter().zip(&mut t.polys) {
+    for (row, out) in a.iter().zip(&mut t.polys) {
         for i in (0..N).step_by(8) {
             let mut even = _mm256_setzero_si256();
             let mut odd = even;
@@ -185,13 +185,13 @@ unsafe fn inner<const K: usize, const L: usize>(
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "neon")]
 unsafe fn inner<const K: usize, const L: usize>(
-    a: &Matrix<K, L>,
+    a: &MatrixRows<K, L>,
     s: &PolyVecL<L>,
     t: &mut PolyVecK<K>,
 ) {
     use core::arch::aarch64::*;
     let q = vdupq_n_s32(Q);
-    for (row, out) in a.rows.iter().zip(&mut t.polys) {
+    for (row, out) in a.iter().zip(&mut t.polys) {
         for i in (0..N).step_by(4) {
             let mut lo = vdupq_n_s64(0);
             let mut hi = lo;
@@ -220,7 +220,7 @@ fn matrix_products_match_scalar_for_each_parameter_set() {
     use crate::reduce::montgomery_reduce;
 
     fn check<const K: usize, const L: usize>() {
-        let mut a = Matrix::<K, L>::zero();
+        let mut a = crate::polyvec::Matrix::<K, L>::zero();
         let mut s = PolyVecL::<L>::zero();
         let mut expected = PolyVecK::<K>::zero();
         for (j, p) in s.polys.iter_mut().enumerate() {
@@ -243,13 +243,13 @@ fn matrix_products_match_scalar_for_each_parameter_set() {
         let mut avx2 = PolyVecK::zero();
         if super::has_avx2() {
             // SAFETY: AVX2 detected and all rows and polynomials have matching sizes.
-            unsafe { inner(&a, &s, &mut avx2) };
+            unsafe { inner(&a.rows, &s, &mut avx2) };
             for (got, want) in avx2.polys.iter().zip(&expected.polys) {
                 assert_eq!(got.coeffs, want.coeffs);
             }
         }
         let mut wide = PolyVecK::zero();
-        if try_product_wide(&a, &s, &mut wide) {
+        if try_product_wide(&a.rows, &s, &mut wide) {
             for (got, want) in wide.polys.iter().zip(&expected.polys) {
                 assert_eq!(got.coeffs, want.coeffs);
             }
