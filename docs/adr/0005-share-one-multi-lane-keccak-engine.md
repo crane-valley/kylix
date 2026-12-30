@@ -113,25 +113,32 @@ inside the permutation are not wiped.
 ### Measurements
 
 Time per operation on an Intel Core i5-13500 (AVX2, `L = 4`), Windows 11,
-rustc 1.100.1, LTO, no `parallel`. Both versions were linked into one program
-pinned to one P-core and timed alternately (old, new, new, old). The ratio is
-the median over all rounds of new to old. The control is the median ratio of
-the two old runs in each round. The machine was running other work, so the
-absolute times are higher than on an idle one.
+rustc 1.100.1, LTO. Both versions were linked into one program and timed
+alternately (old, new, new, old) after checking that their keys and signatures
+were identical. Times are medians. The ratio is the median over all rounds of
+new to old, so it can differ slightly from the quotient of the two medians.
 
-| Parameter set | Operation | Before | After | Ratio | Control |
-|---------------|-----------|-------:|------:|------:|--------:|
-| SHAKE-128f | keygen | 2.96 ms | 1.08 ms | 0.37 | 1.04 |
-| SHAKE-128f | sign | 88.5 ms | 29.4 ms | 0.34 | 0.98 |
-| SHAKE-128f | verify | 4.11 ms | 1.59 ms | 0.39 | 0.99 |
-| SHAKE-192f | keygen | 4.22 ms | 1.56 ms | 0.35 | 0.94 |
-| SHAKE-192f | sign | 158.5 ms | 53.5 ms | 0.36 | 1.04 |
-| SHAKE-192f | verify | 6.25 ms | 2.33 ms | 0.39 | 1.00 |
-| SHAKE-256f | keygen | 12.0 ms | 4.09 ms | 0.35 | 1.04 |
-| SHAKE-256f | sign | 138.7 ms | 67.3 ms | 0.45 | 1.00 |
-| SHAKE-256f | verify | 3.39 ms | 1.77 ms | 0.51 | 1.00 |
+One thread, pinned to one P-core:
 
-The AVX-512 and NEON backends were not timed, because no such CPU was
+| Parameter set | Key generation | Signing | Verification |
+|---------------|----------------|---------|--------------|
+| SHAKE-128f | 1.24 to 0.51 ms (0.41) | 29.6 to 12.1 ms (0.41) | 1.74 to 0.83 ms (0.48) |
+| SHAKE-192f | 1.87 to 0.77 ms (0.41) | 53.5 to 22.1 ms (0.41) | 3.05 to 1.41 ms (0.46) |
+| SHAKE-256f | 5.66 to 2.21 ms (0.39) | 126 to 50.1 ms (0.36) | 2.93 to 1.25 ms (0.43) |
+| SHAKE-128s | 91.9 to 38.6 ms (0.40) | 718 to 339 ms (0.45) | 0.63 to 0.29 ms (0.46) |
+| SHAKE-192s | 149 to 59.1 ms (0.33) | 1245 to 623 ms (0.45) | 0.88 to 0.40 ms (0.46) |
+| SHAKE-256s | 85.9 to 33.7 ms (0.40) | 1161 to 428 ms (0.38) | 1.37 to 0.60 ms (0.43) |
+
+As a control, the ratio of the two old runs in each round had a median between
+0.98 and 1.01 for the f sets. For the s sets it was between 0.91 and 1.13,
+because key generation and signing ran only a few rounds.
+
+With `parallel`, FORS signing now has `k / L` tasks instead of `k`, so it can
+occupy fewer cores. Signing as a whole still took 0.36 to 0.42 of the old time
+for the six sets on this 20-thread CPU, because the hypertree dominates. That
+run shared the machine with other work.
+
+The AVX-512 and AArch64 SHA-3 backends were not timed, because no such CPU was
 available.
 
 ### ML-DSA and ML-KEM

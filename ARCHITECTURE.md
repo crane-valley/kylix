@@ -121,7 +121,9 @@ The generated function returns `bool` indicating whether SIMD was used. Scalar f
 | WASM-SIMD128 | Compile-time | `cfg!(target_feature = "simd128")` |
 
 Multi-lane Keccak also has AVX-512 backends, compiled with Rust 1.89 or newer,
-and AArch64 SHA-3 backends.
+and AArch64 SHA-3 backends. AVX-512 is detected like AVX2.
+`kylix_core::lanes` also detects SHA-3 at run time with `std`. The SHA-3 code
+in ML-KEM and ML-DSA needs the `sha3` target feature at compile time.
 
 ### Parallelism by Coefficient Width
 
