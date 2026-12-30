@@ -134,8 +134,9 @@ macro_rules! define_ml_dsa_variant {
         message: $message:expr
     ) => {
         use crate::hash::{hash_pk, MessageHash};
+        use crate::Seed;
         use crate::sign::{
-            expand_verification_key, ml_dsa_keygen_into, sign_internal,
+            expand_verification_key, ml_dsa_keygen_into, recover_public_key, sign_internal,
             ml_dsa_verify_expanded_with_prefix, ml_dsa_verify_with_prefix,
             parse_and_validate_signature, signing_key_tr, verify_parsed, ParsedSignature,
             PreparedSigning, SigningInput,
@@ -174,6 +175,15 @@ macro_rules! define_ml_dsa_variant {
             (SigningKey { bytes: sk.bytes }, VerificationKey { bytes: pk })
         }
 
+        // Out of line for the same reason as `generate_keypair`.
+        #[inline(never)]
+        fn expand_seed(seed: &Seed) -> (SigningKey, VerificationKey) {
+            let mut sk = SigningKey { bytes: [0u8; SK_BYTES] };
+            let mut pk = [0u8; PK_BYTES];
+            ml_dsa_keygen_into::<K, L, ETA>(&seed.bytes, &mut sk.bytes, &mut pk);
+            (SigningKey { bytes: sk.bytes }, VerificationKey { bytes: pk })
+        }
+
         /// A borrowed signing key with its public matrix, created by [`SigningKey::prepare`].
         pub struct PreparedSigningKey<'a>(PreparedSigning<'a, K, L, ETA>);
 
@@ -203,6 +213,18 @@ macro_rules! define_ml_dsa_variant {
         }
 
         impl SigningKey {
+            /// Recompute the corresponding verification key, at about the cost of keygen.
+            ///
+            /// # Errors
+            /// Returns [`Error::EncodingError`] if the secret vectors, `t0` and `tr` are
+            /// not consistent. The signing seed `K` cannot be checked.
+            pub fn verification_key(&self) -> Result<VerificationKey> {
+                let mut pk = VerificationKey { bytes: [0u8; PK_BYTES] };
+                recover_public_key::<K, L, ETA>(self.as_bytes(), &mut pk.bytes)
+                    .ok_or(Error::EncodingError)?;
+                Ok(pk)
+            }
+
             /// Expand the public matrix once for repeated signing (FIPS 204 §3.6.3).
             ///
             /// Preparation allocates 16, 30 or 56 KiB on the heap for the matrix
@@ -347,6 +369,11 @@ macro_rules! define_ml_dsa_variant {
         }
 
         impl $variant_name {
+            /// Expand a seed into its key pair, as `Signer::keygen` does with a fresh one.
+            pub fn keygen_from_seed(seed: &Seed) -> (SigningKey, VerificationKey) {
+                expand_seed(seed)
+            }
+
             $(#[$verify_expanded_doc])*
             pub fn verify_expanded(
                 expanded: &ExpandedVerificationKey,
@@ -376,7 +403,7 @@ macro_rules! define_ml_dsa_variant {
         #[allow(clippy::unwrap_used, clippy::expect_used)]
         mod tests {
             use super::*;
-            use crate::sign::{ml_dsa_sign, ml_dsa_verify};
+            use crate::sign::{ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
             #[cfg(not(feature = "std"))]
             use alloc::{format, vec::Vec};
 
@@ -392,6 +419,44 @@ macro_rules! define_ml_dsa_variant {
                 assert_eq!($variant_name::SIGNING_KEY_SIZE, $sk_size);
                 assert_eq!($variant_name::VERIFICATION_KEY_SIZE, $pk_size);
                 assert_eq!($variant_name::SIGNATURE_SIZE, $sig_size);
+            }
+
+            #[test]
+            fn seed_expansion_matches_keygen_and_the_low_level_function() {
+                use rand::{rngs::StdRng, SeedableRng};
+                let seed = Seed::generate(&mut StdRng::from_seed([9; 32]));
+                let (sk, pk) = $variant_name::keygen_from_seed(&seed);
+                let (random_sk, random_pk) =
+                    $variant_name::keygen(&mut StdRng::from_seed([9; 32])).unwrap();
+                assert_eq!(sk.as_bytes(), random_sk.as_bytes());
+                assert_eq!(pk.as_bytes(), random_pk.as_bytes());
+
+                let (raw_sk, raw_pk) = ml_dsa_keygen::<K, L, ETA>(&seed.bytes);
+                assert_eq!(sk.as_bytes(), raw_sk);
+                assert_eq!(pk.as_bytes(), raw_pk);
+                assert_eq!(sk.verification_key().unwrap().as_bytes(), raw_pk);
+            }
+
+            #[test]
+            fn verification_key_rejects_every_inconsistent_field() {
+                let (sk, _) = $variant_name::keygen_from_seed(&Seed { bytes: [3; 32] });
+                let s1 = 128;
+                let t0 = SK_BYTES - K * 416;
+                let s2 = s1 + (t0 - s1) / (K + L) * L;
+                // rho, tr, then the first and last bytes of s1, s2 and t0.
+                for offset in [0, 64, 127, s1, s2 - 1, s2, t0 - 1, t0, SK_BYTES - 1] {
+                    let mut bad = sk.clone();
+                    bad.bytes[offset] ^= 1;
+                    assert!(
+                        matches!(bad.verification_key(), Err(Error::EncodingError)),
+                        "offset {offset}"
+                    );
+                }
+                for offset in [s1, s2] {
+                    let mut bad = sk.clone();
+                    bad.bytes[offset] = 0xff;
+                    assert!(matches!(bad.verification_key(), Err(Error::EncodingError)));
+                }
             }
 
             #[test]

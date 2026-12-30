@@ -20,6 +20,8 @@ use crate::reduce::{caddq, Q};
 use crate::rounding::{highbits, lowbits, make_hint, power2round, use_hint, D};
 use crate::sample::{sample_eta, sample_in_ball, sample_mask, sample_ntt, EtaCheck};
 
+#[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+use subtle::{Choice, ConstantTimeEq};
 use zeroize::Zeroizing;
 
 // ---------------------------------------------------------------------------
@@ -725,50 +727,16 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
     rho_prime.copy_from_slice(&expanded[32..96]);
     key_k.copy_from_slice(&expanded[96..128]);
 
-    // 2. Sample matrix A
-    let mut a = Matrix::<K, L>::zero();
-    expand_a_into(&rho, &mut a.rows);
-
-    // 3. Sample secret vectors s1, s2
+    // 2. Sample secret vectors s1, s2
     let mut s1 = Zeroizing::new(PolyVecL::<L>::zero());
     let mut s2 = Zeroizing::new(PolyVecK::<K>::zero());
     expand_s_into::<K, L, ETA>(&*rho_prime, &mut s1, &mut s2);
 
-    // 4. Compute t = A * s1 + s2
-    // Copied in place: `s1.clone()` builds the copy in a stack temporary that
-    // is moved into the `Zeroizing` and left unwiped (seen in release asm).
-    let mut s1_ntt = Zeroizing::new(PolyVecL::<L>::zero());
-    for (dst, src) in s1_ntt.polys.iter_mut().zip(s1.polys.iter()) {
-        dst.coeffs.copy_from_slice(&src.coeffs);
-    }
-    s1_ntt.ntt();
+    // 3-6. Compute the public key, tr = H(pk) and t0
+    let mut t0 = Zeroizing::new(PolyVecK::<K>::zero());
+    let tr = public_key_into(&rho, &s1, &s2, pk, &mut t0);
 
-    let mut t = Zeroizing::new(PolyVecK::<K>::zero());
-    Matrix::mul_for_inverse(&a.rows, &s1_ntt, &mut t);
-    t.inv_ntt();
-    // 5-6. Add s2 before normalizing. The final inverse multiplication
-    // bounds |t| by Q/2 + 20989 and |s2| <= 4, so one caddq suffices.
-    // Keep the low bits in the wiped product buffer.
-    let (pk_rho, pk_t1) = pk.split_at_mut(32);
-    pk_rho.copy_from_slice(&rho);
-    let mut high = Poly::zero();
-    for ((low, noise), out) in t
-        .polys
-        .iter_mut()
-        .zip(&s2.polys)
-        .zip(pk_t1.chunks_exact_mut(320))
-    {
-        for j in 0..N {
-            let x = caddq(low.coeffs[j] + noise.coeffs[j]);
-            (high.coeffs[j], low.coeffs[j]) = power2round(x);
-        }
-        pack_t1(&high, out);
-    }
-
-    // 7. Compute tr = H(pk)
-    let tr = hash_pk(pk);
-
-    // 8. Pack secret key: sk = rho || K || tr || s1 || s2 || t0
+    // 7. Pack secret key: sk = rho || K || tr || s1 || s2 || t0
     let (sk_rho, rest) = sk.split_at_mut(32);
     let (sk_key, rest) = rest.split_at_mut(32);
     let (sk_tr, rest) = rest.split_at_mut(64);
@@ -795,9 +763,52 @@ pub(crate) fn ml_dsa_keygen_into<const K: usize, const L: usize, const ETA: usiz
         }
     }
 
-    for (poly, out) in t.polys.iter().zip(sk_t0.chunks_exact_mut(416)) {
+    for (poly, out) in t0.polys.iter().zip(sk_t0.chunks_exact_mut(416)) {
         pack_t0(poly, out);
     }
+}
+
+/// Writes pk = rho || t1, leaves t0 in `t` and returns tr = H(pk).
+fn public_key_into<const K: usize, const L: usize>(
+    rho: &[u8; 32],
+    s1: &PolyVecL<L>,
+    s2: &PolyVecK<K>,
+    pk: &mut [u8],
+    t: &mut PolyVecK<K>,
+) -> [u8; 64] {
+    let mut a = Matrix::<K, L>::zero();
+    expand_a_into(rho, &mut a.rows);
+
+    // Copied in place: `s1.clone()` builds the copy in a stack temporary that
+    // is moved into the `Zeroizing` and left unwiped (seen in release asm).
+    let mut s1_ntt = Zeroizing::new(PolyVecL::<L>::zero());
+    for (dst, src) in s1_ntt.polys.iter_mut().zip(s1.polys.iter()) {
+        dst.coeffs.copy_from_slice(&src.coeffs);
+    }
+    s1_ntt.ntt();
+
+    Matrix::mul_for_inverse(&a.rows, &s1_ntt, t);
+    t.inv_ntt();
+    // Add s2 before normalizing. The final inverse multiplication
+    // bounds |t| by Q/2 + 20989 and |s2| <= 11 (imported), so one caddq suffices.
+    // Keep the low bits in the wiped product buffer.
+    let (pk_rho, pk_t1) = pk.split_at_mut(32);
+    pk_rho.copy_from_slice(rho);
+    let mut high = Poly::zero();
+    for ((low, noise), out) in t
+        .polys
+        .iter_mut()
+        .zip(&s2.polys)
+        .zip(pk_t1.chunks_exact_mut(320))
+    {
+        for j in 0..N {
+            let x = caddq(low.coeffs[j] + noise.coeffs[j]);
+            (high.coeffs[j], low.coeffs[j]) = power2round(x);
+        }
+        pack_t1(&high, out);
+    }
+
+    hash_pk(pk)
 }
 
 // ---------------------------------------------------------------------------
@@ -905,6 +916,33 @@ fn unpack_eta_vec<const ETA: usize>(bytes: &[u8], out: &mut [Poly]) {
             unpack_eta4(chunk, poly);
         }
     }
+}
+
+#[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+pub(crate) fn recover_public_key<const K: usize, const L: usize, const ETA: usize>(
+    sk: &[u8],
+    pk: &mut [u8],
+) -> Option<()> {
+    let parts = SigningKeyParts::parse::<K, L, ETA>(sk)?;
+    let mut s1 = Zeroizing::new(PolyVecL::<L>::zero());
+    let mut s2 = Zeroizing::new(PolyVecK::<K>::zero());
+    unpack_eta_vec::<ETA>(parts.s1, &mut s1.polys);
+    unpack_eta_vec::<ETA>(parts.s2, &mut s2.polys);
+
+    // Run every check and branch once, so timing does not show which one failed.
+    let mut valid = Choice::from(1);
+    for poly in s1.polys.iter().chain(&s2.polys) {
+        valid &= poly.check_norm_ct(ETA as i32 + 1);
+    }
+    let mut t0 = Zeroizing::new(PolyVecK::<K>::zero());
+    let tr = public_key_into(parts.rho, &s1, &s2, pk, &mut t0);
+    valid &= tr.ct_eq(parts.tr);
+    let mut packed = Zeroizing::new([0u8; 416]);
+    for (poly, expected) in t0.polys.iter().zip(parts.t0.chunks_exact(416)) {
+        pack_t0(poly, packed.as_mut_slice());
+        valid &= packed.as_slice().ct_eq(expected);
+    }
+    bool::from(valid).then_some(())
 }
 
 // Keep the matrix and the encoded key it came from inseparable at every entry point.

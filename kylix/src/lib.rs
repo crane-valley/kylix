@@ -140,7 +140,7 @@ pub mod ml_kem {
     pub use kylix_core::Kem;
 
     pub use kylix_ml_kem::{ml_kem_1024, ml_kem_512, ml_kem_768};
-    pub use kylix_ml_kem::{MlKem1024, MlKem512, MlKem768};
+    pub use kylix_ml_kem::{MlKem1024, MlKem512, MlKem768, Seed};
 
     #[doc(hidden)]
     pub use kylix_ml_kem::kem;
@@ -152,7 +152,7 @@ pub mod ml_dsa {
     pub use kylix_core::Signer;
 
     pub use kylix_ml_dsa::{ml_dsa_44, ml_dsa_65, ml_dsa_87};
-    pub use kylix_ml_dsa::{Error, MlDsa44, MlDsa65, MlDsa87, Result};
+    pub use kylix_ml_dsa::{Error, MlDsa44, MlDsa65, MlDsa87, Result, Seed};
 
     // Dropping the deprecated aliases from the facade would break facade users
     // outright instead of warning them, so they are re-exported until removal.

@@ -45,6 +45,25 @@
 //! verifying.finish().unwrap();
 //! # }
 //! ```
+//!
+//! # Keeping the seed
+//!
+//! `keygen` returns only the expanded keys. To store the 32-byte seed instead,
+//! generate it first and expand it when needed.
+//!
+//! ```
+//! # #[cfg(feature = "ml-dsa-65")]
+//! # {
+//! use kylix_ml_dsa::{MlDsa65, Seed};
+//!
+//! let seed = Seed::generate(&mut rand::rng());
+//! let (sk, pk) = MlDsa65::keygen_from_seed(&seed);
+//!
+//! let restored = Seed::from_bytes(seed.as_bytes()).unwrap();
+//! assert_eq!(MlDsa65::keygen_from_seed(&restored).1.as_bytes(), pk.as_bytes());
+//! assert_eq!(sk.verification_key().unwrap().as_bytes(), pk.as_bytes());
+//! # }
+//! ```
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![deny(unsafe_code)]
@@ -117,6 +136,8 @@ mod polyvec;
 mod reduce;
 mod rounding;
 mod sample;
+#[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+mod seed;
 /// Low-level ML-DSA signing algorithms, kept public only for ACVP vectors and
 /// timing harnesses that need deterministic entry points.
 ///
@@ -138,6 +159,9 @@ pub mod ml_dsa_44;
 pub mod ml_dsa_65;
 #[cfg(feature = "ml-dsa-87")]
 pub mod ml_dsa_87;
+
+#[cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
+pub use seed::Seed;
 
 #[cfg(feature = "ml-dsa-44")]
 pub use ml_dsa_44::MlDsa44;

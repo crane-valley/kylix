@@ -30,6 +30,28 @@
 //! # fn main() {}
 //! ```
 //!
+//! ## Keeping the seed
+//!
+//! `keygen` returns only the expanded keys. To store the 64-byte seed instead,
+//! generate it first and expand it when needed.
+//!
+//! ```
+//! # #[cfg(feature = "ml-kem-768")]
+//! # fn main() -> kylix_core::Result<()> {
+//! use kylix_ml_kem::{MlKem768, Seed};
+//!
+//! let seed = Seed::generate(&mut rand::rng());
+//! let (dk, ek) = MlKem768::keygen_from_seed(&seed);
+//!
+//! let restored = Seed::from_bytes(seed.as_bytes())?;
+//! assert_eq!(MlKem768::keygen_from_seed(&restored).1.as_bytes(), ek.as_bytes());
+//! assert_eq!(dk.encapsulation_key()?.as_bytes(), ek.as_bytes());
+//! # Ok(())
+//! # }
+//! # #[cfg(not(feature = "ml-kem-768"))]
+//! # fn main() {}
+//! ```
+//!
 //! ## Repeated operations with one key
 //!
 //! Each prepared key borrows the original key and stores its public matrix
@@ -92,6 +114,12 @@ mod sample;
     feature = "ml-kem-768",
     feature = "ml-kem-1024"
 ))]
+mod seed;
+#[cfg(any(
+    feature = "ml-kem-512",
+    feature = "ml-kem-768",
+    feature = "ml-kem-1024"
+))]
 mod types;
 
 #[cfg(feature = "simd")]
@@ -106,6 +134,12 @@ pub mod ml_kem_768;
 
 pub use kylix_core::Kem;
 pub use poly::Poly;
+#[cfg(any(
+    feature = "ml-kem-512",
+    feature = "ml-kem-768",
+    feature = "ml-kem-1024"
+))]
+pub use seed::Seed;
 
 #[cfg(feature = "ml-kem-1024")]
 pub use ml_kem_1024::MlKem1024;
