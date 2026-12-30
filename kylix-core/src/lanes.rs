@@ -214,7 +214,9 @@ mod rounds {
     pub(super) unsafe fn permute<W: Word>(a: &mut [W; 25], b: &mut [W; 25]) {
         // A vector-aligned local makes LLVM realign the frame. Without it, spill
         // slots are 16-byte aligned, and AVX2 loses up to 20% on cache line splits.
-        core::hint::black_box(&unsafe { W::splat(0) });
+        if align_of::<W>() > 16 {
+            core::hint::black_box(&unsafe { W::splat(0) });
+        }
         for rc in RC.chunks_exact(2) {
             unsafe {
                 round(a, b, rc[0]);

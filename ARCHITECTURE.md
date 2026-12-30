@@ -121,7 +121,8 @@ The generated function returns `bool` indicating whether SIMD was used. Scalar f
 | WASM-SIMD128 | Compile-time | `cfg!(target_feature = "simd128")` |
 
 Multi-lane Keccak also has AVX-512 backends, compiled with Rust 1.89 or newer,
-and AArch64 SHA-3 backends. AVX-512 is detected like AVX2.
+and AArch64 SHA-3 backends. Single hashes use BMI1 and BMI2 on x86-64. AVX-512
+and BMI are detected like AVX2.
 `kylix_core::lanes` also detects SHA-3 at run time with `std`. The SHA-3 code
 in ML-KEM needs the `sha3` target feature at compile time.
 
@@ -198,10 +199,10 @@ Hashes that absorb secret material run on wipeable state:
   SHAKE sets (in SLH-DSA: PRF, PRF_msg and F) use the sponge in
   `kylix_core::hash`. Its Keccak state is its only storage and is wiped after
   finalization and on drop
-  (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). With `simd`,
-  ML-DSA matrix, secret and mask expansion and its word-aligned SHAKE256
-  hashes, and batched SLH-DSA PRF, F and FORS H calls use
-  `kylix_core::lanes::State` instead, which is also wiped on drop
+  (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). With `simd` and a
+  supported CPU, ML-DSA secret and mask expansion (on x86-64 also its
+  word-aligned SHAKE256 hashes) and batched SLH-DSA PRF, F and FORS H calls
+  use `kylix_core::lanes::State` instead, which is also wiped on drop
   (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). Other hashes over
   public inputs (for example SLH-DSA H in XMSS trees, T_l and H_msg) stay on
   the `shake`, `sha3` and `sha2` crates.

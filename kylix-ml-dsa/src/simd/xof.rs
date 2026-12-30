@@ -42,6 +42,8 @@ macro_rules! backend {
                 let first = {
                     let end = RATE / W * W;
                     for pos in (0..end).step_by(W) {
+                        // SAFETY: `[u64; W]` has the size of `Word`, and
+                        // pos + W <= RATE keeps the store in this lane's block.
                         let group = core::array::from_fn(|i| {
                             state.words[pos + i]
                                 .as_ptr()
@@ -49,7 +51,6 @@ macro_rules! backend {
                                 .read_unaligned()
                         });
                         transpose(group, |lane, word| {
-                            // SAFETY: pos + W <= RATE, so the store stays in this lane.
                             out[lane][block][pos..]
                                 .as_mut_ptr()
                                 .cast::<Word>()

@@ -175,7 +175,8 @@ three processes:
 | ML-DSA-87 | 45.97 to 46.18 us (1.00 to 1.01) | 101.5 to 101.7 us (1.00 to 1.01) | 42.78 to 42.74 us (1.00) |
 
 The control was between 0.997 and 1.006. On `L = 1` the generic round took 0.94
-of the time of the in-place body it replaced (183 and 191 ns).
+of the time of the in-place body it replaced (medians 185 and 199 ns).
+The AVX-512VL path was not timed.
 
 On AArch64 the SHA-3 instructions are now also used when only run-time
 detection finds them. Before, ML-DSA needed them at compile time.
