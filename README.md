@@ -79,9 +79,14 @@ kylix-pqc = { git = "https://github.com/crane-valley/kylix.git", rev = "<commit>
 The facade's default features are `std`, `simd`, `ml-kem`, `ml-dsa` and
 `slh-dsa`. `simd` enables the ML-KEM and ML-DSA SIMD backends; with
 `default-features = false`, add `simd` back to keep them. `keys` is off by
-default.
+default. For `no_std`, disable the default features and enable only the
+algorithms you need. The algorithm crates also have a flag per parameter set.
 
 ## Usage
+
+For general use, take `MlKem768` for key encapsulation and `MlDsa65` for
+signatures. `SlhDsaShake128f` rests on hash functions alone, at the cost of much
+larger signatures.
 
 ### ML-KEM (Key Encapsulation)
 
@@ -187,10 +192,9 @@ fn main() -> Result<(), Error> {
 }
 ```
 
-ML-KEM and ML-DSA keys are written as their seed when it is known. The module
-documentation lists what is checked when a key is read, and what cannot be.
-See [ADR 0006](docs/adr/0006-in-house-key-file-encoding-in-the-facade.md) for
-the reasons.
+ML-KEM and ML-DSA keys are written as their seed when it is known.
+[Key files](kylix/docs/key-files.md) describes the API, the errors, what is
+checked when a key is read, and what cannot be.
 
 ### Deterministic Signing
 

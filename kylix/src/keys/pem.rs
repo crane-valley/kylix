@@ -124,7 +124,8 @@ fn decode_base64(body: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
     Ok(out)
 }
 
-/// Maps 6 bits to their base64 symbol without a branch or a table lookup.
+// `symbol` and `value` use no branch and no table lookup, because the timing of
+// either could reveal private key bits.
 fn symbol(value: u32) -> char {
     let value = value as i16;
     let mut offset = i16::from(b'A');
@@ -135,7 +136,6 @@ fn symbol(value: u32) -> char {
     char::from((value + offset) as u8)
 }
 
-/// Inverse of [`symbol`], again without a branch or a lookup; -1 for any other byte.
 fn value(symbol: u8) -> i16 {
     let symbol = i16::from(symbol);
     let in_range = |first: u8, last: u8| {

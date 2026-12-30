@@ -2,50 +2,29 @@ use core::fmt;
 
 use super::Algorithm;
 
-/// Why a key was rejected. No variant carries bytes of the input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
-    /// The PEM armor or its base64 text is malformed or not canonical.
     InvalidPem,
-    /// The PEM label is not the one for this kind of key.
     UnexpectedPemLabel,
-    /// The input ends before the outer DER structure does.
     Truncated,
-    /// The input is not DER, or not the expected structure.
     MalformedDer,
-    /// A DER length is indefinite or not in its shortest form.
     NonCanonicalDer,
-    /// Bytes follow a complete DER structure.
     TrailingData,
-    /// The object identifier names no parameter set known to Kylix.
     UnknownAlgorithm,
-    /// The algorithm identifier carries parameters, which must be absent.
     UnexpectedParameters,
-    /// The parameter set is known, but its cargo feature is not enabled.
     UnsupportedAlgorithm(Algorithm),
-    /// The key or seed length does not fit the parameter set.
     InvalidKeyLength {
-        /// Parameter set the key was read as.
         algorithm: Algorithm,
-        /// Expected length in bytes.
         expected: usize,
-        /// Actual length in bytes.
         actual: usize,
     },
-    /// The key has the right length but fails a consistency check.
     InvalidKey(Algorithm),
-    /// The seed does not expand to the private key stored next to it.
     SeedMismatch(Algorithm),
-    /// The stored public key does not belong to the private key.
     PublicKeyMismatch(Algorithm),
-    /// The parameter set has no private key seed form.
     NoSeedForm(Algorithm),
-    /// The key belongs to another parameter set.
     WrongAlgorithm {
-        /// Parameter set that was asked for.
         expected: Algorithm,
-        /// Parameter set of the key.
         actual: Algorithm,
     },
 }

@@ -20,7 +20,6 @@ pub(super) struct Pair {
     pub(super) public: Vec<u8>,
 }
 
-/// Callers check every length first, so `None` means an invalid key.
 pub(super) trait Backend {
     fn check_public(&self, _public: &[u8]) -> Option<()> {
         Some(())

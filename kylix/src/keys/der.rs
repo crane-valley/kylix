@@ -14,7 +14,6 @@ pub(super) const ATTRIBUTES: u8 = 0xa0;
 pub(super) const SEED: u8 = 0x80;
 pub(super) const PUBLIC_KEY: u8 = 0x81;
 
-/// Longest document that `length` accepts.
 pub(super) const MAX_LEN: usize = 4 + 0xffff;
 
 const ALGORITHM_LEN: usize = 13;
@@ -156,8 +155,8 @@ pub(super) fn public_key_info(algorithm: Algorithm, key: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The buffer has its final size from the start: growing it would leave an
-/// unwiped copy of the key in freed memory.
+// The buffer has its final size from the start: growing it would leave an
+// unwiped copy of the key in freed memory.
 pub(super) fn private_key_info(
     algorithm: Algorithm,
     choice_tag: Option<u8>,

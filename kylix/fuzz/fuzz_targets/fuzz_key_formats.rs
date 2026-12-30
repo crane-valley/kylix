@@ -1,17 +1,3 @@
-//! Fuzz target for reading SubjectPublicKeyInfo and PKCS#8 key files.
-//!
-//! Input layout: `mode (1) || body`. The modes are:
-//! - 0, raw: the body is the file.
-//! - 1, PEM: the body is the text inside a `PRIVATE KEY` or `PUBLIC KEY` block.
-//! - 2, patched: `set (1) || form (1) || cut (1) || offset (u16 LE) || patch`. A
-//!   valid file of that parameter set and form is XORed with the patch and loses
-//!   its last `cut` bytes, or gains them if `form` has its top bit set.
-//!
-//! Each file is read both as a private and as a public key. An accepted key must
-//! survive being written and read again, and RustCrypto `pkcs8` must accept the
-//! same DER and find the same fields in it. A PEM block must give the same result
-//! as the DER that RustCrypto `base64ct` finds in it.
-
 #![no_main]
 
 use base64ct::{Base64, Encoding};

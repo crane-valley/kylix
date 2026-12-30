@@ -1,72 +1,4 @@
-//! Standard key files: SubjectPublicKeyInfo and PKCS#8, as DER or PEM.
-//!
-//! The formats are those of RFC 9935 (ML-KEM), RFC 9881 (ML-DSA) and RFC 9909
-//! (SLH-DSA). Each key names its own parameter set, so [`PrivateKey::decode`] and
-//! [`PublicKey::decode`] need no hint from the caller.
-//!
-//! ```
-//! # #[cfg(feature = "ml-dsa")]
-//! # {
-//! use kylix_pqc::keys::{Algorithm, Error, Family, PrivateKey, PublicKey};
-//! use kylix_pqc::ml_dsa::{ml_dsa_65, MlDsa65, Signer};
-//!
-//! let key = PrivateKey::generate(Algorithm::MlDsa65, &mut rand::rng())?;
-//! let private_pem = key.to_pem();
-//! let public_pem = key.public_key().to_pem();
-//!
-//! let key = PrivateKey::decode(private_pem.as_bytes())?;
-//! assert_eq!(key.algorithm(), Algorithm::MlDsa65);
-//! assert_eq!(key.algorithm().family(), Family::MlDsa);
-//!
-//! let signing_key = ml_dsa_65::SigningKey::try_from(&key)?;
-//! let signature = MlDsa65::sign(&signing_key, b"message").unwrap();
-//! let public_key = PublicKey::decode(public_pem.as_bytes())?;
-//! let public_key = ml_dsa_65::VerificationKey::try_from(&public_key)?;
-//! MlDsa65::verify(&public_key, b"message", &signature).unwrap();
-//!
-//! assert_eq!(
-//!     PublicKey::decode(private_pem.as_bytes()),
-//!     Err(Error::UnexpectedPemLabel)
-//! );
-//! # }
-//! # Ok::<(), kylix_pqc::keys::Error>(())
-//! ```
-//!
-//! # What is written
-//!
-//! PKCS#8 v1 (encoded as 0), without a public key. An ML-KEM or ML-DSA key that has a seed
-//! is written as the seed alone, which both RFCs recommend. A key without one is
-//! written in expanded form, because a seed cannot be recovered. Converting
-//! through a typed key such as `ml_dsa_65::SigningKey` drops the seed.
-//!
-//! # What is read
-//!
-//! Private keys may hold the seed, the expanded key, or both, and the public key
-//! as in PKCS#8 v2. PKCS#8 attributes are checked for their outer structure
-//! and then dropped. Anything else that is not canonical DER or a single PEM block
-//! is an error, including text before or after the block.
-//!
-//! These checks run on every key:
-//!
-//! - A seed must expand to the private key stored next to it.
-//! - A stored public key must belong to the private key.
-//! - An ML-KEM public key must pass the modulus check, and an expanded ML-KEM
-//!   private key also the hash check (FIPS 203 sections 7.2 and 7.3).
-//! - The secret vectors, `t0` and `tr` of an expanded ML-DSA key must be consistent.
-//!
-//! These cannot be detected:
-//!
-//! - Damage to the secret vector or `z` of an ML-KEM key, or to `K` of an ML-DSA
-//!   key, when the file holds no seed.
-//! - An SLH-DSA key whose root does not belong to its seeds, since recomputing the
-//!   root costs as much as generating the key. An object identifier replaced by
-//!   that of another SLH-DSA set with the same key size is such a case. Verifying a
-//!   new signature with the stored public key detects both.
-//!
-//! # Secrets
-//!
-//! [`PrivateKey`] and its encodings are wiped on drop. The caller owns, and should
-//! wipe, the buffer that a private key is decoded from.
+#![cfg_attr(feature = "ml-dsa", doc = include_str!("../../docs/key-files.md"))]
 
 mod algorithm;
 mod backend;
@@ -101,7 +33,6 @@ fn check_length(algorithm: Algorithm, expected: usize, actual: usize) -> Result<
     }
 }
 
-/// A public key of any parameter set.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublicKey {
     algorithm: Algorithm,
@@ -109,7 +40,6 @@ pub struct PublicKey {
 }
 
 impl PublicKey {
-    /// Creates a key from its raw FIPS encoding.
     pub fn from_bytes(algorithm: Algorithm, bytes: &[u8]) -> Result<Self, Error> {
         let backend = algorithm.backend()?;
         check_length(algorithm, algorithm.public_key_size(), bytes.len())?;
@@ -122,8 +52,6 @@ impl PublicKey {
         })
     }
 
-    /// Reads a SubjectPublicKeyInfo, as PEM if the input starts with a PEM header
-    /// and as DER otherwise.
     pub fn decode(input: &[u8]) -> Result<Self, Error> {
         if pem::is_pem(input) {
             Self::from_der(&pem::decode(pem::PUBLIC_KEY, input)?)
@@ -132,7 +60,6 @@ impl PublicKey {
         }
     }
 
-    /// Reads a DER SubjectPublicKeyInfo.
     pub fn from_der(der: &[u8]) -> Result<Self, Error> {
         let mut info = Reader::document(der)?;
         let algorithm = info.algorithm()?;
@@ -144,33 +71,27 @@ impl PublicKey {
         Self::from_bytes(algorithm, key)
     }
 
-    /// Reads a PEM `PUBLIC KEY` block.
     pub fn from_pem(pem: &str) -> Result<Self, Error> {
         Self::from_der(&pem::decode(pem::PUBLIC_KEY, pem.as_bytes())?)
     }
 
-    /// Parameter set of the key.
     pub fn algorithm(&self) -> Algorithm {
         self.algorithm
     }
 
-    /// Raw FIPS encoding.
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
     }
 
-    /// Writes a DER SubjectPublicKeyInfo.
     pub fn to_der(&self) -> Vec<u8> {
         der::public_key_info(self.algorithm, &self.bytes)
     }
 
-    /// Writes a PEM `PUBLIC KEY` block.
     pub fn to_pem(&self) -> String {
         pem::encode(pem::PUBLIC_KEY, &self.to_der())
     }
 }
 
-/// A private key of any parameter set with its public key, wiped on drop.
 pub struct PrivateKey {
     seed: Option<Zeroizing<Vec<u8>>>,
     expanded: Zeroizing<Vec<u8>>,
@@ -178,7 +99,6 @@ pub struct PrivateKey {
 }
 
 impl PrivateKey {
-    /// Generates a key. An ML-KEM or ML-DSA key keeps its seed.
     pub fn generate(algorithm: Algorithm, rng: &mut impl CryptoRng) -> Result<Self, Error> {
         let backend = algorithm.backend()?;
         let Some(size) = algorithm.seed_size() else {
@@ -194,7 +114,6 @@ impl PrivateKey {
         Self::from_pair(algorithm, Some(seed), pair)
     }
 
-    /// Expands an ML-KEM (`d || z`) or ML-DSA seed, and keeps it.
     pub fn from_seed(algorithm: Algorithm, seed: &[u8]) -> Result<Self, Error> {
         let backend = algorithm.backend()?;
         let size = algorithm.seed_size().ok_or(Error::NoSeedForm(algorithm))?;
@@ -203,7 +122,6 @@ impl PrivateKey {
         Self::from_pair(algorithm, Some(Zeroizing::new(seed.to_vec())), pair)
     }
 
-    /// Creates a key without a seed from its raw FIPS encoding.
     pub fn from_bytes(algorithm: Algorithm, bytes: &[u8]) -> Result<Self, Error> {
         let backend = algorithm.backend()?;
         check_length(algorithm, algorithm.private_key_size(), bytes.len())?;
@@ -230,8 +148,6 @@ impl PrivateKey {
         })
     }
 
-    /// Reads a PKCS#8 key, as PEM if the input starts with a PEM header and as DER
-    /// otherwise.
     pub fn decode(input: &[u8]) -> Result<Self, Error> {
         if pem::is_pem(input) {
             Self::from_der(&pem::decode(pem::PRIVATE_KEY, input)?)
@@ -240,7 +156,6 @@ impl PrivateKey {
         }
     }
 
-    /// Reads a DER PKCS#8 key.
     pub fn from_der(der: &[u8]) -> Result<Self, Error> {
         let mut info = Reader::document(der)?;
         let has_public_key = match info.expect(der::INTEGER)? {
@@ -295,32 +210,26 @@ impl PrivateKey {
         }
     }
 
-    /// Reads a PEM `PRIVATE KEY` block.
     pub fn from_pem(pem: &str) -> Result<Self, Error> {
         Self::from_der(&pem::decode(pem::PRIVATE_KEY, pem.as_bytes())?)
     }
 
-    /// Parameter set of the key.
     pub fn algorithm(&self) -> Algorithm {
         self.public.algorithm
     }
 
-    /// Raw FIPS encoding, in expanded form for ML-KEM and ML-DSA.
     pub fn as_bytes(&self) -> &[u8] {
         &self.expanded
     }
 
-    /// Seed of an ML-KEM (`d || z`) or ML-DSA key, if it is known.
     pub fn seed(&self) -> Option<&[u8]> {
         self.seed.as_ref().map(|seed| seed.as_slice())
     }
 
-    /// Public key that belongs to this key.
     pub fn public_key(&self) -> &PublicKey {
         &self.public
     }
 
-    /// Writes a DER PKCS#8 key.
     pub fn to_der(&self) -> Zeroizing<Vec<u8>> {
         let algorithm = self.algorithm();
         match self.seed() {
@@ -332,7 +241,6 @@ impl PrivateKey {
         }
     }
 
-    /// Writes a PEM `PRIVATE KEY` block.
     pub fn to_pem(&self) -> Zeroizing<String> {
         Zeroizing::new(pem::encode(pem::PRIVATE_KEY, &self.to_der()))
     }
