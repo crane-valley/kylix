@@ -1,4 +1,7 @@
+mod common;
+
 use assert_cmd::Command;
+use common::write_old_key_pair;
 use predicates::prelude::*;
 use std::fs;
 use tempfile::TempDir;
@@ -100,11 +103,11 @@ mod keygen_command {
         let pub_content = fs::read_to_string(&pub_path).unwrap();
 
         assert!(
-            pub_content.starts_with("-----BEGIN ML-KEM PUBLIC KEY-----"),
+            pub_content.starts_with("-----BEGIN PUBLIC KEY-----"),
             "PEM should have correct header"
         );
         assert!(
-            pub_content.contains("-----END ML-KEM PUBLIC KEY-----"),
+            pub_content.contains("-----END PUBLIC KEY-----"),
             "PEM should have correct footer"
         );
     }
@@ -541,17 +544,12 @@ mod slh_dsa_roundtrip {
     #[test]
     fn test_slh_dsa_sign_without_algo_fails() {
         let tmp = TempDir::new().unwrap();
-        let key_path = tmp.path().join("key");
         let msg_path = tmp.path().join("message.txt");
         let sig_path = tmp.path().join("signature");
 
         fs::write(&msg_path, b"test message").unwrap();
 
-        kylix()
-            .args(["keygen", "-a", "slh-dsa-shake-128f", "-o"])
-            .arg(&key_path)
-            .assert()
-            .success();
+        write_old_key_pair(tmp.path(), "key", "slh-dsa-shake-128f", "hex");
 
         kylix()
             .args(["sign", "--key"])
@@ -568,17 +566,12 @@ mod slh_dsa_roundtrip {
     #[test]
     fn test_slh_dsa_verify_without_algo_fails() {
         let tmp = TempDir::new().unwrap();
-        let key_path = tmp.path().join("key");
         let msg_path = tmp.path().join("message.txt");
         let sig_path = tmp.path().join("signature");
 
         fs::write(&msg_path, b"test message").unwrap();
 
-        kylix()
-            .args(["keygen", "-a", "slh-dsa-shake-128f", "-o"])
-            .arg(&key_path)
-            .assert()
-            .success();
+        write_old_key_pair(tmp.path(), "key", "slh-dsa-shake-128f", "hex");
 
         kylix()
             .args(["sign", "--key"])
@@ -617,14 +610,6 @@ mod slh_dsa_parameter_mismatch {
         tmp
     }
 
-    fn keygen(dir: &Path, algo: &str) {
-        kylix()
-            .args(["keygen", "-a", algo, "-o"])
-            .arg(dir.join("key"))
-            .assert()
-            .success();
-    }
-
     fn sign(dir: &Path, algo: &str, extra: &[&str]) -> Command {
         let mut cmd = kylix();
         cmd.args(["sign", "--algo", algo])
@@ -661,7 +646,7 @@ mod slh_dsa_parameter_mismatch {
 
     fn test_swap(generated: &str, algo: &str, parameter_set: &str) {
         let tmp = setup();
-        keygen(tmp.path(), generated);
+        write_old_key_pair(tmp.path(), "key", generated, "hex");
         assert_refused(sign(tmp.path(), algo, &[]), parameter_set);
         assert!(!tmp.path().join("sig").exists());
     }
@@ -722,7 +707,7 @@ mod slh_dsa_parameter_mismatch {
     fn refusal_keeps_an_existing_output_in_every_format() {
         let tmp = setup();
         let dir = tmp.path();
-        keygen(dir, "slh-dsa-shake-128s");
+        write_old_key_pair(dir, "key", "slh-dsa-shake-128s", "hex");
         fs::write(dir.join("sig"), b"keep this output").unwrap();
         for format in ["hex", "base64", "pem"] {
             assert_refused(
@@ -741,7 +726,7 @@ mod slh_dsa_parameter_mismatch {
     #[test]
     fn refusal_writes_nothing_to_a_stdout_output() {
         let tmp = setup();
-        keygen(tmp.path(), "slh-dsa-shake-128s");
+        write_old_key_pair(tmp.path(), "key", "slh-dsa-shake-128s", "hex");
         let mut cmd = kylix();
         cmd.args(["sign", "--algo", "slh-dsa-shake-128f", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -755,7 +740,7 @@ mod slh_dsa_parameter_mismatch {
     fn verify_reports_a_signature_size_of_another_set() {
         let tmp = setup();
         let dir = tmp.path();
-        keygen(dir, "slh-dsa-shake-128f");
+        write_old_key_pair(dir, "key", "slh-dsa-shake-128f", "hex");
         sign(dir, "slh-dsa-shake-128f", &[]).assert().success();
 
         verify(dir, "slh-dsa-shake-128s")
@@ -1052,6 +1037,7 @@ mod format_auto_detection {
             .arg(tmp.path().join("key.pub"))
             .arg("-o")
             .arg(&ct_path)
+            .args(["-f", "pem"])
             .arg("--secret-file")
             .arg(tmp.path().join("ss_encaps"))
             .assert()
@@ -1126,27 +1112,6 @@ mod format_auto_detection {
             "
 -----END SHARED SECRET-----"
         ));
-    }
-
-    #[test]
-    fn test_default_output_is_hex() {
-        let tmp = TempDir::new().unwrap();
-        let key_path = tmp.path().join("key");
-
-        kylix()
-            .args(["keygen", "-a", "ml-kem-768", "-o"])
-            .arg(&key_path)
-            .assert()
-            .success();
-
-        let pub_content = fs::read_to_string(tmp.path().join("key.pub")).unwrap();
-        let trimmed = pub_content.trim();
-        assert!(!trimmed.is_empty(), "Public key output should not be empty");
-        assert!(
-            trimmed.chars().all(|c| c.is_ascii_hexdigit()),
-            "Default output should be hex, got: {}...",
-            trimmed.get(..40).unwrap_or(trimmed)
-        );
     }
 }
 
@@ -1696,16 +1661,11 @@ mod decapsulation_key_check {
     #[test]
     fn test_decaps_rejects_mismatched_ek_hash() {
         let tmp = TempDir::new().unwrap();
-        let key_path = tmp.path().join("key");
         let sec_path = tmp.path().join("key.sec");
         let ct_path = tmp.path().join("ciphertext");
         let ss_path = tmp.path().join("ss");
 
-        kylix()
-            .args(["keygen", "-a", "ml-kem-768", "-f", "hex", "-o"])
-            .arg(&key_path)
-            .assert()
-            .success();
+        write_old_key_pair(tmp.path(), "key", "ml-kem-768", "hex");
 
         kylix()
             .args(["encaps", "-f", "hex", "--pub"])
@@ -1741,7 +1701,10 @@ mod decapsulation_key_check {
             .arg(&ss_path)
             .assert()
             .failure()
-            .stderr(predicate::str::contains("Decapsulation failed"));
+            .stderr(
+                predicate::str::contains("Decapsulation failed")
+                    .and(predicate::str::contains("old Kylix format").not()),
+            );
     }
 }
 
@@ -2436,12 +2399,8 @@ mod secret_key_decode_errors {
     const BAD_CHARACTER: char = '!';
     const BAD_CHARACTER_OFFSET: usize = 100;
 
-    fn keygen_corrupted(dir: &Path, algo: &str, format: &str) {
-        kylix()
-            .args(["keygen", "-a", algo, "-f", format, "-o"])
-            .arg(dir.join("key"))
-            .assert()
-            .success();
+    fn write_corrupted_key(dir: &Path, algo: &str, format: &str) {
+        write_old_key_pair(dir, "key", algo, format);
         let key_path = dir.join("key.sec");
         let mut key = fs::read_to_string(&key_path).unwrap();
         key.replace_range(
@@ -2472,7 +2431,7 @@ mod secret_key_decode_errors {
         for (algo, command, outputs) in commands {
             for format in ["hex", "base64", "pem"] {
                 let tmp = TempDir::new().unwrap();
-                keygen_corrupted(tmp.path(), algo, format);
+                write_corrupted_key(tmp.path(), algo, format);
 
                 let flag_sets: [&[&str]; 3] =
                     [&["--format", format], &["--key-format", format], &[]];
@@ -2498,14 +2457,6 @@ mod pem_label_check {
 
     const DSA_PUBLIC: &[&str] = &["PUBLIC KEY", "ML-DSA PUBLIC KEY", "SLH-DSA PUBLIC KEY"];
     const DSA_SECRET: &[&str] = &["PRIVATE KEY", "ML-DSA SECRET KEY", "SLH-DSA SECRET KEY"];
-
-    fn keygen_pem(dir: &Path, name: &str, algo: &str) {
-        kylix()
-            .args(["keygen", "-f", "pem", "-a", algo, "-o"])
-            .arg(dir.join(name))
-            .assert()
-            .success();
-    }
 
     fn encaps_pem(dir: &Path) {
         kylix()
@@ -2592,8 +2543,8 @@ mod pem_label_check {
         let tmp = TempDir::new().unwrap();
         let dir = tmp.path();
         fs::write(dir.join("msg"), b"message").unwrap();
-        keygen_pem(dir, "kem", "ml-kem-768");
-        keygen_pem(dir, "slh256", "slh-dsa-shake-256f");
+        write_old_key_pair(dir, "kem", "ml-kem-768", "pem");
+        write_old_key_pair(dir, "slh256", "slh-dsa-shake-256f", "pem");
         encaps_pem(dir);
 
         // A 64-byte SLH-DSA-256 public key has the size of an SLH-DSA-128 secret key.
@@ -2615,8 +2566,8 @@ mod pem_label_check {
         let tmp = TempDir::new().unwrap();
         let dir = tmp.path();
         fs::write(dir.join("msg"), b"message").unwrap();
-        keygen_pem(dir, "kem", "ml-kem-768");
-        keygen_pem(dir, "dsa", "ml-dsa-44");
+        write_old_key_pair(dir, "kem", "ml-kem-768", "pem");
+        write_old_key_pair(dir, "dsa", "ml-dsa-44", "pem");
         sign(dir, "dsa.sec", &["-f", "pem"]).assert().success();
 
         assert_wrong_label(
@@ -2636,8 +2587,8 @@ mod pem_label_check {
         let tmp = TempDir::new().unwrap();
         let dir = tmp.path();
         fs::write(dir.join("msg"), b"message").unwrap();
-        keygen_pem(dir, "kem", "ml-kem-768");
-        keygen_pem(dir, "dsa", "ml-dsa-44");
+        write_old_key_pair(dir, "kem", "ml-kem-768", "pem");
+        write_old_key_pair(dir, "dsa", "ml-dsa-44", "pem");
         encaps_pem(dir);
 
         assert_wrong_label(
@@ -2667,8 +2618,8 @@ mod pem_label_check {
         let tmp = TempDir::new().unwrap();
         let dir = tmp.path();
         fs::write(dir.join("msg"), b"message").unwrap();
-        keygen_pem(dir, "kem", "ml-kem-768");
-        keygen_pem(dir, "dsa", "ml-dsa-44");
+        write_old_key_pair(dir, "kem", "ml-kem-768", "pem");
+        write_old_key_pair(dir, "dsa", "ml-dsa-44", "pem");
         encaps_pem(dir);
         sign(dir, "dsa.sec", &["-f", "pem"]).assert().success();
 
@@ -2730,7 +2681,7 @@ mod pem_label_check {
         let tmp = TempDir::new().unwrap();
         let dir = tmp.path();
         fs::write(dir.join("msg"), b"message").unwrap();
-        keygen_pem(dir, "slh", "slh-dsa-shake-128f");
+        write_old_key_pair(dir, "slh", "slh-dsa-shake-128f", "pem");
 
         sign(
             dir,
@@ -2756,9 +2707,9 @@ mod pem_label_check {
 mod format_confusion {
     use super::*;
 
-    fn sign(dir: &std::path::Path, algo: &str, flag: &str) -> Command {
+    fn sign(dir: &std::path::Path, algo: &str) -> Command {
         let mut cmd = kylix();
-        cmd.args(["sign", "--algo", algo, flag, "base64", "--key"])
+        cmd.args(["sign", "--algo", algo, "--key-format", "base64", "--key"])
             .arg(dir.join("key.sec"))
             .arg("-i")
             .arg(dir.join("msg"))
@@ -2774,40 +2725,25 @@ mod format_confusion {
         // 4032 zero bytes, the size of an ML-DSA-65 secret key, are 5376 'A's in base64.
         fs::write(tmp.path().join("key.sec"), "A".repeat(5376)).unwrap();
 
-        for flag in ["--key-format", "--format"] {
-            sign(tmp.path(), "ml-dsa-65", flag).assert().success();
-        }
+        sign(tmp.path(), "ml-dsa-65").assert().success();
     }
 
     #[test]
     fn test_hex_key_with_explicit_base64_fails_with_hex_hint() {
         let tmp = TempDir::new().unwrap();
         fs::write(tmp.path().join("msg"), b"message").unwrap();
-        kylix()
-            .args(["keygen", "-a", "slh-dsa-shake-128f", "-o"])
-            .arg(tmp.path().join("key"))
-            .assert()
-            .success();
-        kylix()
-            .args(["keygen", "-a", "ml-kem-768", "-o"])
-            .arg(tmp.path().join("kem"))
-            .assert()
-            .success();
-        let hex_hint = |size_error: &str, hint: &str| {
+        write_old_key_pair(tmp.path(), "key", "slh-dsa-shake-128f", "hex");
+        write_old_key_pair(tmp.path(), "kem", "ml-kem-768", "hex");
+        let hex_hint = |size_error: &str| {
             predicate::str::contains("looks like hex")
-                .and(predicate::str::contains(hint))
+                .and(predicate::str::contains("Pass --key-format hex"))
                 .and(predicate::str::contains(size_error))
         };
 
-        for (flag, hint) in [
-            ("--key-format", "Pass --key-format hex"),
-            ("--format", "Pass --format hex"),
-        ] {
-            sign(tmp.path(), "slh-dsa-shake-128f", flag)
-                .assert()
-                .failure()
-                .stderr(hex_hint("Key size 96 bytes does not match algorithm", hint));
-        }
+        sign(tmp.path(), "slh-dsa-shake-128f")
+            .assert()
+            .failure()
+            .stderr(hex_hint("Key size 96 bytes does not match algorithm"));
         kylix()
             .args(["encaps", "--key-format", "base64", "--pub"])
             .arg(tmp.path().join("kem.pub"))
@@ -2815,14 +2751,11 @@ mod format_confusion {
             .arg(tmp.path().join("ss"))
             .assert()
             .failure()
-            .stderr(hex_hint(
-                "Unknown public key size: 1776 bytes",
-                "Pass --key-format hex",
-            ));
+            .stderr(hex_hint("Unknown public key size: 1776 bytes"));
     }
 
     #[test]
-    fn test_unknown_key_size_hints_at_format_flags() {
+    fn test_unknown_key_size_hints_at_the_key_format_flag() {
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key.pub");
         fs::write(&key_path, "00".repeat(10)).unwrap();
@@ -2836,7 +2769,8 @@ mod format_confusion {
             .failure()
             .stderr(
                 predicate::str::contains("Unknown public key size: 10 bytes")
-                    .and(predicate::str::contains("--key-format")),
+                    .and(predicate::str::contains("--key-format"))
+                    .and(predicate::str::contains("--format").not()),
             );
     }
 }

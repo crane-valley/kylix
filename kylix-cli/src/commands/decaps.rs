@@ -10,7 +10,7 @@ use crate::io::{
     decode_input, encode_output, ensure_distinct_from_secret_file, shared_secret_sink,
     write_secret_file, write_secret_to_stderr, InputFormat, KemCommand,
 };
-use crate::key::{read_key, KeyRole};
+use crate::key::{print_old_format_notice, read_key, KeyRole};
 
 pub(crate) fn cmd_decaps(
     key: &PathBuf,
@@ -35,7 +35,8 @@ pub(crate) fn cmd_decaps(
 
     let sk_data =
         Zeroizing::new(fs::read_to_string(key).context("Failed to read secret key file")?);
-    let key = read_key(&sk_data, KeyRole::Decapsulation, key_format, format, None)?;
+    let key = read_key(&sk_data, KeyRole::Decapsulation, key_format, None)?;
+    let old_format = key.old_format;
     let (algo, sk_bytes) = (key.algorithm, key.bytes);
     drop(sk_data);
 
@@ -98,6 +99,9 @@ pub(crate) fn cmd_decaps(
 
     if verbose {
         eprintln!("Shared secret size: {} bytes", ss_len);
+    }
+    if old_format {
+        print_old_format_notice(KeyRole::Decapsulation, verbose);
     }
 
     Ok(())

@@ -44,10 +44,10 @@ keygen, encaps, decaps, sign, verify, info, completions, bench (feature-gated)
 
 - Auto-detection order: PEM (by header), hex (all hex digits + even length), base64 (fallback)
 - PEM: BEGIN/END labels must match each other and what the operation expects; no fallback to hex/base64 after a PEM header
-- Keys (key.rs): SPKI/PKCS#8 by PEM label, object identifier or structure, through `kylix_pqc::keys`; otherwise old raw keys by size (docs/adr/0003)
+- Keys (key.rs): SPKI/PKCS#8 by PEM label, object identifier or structure, through `kylix_pqc::keys`; otherwise old raw keys by size, with a notice (docs/adr/0003)
 - Explicit base64 is always decoded as base64; a hex-looking input whose size then mismatches gets a hint naming the flag to change
-- `--format` flag for explicit format override (hex/base64/pem)
-- `--key-format` flag overrides `--format` for key file decoding (enables cross-format workflows)
+- `--format` forces a format (hex/base64/pem) for everything except key files that are read; `--key-format` does so for those
+- `keygen` writes PEM by default; `-f hex`/`base64` hold the same DER
 
 ### Output Security
 

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use crate::cli::{Algorithm, OutputFormat};
 use crate::io::{decode_input, stream_message, InputFormat};
-use crate::key::{read_key, KeyRole};
+use crate::key::{print_old_format_notice, read_key, KeyRole};
 
 pub(crate) fn cmd_verify(
     pubkey: &PathBuf,
@@ -18,13 +18,8 @@ pub(crate) fn cmd_verify(
     verbose: bool,
 ) -> Result<()> {
     let pk_data = fs::read_to_string(pubkey).context("Failed to read public key file")?;
-    let key = read_key(
-        &pk_data,
-        KeyRole::Verification,
-        key_format,
-        format,
-        explicit_algo,
-    )?;
+    let key = read_key(&pk_data, KeyRole::Verification, key_format, explicit_algo)?;
+    let old_format = key.old_format;
     let (algo, pk_bytes) = (key.algorithm, key.bytes);
 
     if verbose {
@@ -91,6 +86,9 @@ pub(crate) fn cmd_verify(
     match result {
         Ok(()) => {
             println!("Signature is valid.");
+            if old_format {
+                print_old_format_notice(KeyRole::Verification, verbose);
+            }
             Ok(())
         }
         Err(_) => {

@@ -36,8 +36,8 @@ pub(crate) enum Commands {
         #[arg(short, long)]
         output: String,
 
-        /// Encoding format for output files.
-        /// When omitted, output defaults to hex.
+        /// Encoding format for the key files: standard PEM, or its DER content in hex or base64.
+        /// When omitted, output defaults to PEM.
         #[arg(short, long, value_enum)]
         format: Option<OutputFormat>,
     },
@@ -60,14 +60,12 @@ pub(crate) enum Commands {
         #[arg(long = "secret-file")]
         secret_file: Option<PathBuf>,
 
-        /// Encoding format for all artifacts (except key files when --key-format is set).
-        /// When specified, non-key inputs must match this format (no auto-detect fallback).
-        /// When omitted, input is auto-detected and output defaults to hex.
+        /// Encoding format for the ciphertext and the shared secret.
+        /// When omitted, output defaults to hex.
         #[arg(short, long, value_enum)]
         format: Option<OutputFormat>,
 
-        /// Encoding format for the key file (overrides --format for key decoding).
-        /// Use this to read keys in a different format from other artifacts.
+        /// Encoding format for the key file. When omitted, it is auto-detected.
         #[arg(long, value_enum)]
         key_format: Option<OutputFormat>,
     },
@@ -90,14 +88,13 @@ pub(crate) enum Commands {
         #[arg(long = "secret-file")]
         secret_file: Option<PathBuf>,
 
-        /// Encoding format for all artifacts (except key files when --key-format is set).
-        /// When specified, non-key inputs must match this format (no auto-detect fallback).
-        /// When omitted, input is auto-detected and output defaults to hex.
+        /// Encoding format for the ciphertext and the shared secret.
+        /// When specified, the ciphertext must match this format (no auto-detect fallback).
+        /// When omitted, the ciphertext is auto-detected and output defaults to hex.
         #[arg(short, long, value_enum)]
         format: Option<OutputFormat>,
 
-        /// Encoding format for the key file (overrides --format for key decoding).
-        /// Use this to read keys in a different format from other artifacts.
+        /// Encoding format for the key file. When omitted, it is auto-detected.
         #[arg(long, value_enum)]
         key_format: Option<OutputFormat>,
     },
@@ -116,18 +113,15 @@ pub(crate) enum Commands {
         #[arg(short, long)]
         output: PathBuf,
 
-        /// Encoding format for all artifacts (except key files when --key-format is set).
-        /// When specified, non-key inputs must match this format (no auto-detect fallback).
-        /// When omitted, input is auto-detected and output defaults to hex.
+        /// Encoding format for the signature. When omitted, output defaults to hex.
         #[arg(short, long, value_enum)]
         format: Option<OutputFormat>,
 
-        /// Encoding format for the key file (overrides --format for key decoding).
-        /// Use this to read keys in a different format from other artifacts.
+        /// Encoding format for the key file. When omitted, it is auto-detected.
         #[arg(long, value_enum)]
         key_format: Option<OutputFormat>,
 
-        /// Signature algorithm (only needed for SLH-DSA key files that do not name it)
+        /// Signature algorithm (only needed for SLH-DSA key files in the old format)
         #[arg(long, value_parser = signature_algorithm_parser())]
         algo: Option<Algorithm>,
     },
@@ -146,18 +140,17 @@ pub(crate) enum Commands {
         #[arg(short, long)]
         signature: PathBuf,
 
-        /// Encoding format for all input files (except key files when --key-format is set).
-        /// When specified, non-key inputs must match this format (no auto-detect fallback).
+        /// Encoding format for the signature file.
+        /// When specified, the signature must match this format (no auto-detect fallback).
         /// When omitted, input is auto-detected.
         #[arg(short, long, value_enum)]
         format: Option<OutputFormat>,
 
-        /// Encoding format for the key file (overrides --format for key decoding).
-        /// Use this to read keys in a different format from other artifacts.
+        /// Encoding format for the key file. When omitted, it is auto-detected.
         #[arg(long, value_enum)]
         key_format: Option<OutputFormat>,
 
-        /// Signature algorithm (only needed for SLH-DSA key files that do not name it)
+        /// Signature algorithm (only needed for SLH-DSA key files in the old format)
         #[arg(long, value_parser = signature_algorithm_parser())]
         algo: Option<Algorithm>,
     },
@@ -261,7 +254,24 @@ impl Algorithm {
         Self::value_variants()
             .iter()
             .copied()
-            .find(|candidate| candidate.to_string() == algorithm.as_str())
+            .find(|candidate| candidate.library() == algorithm)
+    }
+
+    pub(crate) fn library(self) -> keys::Algorithm {
+        match self {
+            Algorithm::MlKem512 => keys::Algorithm::MlKem512,
+            Algorithm::MlKem768 => keys::Algorithm::MlKem768,
+            Algorithm::MlKem1024 => keys::Algorithm::MlKem1024,
+            Algorithm::MlDsa44 => keys::Algorithm::MlDsa44,
+            Algorithm::MlDsa65 => keys::Algorithm::MlDsa65,
+            Algorithm::MlDsa87 => keys::Algorithm::MlDsa87,
+            Algorithm::SlhDsaShake128s => keys::Algorithm::SlhDsaShake128s,
+            Algorithm::SlhDsaShake128f => keys::Algorithm::SlhDsaShake128f,
+            Algorithm::SlhDsaShake192s => keys::Algorithm::SlhDsaShake192s,
+            Algorithm::SlhDsaShake192f => keys::Algorithm::SlhDsaShake192f,
+            Algorithm::SlhDsaShake256s => keys::Algorithm::SlhDsaShake256s,
+            Algorithm::SlhDsaShake256f => keys::Algorithm::SlhDsaShake256f,
+        }
     }
 
     pub(crate) fn is_kem(&self) -> bool {
@@ -313,7 +323,8 @@ impl std::fmt::Display for Algorithm {
     }
 }
 
-pub(crate) const KEY_ENCODING_HINT: &str = "If the key file is in a different encoding than the one selected, set --format or --key-format to match it.";
+pub(crate) const KEY_ENCODING_HINT: &str =
+    "If the encoding of the key file was not detected correctly, set --key-format.";
 
 fn ambiguous_slh_dsa_key(size: usize, level: u16) -> anyhow::Error {
     anyhow::anyhow!(

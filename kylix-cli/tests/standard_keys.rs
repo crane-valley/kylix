@@ -1,6 +1,9 @@
+mod common;
+
 use assert_cmd::Command;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
-use kylix_pqc::keys::{Algorithm, Family, PrivateKey};
+use common::write_old_key_pair;
+use kylix_pqc::keys::{Algorithm, Family, PrivateKey, PublicKey};
 use predicates::prelude::*;
 use std::fs;
 use std::path::Path;
@@ -8,6 +11,9 @@ use tempfile::TempDir;
 
 const SHA2_128F_NUMBER: u8 = 21;
 const UNASSIGNED_NUMBER: u8 = 127;
+const KEY_AND_ARTIFACT_FORMATS: [(&str, &str); 3] =
+    [("pem", "hex"), ("hex", "base64"), ("base64", "pem")];
+const OLD_FORMAT_NOTICE: &str = "file is in the old Kylix format";
 
 fn generate(algorithm: Algorithm) -> PrivateKey {
     PrivateKey::generate(algorithm, &mut rand::rng()).unwrap()
@@ -138,12 +144,15 @@ fn assert_refused(mut cmd: Command, dir: &Path, key_file: &str, message: &str) {
     }
 }
 
-fn test_signature_family(family: Family) {
-    let sets = Algorithm::ALL
+fn sets_of(family: Family) -> impl Iterator<Item = Algorithm> {
+    Algorithm::ALL
         .iter()
         .copied()
-        .filter(|set| set.family() == family && !set.as_str().contains("SHA2"));
-    for set in sets {
+        .filter(move |set| set.family() == family && !set.as_str().contains("SHA2"))
+}
+
+fn test_signature_family(family: Family) {
+    for set in sets_of(family) {
         let tmp = workdir();
         let dir = tmp.path();
         let key = generate(set);
@@ -229,6 +238,7 @@ fn private_keys_are_read_in_every_form_and_encoding() {
         if key.seed().is_some() {
             ders.push(seed_and_expanded_der(&key, key.as_bytes()));
         }
+        ders.dedup();
         for der in ders {
             for (format, text) in [
                 ("pem", pem("PRIVATE KEY", &der)),
@@ -528,4 +538,157 @@ fn old_ml_dsa_key_that_differs_from_fips_204_still_signs() {
     .unwrap();
     sign(dir).assert().success();
     verify(dir).assert().success();
+}
+
+fn keygen(dir: &Path, set: Algorithm, flags: &[&str]) {
+    kylix(dir, &["keygen", "-a", &cli_name(set), "-o", "key"])
+        .args(flags)
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty());
+}
+
+fn decode_standard(text: &str, format: &str, label: &str) -> Vec<u8> {
+    match format {
+        "hex" => hex::decode(text).unwrap(),
+        "base64" => BASE64.decode(text).unwrap(),
+        _ => {
+            assert!(text.starts_with(&format!("-----BEGIN {label}-----\n")));
+            assert!(text.ends_with(&format!("\n-----END {label}-----\n")));
+            let body: String = text.lines().filter(|l| !l.starts_with("-----")).collect();
+            BASE64.decode(body).unwrap()
+        }
+    }
+}
+
+fn assert_standard_pair(dir: &Path, set: Algorithm, format: &str) {
+    let private = fs::read_to_string(dir.join("key.sec")).unwrap();
+    let private_der = decode_standard(&private, format, "PRIVATE KEY");
+    let public = fs::read_to_string(dir.join("key.pub")).unwrap();
+    let public_der = decode_standard(&public, format, "PUBLIC KEY");
+
+    let key = PrivateKey::from_der(&private_der).unwrap();
+    assert_eq!(key.algorithm(), set);
+    assert_eq!(key.public_key(), &PublicKey::from_der(&public_der).unwrap());
+    if let Some(seed_size) = set.seed_size() {
+        assert_eq!(key.seed().unwrap().len(), seed_size);
+        assert_eq!(
+            private_der.len(),
+            22 + seed_size,
+            "{set} stores more than the seed"
+        );
+    }
+}
+
+#[test]
+fn keygen_writes_standard_pem_files_for_every_set() {
+    for family in [Family::MlKem, Family::MlDsa, Family::SlhDsa] {
+        for set in sets_of(family) {
+            let tmp = workdir();
+            keygen(tmp.path(), set, &[]);
+            assert_standard_pair(tmp.path(), set, "pem");
+        }
+    }
+}
+
+#[test]
+fn keygen_files_work_in_every_format_without_naming_it() {
+    for set in [
+        Algorithm::MlKem512,
+        Algorithm::MlDsa44,
+        Algorithm::SlhDsaShake128f,
+    ] {
+        for (key_format, artifact_format) in KEY_AND_ARTIFACT_FORMATS {
+            let tmp = workdir();
+            let dir = tmp.path();
+            keygen(dir, set, &["-f", key_format]);
+            assert_standard_pair(dir, set, key_format);
+
+            let commands = if set.family() == Family::MlKem {
+                [encaps(dir), decaps(dir)]
+            } else {
+                [sign(dir), verify(dir)]
+            };
+            for mut cmd in commands {
+                cmd.args(["-f", artifact_format])
+                    .assert()
+                    .success()
+                    .stderr(predicate::str::is_empty());
+            }
+            if set.family() == Family::MlKem {
+                assert_eq!(
+                    fs::read(dir.join("ss")).unwrap(),
+                    fs::read(dir.join("ss.out")).unwrap()
+                );
+            }
+        }
+    }
+}
+
+fn assert_notices(private: &mut Command, public: fn(&Path) -> Command, dir: &Path, flags: &[&str]) {
+    private.args(flags).assert().success().stderr(
+        predicate::str::starts_with("Warning: the ")
+            .and(predicate::str::contains(OLD_FORMAT_NOTICE))
+            .and(predicate::str::contains("\n").count(1)),
+    );
+    public(dir)
+        .args(flags)
+        .assert()
+        .success()
+        .stderr(predicate::str::is_empty());
+    public(dir)
+        .args(flags)
+        .arg("--verbose")
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(format!(
+            "Note: the public key {OLD_FORMAT_NOTICE}"
+        )));
+}
+
+#[test]
+fn old_ml_kem_files_still_work_with_a_notice() {
+    for set in sets_of(Family::MlKem) {
+        for (key_format, artifact_format) in KEY_AND_ARTIFACT_FORMATS {
+            let tmp = workdir();
+            let dir = tmp.path();
+            write_old_key_pair(dir, "key", &cli_name(set), key_format);
+            let flags = ["-f", artifact_format];
+            encaps(dir).args(flags).assert().success();
+            decaps(dir).args(flags).assert().success();
+            assert_eq!(
+                fs::read(dir.join("ss")).unwrap(),
+                fs::read(dir.join("ss.out")).unwrap()
+            );
+            assert_notices(&mut decaps(dir), encaps, dir, &flags);
+        }
+    }
+}
+
+fn test_old_signature_files(set: Algorithm, key_format: &str, artifact_format: &str) {
+    let tmp = workdir();
+    let dir = tmp.path();
+    let algo = cli_name(set);
+    write_old_key_pair(dir, "key", &algo, key_format);
+    let flags = ["-f", artifact_format, "--algo", &algo];
+    assert_notices(&mut sign(dir), verify, dir, &flags);
+}
+
+#[test]
+fn old_ml_dsa_files_still_work_with_a_notice() {
+    for set in sets_of(Family::MlDsa) {
+        for (key_format, artifact_format) in KEY_AND_ARTIFACT_FORMATS {
+            test_old_signature_files(set, key_format, artifact_format);
+        }
+    }
+}
+
+#[test]
+fn old_slh_dsa_files_still_work_with_a_notice() {
+    for set in sets_of(Family::SlhDsa) {
+        test_old_signature_files(set, "pem", "hex");
+    }
+    for (key_format, artifact_format) in KEY_AND_ARTIFACT_FORMATS {
+        test_old_signature_files(Algorithm::SlhDsaShake128f, key_format, artifact_format);
+    }
 }

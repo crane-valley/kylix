@@ -1,6 +1,6 @@
 # Key files use SPKI and PKCS#8
 
-Status: accepted, partly implemented. The CLI reads the standard files. Not done yet: the output of `keygen`, the end of `--format` for key files, and the notices about old files.
+Status: accepted
 
 ## Context and Problem Statement
 

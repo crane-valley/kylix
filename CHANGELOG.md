@@ -24,9 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   context. With Kylix `50bcd5d7`, the CLI and OpenSSL 4.1.0 verified each
   other's signatures for all three ML-DSA and six SLH-DSA-SHAKE variants.
   CLI tests also cover NIST ACVP vectors.
-- **Input and output formats** (breaking). `--format` now controls both input decoding
-  and output encoding. The defaults are automatic input detection and hex
-  output. An explicit `--key-format` takes precedence for key inputs.
+- **Standard key files** (breaking). `keygen` writes SubjectPublicKeyInfo and
+  PKCS#8 as PEM instead of raw key bytes in hex. `-f hex` and `-f base64` hold
+  the same DER, and an ML-KEM or ML-DSA private key is its seed. The raw FIPS
+  encoding is no longer written. The files name their algorithm, so SLH-DSA keys
+  need no `--algo`, and other tools can read them. Versions up to 0.5.3 cannot.
+- **Old key files** stay readable. `sign` and `decaps` print a warning on stderr
+  for them, `verify` and `encaps` a note with `--verbose`.
+- **Input and output formats** (breaking). `--format` now controls both the
+  decoding and the encoding of ciphertexts and signatures, and the encoding of
+  shared secrets. The defaults are automatic input detection and hex output. It
+  does not affect how key files are read: their encoding is detected, and
+  `--key-format` enforces one.
 - **Shared secret output** (breaking). `encaps` and `decaps` write the shared
   secret to `--secret-file` when supplied. Otherwise they print the secret to
   stderr only if it is a terminal. In that mode, `decaps` also requires stdout
@@ -47,7 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keys, such as those made by OpenSSL, as PEM (`PUBLIC KEY`, `PRIVATE KEY`) or as hex or base64 of the DER.
   ML-KEM and ML-DSA private keys may hold the seed, the expanded key or both. These files name their
   algorithm, so SLH-DSA keys need no `--algo`, and a contradicting `--algo` is an error. Encrypted keys
-  and the SLH-DSA SHA2 sets are not supported. `keygen` still writes the previous files.
+  and the SLH-DSA SHA2 sets are not supported.
 - PEM label validation: reject labels with non-printable or control characters
 - Early error for empty input files instead of cryptic algorithm-detection failures
 

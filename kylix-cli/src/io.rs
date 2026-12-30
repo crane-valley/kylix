@@ -277,24 +277,11 @@ impl InputFormat {
         }
     }
 
-    pub(crate) fn key(key_format: Option<OutputFormat>, format: Option<OutputFormat>) -> Self {
-        match key_format {
-            Some(_) => Self {
-                format: key_format,
-                flag: FormatFlag::KeyFormat,
-                secret: false,
-            },
-            None => Self::artifact(format),
-        }
-    }
-
-    pub(crate) fn secret_key(
-        key_format: Option<OutputFormat>,
-        format: Option<OutputFormat>,
-    ) -> Self {
+    pub(crate) fn key(key_format: Option<OutputFormat>, secret: bool) -> Self {
         Self {
-            secret: true,
-            ..Self::key(key_format, format)
+            format: key_format,
+            flag: FormatFlag::KeyFormat,
+            secret,
         }
     }
 
@@ -405,9 +392,12 @@ pub(crate) fn decode_input(
                 let bytes = BASE64
                     .decode(data)
                     .map_err(|err| decoder_error(err, input, what, "base64"))
-                    .context(
-                        "Auto-detected base64 format, but failed to decode. If you know the input format, try specifying it with --format.",
-                    )?;
+                    .with_context(|| {
+                        format!(
+                            "Auto-detected base64 format, but failed to decode. If you know the input format, try specifying it with {}.",
+                            input.flag.name()
+                        )
+                    })?;
                 (bytes, None)
             }
         }
@@ -918,7 +908,7 @@ mod tests {
         assert!(msg.contains("Pass --format hex"), "{}", msg);
         assert!(msg.ends_with("wrong key size"), "{}", msg);
 
-        let key_format = InputFormat::key(Some(OutputFormat::Base64), Some(OutputFormat::Pem));
+        let key_format = InputFormat::key(Some(OutputFormat::Base64), false);
         let msg = size_error(&decode_key(SAMPLE_HEX, key_format));
         assert!(msg.contains("Pass --key-format hex"), "{}", msg);
 

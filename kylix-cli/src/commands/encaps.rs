@@ -10,7 +10,7 @@ use crate::io::{
     encode_output, ensure_distinct_from_secret_file, shared_secret_sink, write_secret_to_stderr,
     ArtifactOutput, KemCommand, ReservedSecretFile,
 };
-use crate::key::{read_key, KeyRole};
+use crate::key::{print_old_format_notice, read_key, KeyRole};
 
 pub(crate) fn cmd_encaps(
     pubkey: &PathBuf,
@@ -35,7 +35,8 @@ pub(crate) fn cmd_encaps(
 
     let public_key = File::open(pubkey).context("Failed to read public key file")?;
     let pk_data = io::read_to_string(&public_key).context("Failed to read public key file")?;
-    let key = read_key(&pk_data, KeyRole::Encapsulation, key_format, format, None)?;
+    let key = read_key(&pk_data, KeyRole::Encapsulation, key_format, None)?;
+    let old_format = key.old_format;
     let (algo, pk_bytes) = (key.algorithm, key.bytes);
 
     let out_format = format.unwrap_or_default();
@@ -109,6 +110,9 @@ pub(crate) fn cmd_encaps(
             eprintln!("Shared secret written to: {}", sf_path.display());
         }
         eprintln!("Shared secret size: {} bytes", ss_len);
+    }
+    if old_format {
+        print_old_format_notice(KeyRole::Encapsulation, verbose);
     }
 
     Ok(())

@@ -8,7 +8,7 @@ use zeroize::Zeroizing;
 
 use crate::cli::{Algorithm, OutputFormat};
 use crate::io::{encode_output, stream_message, ArtifactOutput};
-use crate::key::{read_key, KeyRole};
+use crate::key::{print_old_format_notice, read_key, KeyRole};
 
 fn input_capacity(file: &File) -> Result<usize> {
     let len = file.metadata().map(|m| m.len()).unwrap_or_default();
@@ -32,13 +32,8 @@ pub(crate) fn cmd_sign(
     key_file
         .read_to_string(&mut sk_data)
         .context("Failed to read signing key file")?;
-    let key = read_key(
-        &sk_data,
-        KeyRole::Signing,
-        key_format,
-        format,
-        explicit_algo,
-    )?;
+    let key = read_key(&sk_data, KeyRole::Signing, key_format, explicit_algo)?;
+    let old_format = key.old_format;
     let (algo, sk_bytes) = (key.algorithm, key.bytes);
     drop(sk_data);
 
@@ -126,6 +121,9 @@ pub(crate) fn cmd_sign(
     }
 
     println!("Signature written to: {}", output.display());
+    if old_format {
+        print_old_format_notice(KeyRole::Signing, verbose);
+    }
 
     Ok(())
 }

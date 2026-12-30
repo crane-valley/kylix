@@ -1,7 +1,5 @@
 use anyhow::{Context, Result};
-use kylix_pqc::ml_dsa::{self, Signer};
-use kylix_pqc::ml_kem::{self, Kem};
-use kylix_pqc::slh_dsa;
+use kylix_pqc::keys::PrivateKey;
 use zeroize::Zeroizing;
 
 use crate::cli::{Algorithm, OutputFormat};
@@ -17,30 +15,18 @@ pub(crate) fn cmd_keygen(
         eprintln!("Generating {} key pair...", algo);
     }
 
-    let info = algo.info();
-    let (pk_label, sk_label) = (info.pub_label, info.sec_label);
-
-    let (pk_bytes, sk_bytes): (Vec<u8>, Zeroizing<Vec<u8>>) = match algo {
-        Algorithm::MlKem512 => kem_keygen!(ml_kem::MlKem512),
-        Algorithm::MlKem768 => kem_keygen!(ml_kem::MlKem768),
-        Algorithm::MlKem1024 => kem_keygen!(ml_kem::MlKem1024),
-        Algorithm::MlDsa44 => dsa_keygen!(ml_dsa::MlDsa44),
-        Algorithm::MlDsa65 => dsa_keygen!(ml_dsa::MlDsa65),
-        Algorithm::MlDsa87 => dsa_keygen!(ml_dsa::MlDsa87),
-        Algorithm::SlhDsaShake128s => dsa_keygen!(slh_dsa::SlhDsaShake128s),
-        Algorithm::SlhDsaShake128f => dsa_keygen!(slh_dsa::SlhDsaShake128f),
-        Algorithm::SlhDsaShake192s => dsa_keygen!(slh_dsa::SlhDsaShake192s),
-        Algorithm::SlhDsaShake192f => dsa_keygen!(slh_dsa::SlhDsaShake192f),
-        Algorithm::SlhDsaShake256s => dsa_keygen!(slh_dsa::SlhDsaShake256s),
-        Algorithm::SlhDsaShake256f => dsa_keygen!(slh_dsa::SlhDsaShake256f),
+    let key = PrivateKey::generate(algo.library(), &mut rand::rng())
+        .map_err(|err| anyhow::anyhow!("Key generation failed: {err}"))?;
+    let pk_size = key.public_key().as_bytes().len();
+    let sk_size = key.as_bytes().len();
+    let (pk_encoded, sk_encoded) = match format.unwrap_or(OutputFormat::Pem) {
+        OutputFormat::Pem => (Zeroizing::new(key.public_key().to_pem()), key.to_pem()),
+        format => (
+            encode_output(&key.public_key().to_der(), format, "PUBLIC KEY"),
+            encode_output(&key.to_der(), format, "PRIVATE KEY"),
+        ),
     };
-
-    let pk_size = pk_bytes.len();
-    let sk_size = sk_bytes.len();
-
-    let out_format = format.unwrap_or_default();
-    let pk_encoded = encode_output(&pk_bytes, out_format, pk_label);
-    let sk_encoded = encode_output(&sk_bytes, out_format, sk_label);
+    drop(key);
 
     let pub_path = format!("{}.pub", output);
     let sec_path = format!("{}.sec", output);

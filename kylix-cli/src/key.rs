@@ -1,5 +1,6 @@
 use anyhow::{anyhow, bail, Result};
 use kylix_pqc::keys::{self, PrivateKey, PublicKey};
+use std::io::{self, Write};
 use zeroize::Zeroizing;
 
 use crate::cli::{Algorithm, OutputFormat, KEY_ENCODING_HINT};
@@ -70,21 +71,31 @@ impl KeyRole {
 pub(crate) struct Key {
     pub(crate) algorithm: Algorithm,
     pub(crate) bytes: Zeroizing<Vec<u8>>,
+    pub(crate) old_format: bool,
+}
+
+pub(crate) fn print_old_format_notice(role: KeyRole, verbose: bool) {
+    let kind = match (role.is_private(), verbose) {
+        (true, _) => "Warning",
+        (false, true) => "Note",
+        (false, false) => return,
+    };
+    let what = role.name();
+    let _ = writeln!(
+        io::stderr(),
+        "{kind}: the {what} file is in the old Kylix format, which does not name its parameter \
+         set. It still works, but key files from this version of keygen name theirs."
+    );
 }
 
 pub(crate) fn read_key(
     text: &str,
     role: KeyRole,
     key_format: Option<OutputFormat>,
-    format: Option<OutputFormat>,
     algo: Option<Algorithm>,
 ) -> Result<Key> {
     let text = text.trim();
-    let input = if role.is_private() {
-        InputFormat::secret_key(key_format, format)
-    } else {
-        InputFormat::key(key_format, format)
-    };
+    let input = InputFormat::key(key_format, role.is_private());
     if input.accepts_pem() && text.starts_with(role.standard_pem_header()) {
         return standard_key(StandardKey::Pem(text), role, algo);
     }
@@ -198,7 +209,11 @@ fn standard_key(input: StandardKey, role: KeyRole, algo: Option<Algorithm>) -> R
     if let Some(algo) = algo.filter(|algo| *algo != algorithm) {
         bail!("The {what} is an {algorithm} key, but --algo names {algo}.");
     }
-    Ok(Key { algorithm, bytes })
+    Ok(Key {
+        algorithm,
+        bytes,
+        old_format: false,
+    })
 }
 
 // Not imported through `keys::PrivateKey`: it rejects a small share of the ML-DSA keys made by
@@ -239,5 +254,9 @@ fn old_key(
         algorithm.info().pub_label
     };
     require_pem_label(role.name(), pem_label, expected_label)?;
-    Ok(Key { algorithm, bytes })
+    Ok(Key {
+        algorithm,
+        bytes,
+        old_format: true,
+    })
 }

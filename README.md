@@ -52,6 +52,8 @@ kylix keygen -a ml-dsa-65 -o dsa
 kylix keygen -a slh-dsa-shake-128f -o slh
 ```
 
+`keygen` writes the public key to `<name>.pub` and the private key to `<name>.sec`, as standard PEM files. See [Key files](#key-files).
+
 ### Encapsulation/Decapsulation (ML-KEM)
 
 ```sh
@@ -91,15 +93,14 @@ echo "hello" > document.txt
 kylix sign --key dsa.sec -i document.txt -o document.sig
 kylix verify --pub dsa.pub -i document.txt -s document.sig
 
-# SLH-DSA keys made by keygen require --algo: the set given to keygen
-kylix sign --key slh.sec --algo slh-dsa-shake-128f -i document.txt -o document.slh.sig
-kylix verify --pub slh.pub --algo slh-dsa-shake-128f -i document.txt -s document.slh.sig
+# Sign and verify with SLH-DSA
+kylix sign --key slh.sec -i document.txt -o document.slh.sig
+kylix verify --pub slh.pub -i document.txt -s document.slh.sig
 ```
 
-SLH-DSA key files made by `keygen` do not record the parameter set, and the `-s` and `-f`
-sets of one security level have keys of the same size. `sign` checks each
-SLH-DSA signature with the public key stored in the signing key. If they do
-not match, it exits with code 1 and writes no signature.
+`sign` checks each SLH-DSA signature with the public key stored in the
+signing key. If they do not match, it exits with code 1 and writes no
+signature.
 
 ML-DSA and SLH-DSA use the pure signature interface defined in FIPS 204
 and FIPS 205 with an empty context string.
@@ -281,30 +282,35 @@ kylix completions powershell >> $PROFILE
 | SLH-DSA-SHAKE-192s/f | Signature | 3 | FIPS 205 |
 | SLH-DSA-SHAKE-256s/f | Signature | 5 | FIPS 205 |
 
+## Key Files
+
+Key files are standard: SubjectPublicKeyInfo (`PUBLIC KEY`) and unencrypted PKCS#8 (`PRIVATE KEY`), as specified in RFC 9935 (ML-KEM), RFC 9881 (ML-DSA) and RFC 9909 (SLH-DSA). They were checked with OpenSSL 4.1.0 in both directions.
+
+- The file names its algorithm, so commands that read a key need no `--algo`. `sign` and `verify` still accept it and stop if it contradicts the key.
+- `keygen` writes PEM. With `-f hex` or `-f base64` it writes the DER content in that encoding.
+- An ML-KEM or ML-DSA private key is stored as its seed. Files with the expanded key, or with both, can also be read.
+- Encrypted private keys and the SLH-DSA SHA2 sets are not supported.
+
+Commands that read a key file detect its encoding. `--key-format` enforces one; `--format` does not affect how a key file is read.
+
+Versions up to 0.5.3 wrote raw key bytes, which do not name the parameter set. These files can still be read. `sign` and `decaps` then print a warning, and `verify` and `encaps` a note with `--verbose`. Old SLH-DSA key files need `--algo`, because the `-s` and `-f` sets of one security level have keys of the same size. Those versions cannot read the new files.
+
 ## Encoding Formats
+
+In `encaps`, `decaps`, `sign` and `verify`, `--format` applies to ciphertexts, signatures and shared secrets:
 
 - `hex` - Hexadecimal encoding (default output)
 - `base64` - Base64 encoding
 - `pem` - PEM format with algorithm-specific headers
 
-When `--format` is omitted, all inputs are auto-detected (PEM -> hex -> base64) and output defaults to hex. When `--format` is specified, it applies to all inputs and outputs, disabling auto-detection. PEM input must carry the label the operation expects. Hex and base64 have no label, so ciphertexts, signatures and the keys that `keygen` writes are identified by length.
-
-`encaps`, `decaps`, `sign` and `verify` also read standard key files, such as those made by OpenSSL: SubjectPublicKeyInfo (`PUBLIC KEY`) and unencrypted PKCS#8 (`PRIVATE KEY`), as PEM or as hex or base64 of the DER. These files name their algorithm, so SLH-DSA keys need no `--algo`. The SLH-DSA SHA2 sets are not supported.
-
-Use `--key-format` to read key files in a different format from other artifacts. This is useful when keys are stored in PEM but ciphertexts or signatures use hex or base64. `--key-format` overrides `--format` for key file decoding only.
+When `--format` is omitted, inputs are auto-detected (PEM -> hex -> base64) and output defaults to hex. When it is specified, it applies to inputs and outputs and disables auto-detection. PEM input must carry the label the operation expects. Hex and base64 have no label and are identified by length.
 
 ```sh
-# Explicit format (all inputs and outputs are base64; shared secret written to --secret-file)
-kylix keygen -a ml-kem-768 -o kem64 -f base64
-kylix encaps --pub kem64.pub -o ct.b64 -f base64 --secret-file sender64.secret
+# Base64 ciphertext (shared secret written to --secret-file)
+kylix encaps --pub kem.pub -o ct.b64 -f base64 --secret-file sender64.secret
 
-# No --format: auto-detect all inputs, hex output (shared secret written to --secret-file)
-kylix decaps --key kem64.sec -i ct.b64 --secret-file receiver64.secret
-
-# PEM keys with hex ciphertext (cross-format; shared secret written to --secret-file)
-kylix keygen -a ml-kem-768 -o kempem -f pem
-kylix encaps --pub kempem.pub -o ct.hex --key-format pem -f hex --secret-file senderpem.secret
-kylix decaps --key kempem.sec -i ct.hex --key-format pem -f hex --secret-file receiverpem.secret
+# No --format: auto-detect the ciphertext, hex output
+kylix decaps --key kem.sec -i ct.b64 --secret-file receiver64.secret
 ```
 
 ## License
