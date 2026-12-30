@@ -7,7 +7,19 @@ members = [
     "kylix-ml-dsa",
     "kylix-slh-dsa",
     "kylix-test-util",
+    "kylix-cli",
+    "kylix-bench",
     "tools/comment-check",
+]
+# The CLI enables default features of the library. As a default member it would turn on
+# `simd` in every plain `--no-default-features` command.
+default-members = [
+    "kylix",
+    "kylix-core",
+    "kylix-ml-kem",
+    "kylix-ml-dsa",
+    "kylix-slh-dsa",
+    "kylix-test-util",
 ]
 exclude = [
     "kylix/fuzz",
@@ -34,6 +46,7 @@ kylix-core = { path = "kylix-core", version = "0.5.0", default-features = false 
 kylix-ml-kem = { path = "kylix-ml-kem", version = "0.5.0", default-features = false }
 kylix-ml-dsa = { path = "kylix-ml-dsa", version = "0.5.0", default-features = false }
 kylix-slh-dsa = { path = "kylix-slh-dsa", version = "0.5.0", default-features = false }
+kylix-bench = { path = "kylix-bench", version = "0.5.3" }
 
 # External dependencies
 # Newer patch releases require Rust 1.88 (sha2) or 1.89 (keccak).
@@ -46,6 +59,28 @@ zeroize = { version = "1.9", default-features = false, features = ["derive", "al
 rand = "0.10"
 rand_core = { version = "0.10", default-features = false }
 subtle = { version = "2.5", default-features = false }
+
+# kylix-cli and kylix-bench
+anyhow = "1.0"
+base64 = "0.23"
+clap = { version = "4.5", features = ["derive", "string"] }
+clap_complete = "4.5"
+criterion = { version = "0.8", features = ["html_reports"] }
+hex = "0.4"
+same-file = "1.0.6"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3.27"
+which = "8.0"
+winapi-util = "0.1.11"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+] }
 
 # Optimize crypto-heavy packages in dev/test builds.
 # SLH-DSA is hash-intensive and 10-15x slower at opt-level=0.

@@ -17,7 +17,7 @@ packaging, or audit readiness are deferred unless the project direction changes.
 ### Completed on `main`
 
 - **Algorithms**: ML-KEM-512/768/1024 (FIPS 203), ML-DSA-44/65/87 (FIPS 204), SLH-DSA-SHAKE/SHA2 all variants (FIPS 205)
-- **Performance**: SIMD (AVX2/NEON) for NTT, basemul, Barrett reduction, pointwise mul; multi-lane Keccak in ML-KEM, ML-DSA and SLH-DSA-SHAKE; ML-DSA WASM-SIMD128 pointwise mul; ML-DSA expanded verification; SLH-DSA parallel feature; benchmark stability (kylix-cli)
+- **Performance**: SIMD (AVX2/NEON) for NTT, basemul, Barrett reduction, pointwise mul; multi-lane Keccak in ML-KEM, ML-DSA and SLH-DSA-SHAKE; ML-DSA WASM-SIMD128 pointwise mul; ML-DSA expanded verification; SLH-DSA parallel feature; benchmark stability
 - **Quality**: ACVP tests, fuzz testing, no_std, constant-time (`subtle`/dudect), zeroization, proptest, clippy clean (`--all-features` and `--no-default-features`)
 - **Infrastructure**: Core shared macros (kylix-core), key type wrapper macros, buffer-write API (`_to` variants), dudect CI
 - **Security fixes**: Constant-time hypertree verify (`ct_eq`), constant-time polyvec `check_norm` (`Choice`), SHA-512 for SHA2 category 3/5 (FIPS 205 §10.2), FIPS 203 §7.2 ek modulus check in `ml_kem_encaps`/`ml_kem_decaps`, `ml_dsa_verify` public-key length check (commit 212c030)
@@ -33,6 +33,18 @@ packaging, or audit readiness are deferred unless the project direction changes.
 | Fuzz Targets for Error/Validation Paths | LOW | Remaining: untrusted signing-key bytes for ML-DSA/SLH-DSA signing, and SLH-DSA parameter sets other than SHAKE-128f/SHA2-128f. (The untrusted-input targets ML-KEM `fuzz_encaps`/`fuzz_decaps` and ML-DSA/SLH-DSA `fuzz_verify_bytes` are in place, with per-target `-max_len` in CI.) |
 | k_pke Internal Validation | HIGH | Prevent short-input panics in internal encryption/decryption helpers. Good defense-in-depth with limited implementation cost. |
 | SIMD NTT (WASM) | LOW | ML-DSA pointwise mul done; NTT not yet WASM-optimized. ML-KEM has no WASM SIMD. |
+
+### Command-Line Tool
+
+| Task | Priority | Notes |
+|------|----------|-------|
+| OpenSSL CI Compare | LOW | Add OpenSSL 3.5+ to bench compare CI (requires source build) |
+| liboqs Parsing | LOW | Parse column headers instead of hardcoded indices |
+| wolfSSL Support | LOW | Add wolfSSL as external benchmark tool |
+| Overwrite Protection | LOW | Refuse to overwrite existing output files without `--force` (wide script impact) |
+| Bounded Input Reads | LOW | Cap the size of key/ciphertext/signature inputs read into memory |
+| Keygen Pair Rollback | LOW | Replacing an existing `.sec`/`.pub` pair is two renames; restore the old secret key if the second fails |
+| [L-8] Auto-Detection Documentation | LOW | Document hex/base64 auto-detection ambiguity in README (e.g., hex-only strings like "deadbeef" are detected as hex, not base64) |
 
 ### Refactoring Backlog
 

@@ -1,0 +1,37 @@
+name: Security Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-audit
+      # `cargo audit --file` trusts the lockfile as written, so a lockfile that no longer
+      # matches its manifest would let builds resolve dependencies that were never audited.
+      - name: Audit all lockfiles
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for lock in Cargo.lock timing/Cargo.lock */fuzz/Cargo.lock; do
+            echo "::group::$lock"
+            cargo metadata --locked --format-version 1 --manifest-path "${lock%.lock}.toml" > /dev/null
+            cargo audit --file "$lock"
+            echo "::endgroup::"
+          done

@@ -1,0 +1,119 @@
+name: Benchmark Track
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bench:
+    name: Bench (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: x86_64-linux
+          - os: macos-latest
+            platform: arm64-macos
+          - os: ubuntu-24.04-arm
+            platform: arm64-linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Run benchmarks
+        shell: bash
+        run: |
+          echo 'These are single-revision measurements. Hosts and load can vary across commits. Use the **Compare Benchmarks** workflow to check a suspected slowdown on one runner.' >> "$GITHUB_STEP_SUMMARY"
+          # rust-cache restores target/criterion as directories without their files, and
+          # Criterion then prints a baseline load error into the middle of each bencher line.
+          rm -rf target/criterion
+          cargo bench --locked -p kylix-bench --bench ml_kem --bench ml_dsa --bench slh_dsa -- --output-format bencher | tee output.txt
+
+      - name: Upload benchmark output
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-output-${{ matrix.platform }}
+          path: output.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  # Separate from `bench`, so that no repository or dependency code runs with the write token.
+  # One job instead of a matrix, so that the gh-pages pushes cannot race each other.
+  publish:
+    name: Publish
+    needs: bench
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: bench-track-publish
+      cancel-in-progress: false
+    steps:
+      # The benchmark action switches this work tree to gh-pages.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download benchmark outputs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bench-output-*
+          path: ${{ runner.temp }}/bench
+
+      - name: Detect available results
+        id: results
+        run: |
+          for platform in x86_64-linux arm64-macos arm64-linux; do
+            if [ -s "$RUNNER_TEMP/bench/bench-output-$platform/output.txt" ]; then
+              echo "$platform=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::no benchmark output for $platform"
+            fi
+          done
+
+      - name: Store benchmark result (x86_64-linux)
+        if: ${{ steps.results.outputs['x86_64-linux'] == 'true' }}
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          tool: 'cargo'
+          output-file-path: ${{ runner.temp }}/bench/bench-output-x86_64-linux/output.txt
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+          benchmark-data-dir-path: 'dev/bench'
+          name: 'Benchmark (x86_64-linux)'
+
+      - name: Store benchmark result (arm64-macos)
+        if: ${{ !cancelled() && steps.results.outputs['arm64-macos'] == 'true' }}
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          tool: 'cargo'
+          output-file-path: ${{ runner.temp }}/bench/bench-output-arm64-macos/output.txt
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+          benchmark-data-dir-path: 'dev/bench'
+          name: 'Benchmark (arm64-macos)'
+
+      - name: Store benchmark result (arm64-linux)
+        if: ${{ !cancelled() && steps.results.outputs['arm64-linux'] == 'true' }}
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          tool: 'cargo'
+          output-file-path: ${{ runner.temp }}/bench/bench-output-arm64-linux/output.txt
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+          benchmark-data-dir-path: 'dev/bench'
+          name: 'Benchmark (arm64-linux)'

@@ -1,0 +1,151 @@
+name: External Tools
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'kylix*/Cargo.toml'
+      - 'kylix*/build.rs'
+      - 'kylix*/src/**'
+      - 'kylix-bench/**'
+      - '!kylix-test-util/**'
+      - '.github/scripts/*.py'
+      - '.github/workflows/external-tools.yml'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  bench-check:
+    name: Benchmark Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo bench -p kylix-bench --no-run --locked
+      - run: python3 -B -m unittest discover -b -s .github/scripts
+
+  external-tool-compare:
+    name: External Tools (${{ matrix.platform }})
+    env:
+      REPORT_FILE: bench-result-${{ matrix.platform }}.md
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: x86_64-linux
+          - os: macos-latest
+            platform: arm64-macos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Install build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
+
+      - name: Install build dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake ninja
+
+      - name: Build liboqs
+        env:
+          # liboqs 0.16.0
+          LIBOQS_COMMIT: 5a1a854b0dc9f2141bdc771c555ee60c37950183
+        run: |
+          git init /tmp/liboqs
+          cd /tmp/liboqs
+          git fetch --depth 1 https://github.com/open-quantum-safe/liboqs.git "$LIBOQS_COMMIT"
+          git checkout FETCH_HEAD
+          mkdir build && cd build
+          cmake -GNinja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=OFF ..
+          ninja speed_kem speed_sig
+
+      - name: Verify liboqs build
+        run: |
+          for tool in speed_kem speed_sig; do
+            test -x "/tmp/liboqs/build/tests/$tool" || { echo "Error: $tool not found"; exit 1; }
+          done
+
+      - name: Run external tool comparison
+        env:
+          LIBOQS_DIR: /tmp/liboqs/build
+          CARGO_TERM_COLOR: never
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]] && command -v lscpu >/dev/null; then
+            LC_ALL=C lscpu | grep -E '^(Model name|Flags):' || true
+          fi
+          cargo build --locked -p kylix-cli --features bench --release --quiet
+          python3 -B .github/scripts/compare_external.py "${CARGO_TARGET_DIR:-target}/release/kylix" \
+            | tee "$REPORT_FILE" "$GITHUB_STEP_SUMMARY"
+          test -s "$REPORT_FILE"
+
+      - name: Upload benchmark result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # A partial rerun shares its run ID with artifacts from earlier attempts.
+          name: external-bench-${{ github.run_attempt }}-${{ matrix.platform }}
+          path: ${{ env.REPORT_FILE }}
+          if-no-files-found: error
+          retention-days: 7
+
+  external-tool-comment:
+    name: External Tools Comment
+    needs: external-tool-compare
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.fork == false }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download benchmark results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: external-bench-${{ github.run_attempt }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/external-bench
+
+      - name: Post benchmark results to PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          for platform in x86_64-linux arm64-macos; do
+            result="$RUNNER_TEMP/external-bench/bench-result-$platform.md"
+            if [ ! -s "$result" ]; then
+              level=notice
+              if [[ -e "$result" || "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+                level=warning
+              fi
+              echo "::${level}::No report for $platform in attempt $GITHUB_RUN_ATTEMPT. Re-run External Tools ($platform) to post a fresh result."
+              continue
+            fi
+            {
+              echo "## External Tool Benchmark ($platform)"
+              echo ""
+              echo "[Run $GITHUB_RUN_NUMBER, attempt $GITHUB_RUN_ATTEMPT]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT)"
+              echo ""
+              cat "$result"
+            } > "$RUNNER_TEMP/comment.md"
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+          done

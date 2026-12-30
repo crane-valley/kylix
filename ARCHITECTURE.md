@@ -13,6 +13,8 @@ kylix-pqc (umbrella crate)
 ├── kylix-ml-kem       (FIPS 203 — lattice KEM)
 ├── kylix-ml-dsa       (FIPS 204 — lattice signatures)
 └── kylix-slh-dsa      (FIPS 205 — hash-based signatures)
+
+kylix-cli (the `kylix` command) and kylix-bench depend on kylix-pqc
 ```
 
 Each algorithm crate depends on `kylix-core` for shared infrastructure. The umbrella crate `kylix-pqc` re-exports all algorithms behind feature flags.
@@ -37,9 +39,17 @@ kylix-core provides:
 | `kylix-ml-kem/` | `kylix-ml-kem` | ML-KEM implementation crate |
 | `kylix-ml-dsa/` | `kylix-ml-dsa` | ML-DSA implementation crate |
 | `kylix-slh-dsa/` | `kylix-slh-dsa` | SLH-DSA implementation crate |
+| `kylix-cli/` | `kylix-cli` | The `kylix` command-line tool, with its own ADRs in `kylix-cli/docs/adr/` |
+| `kylix-bench/` | `kylix-bench` | Criterion benchmarks, and the report types of `kylix bench` |
 | `timing/` | `kylix-timing` | Dudect-based timing checks, excluded from the default workspace |
 | `tools/comment-check/` | `comment-check` | Counts source comments against a recorded budget (`docs/adr/0008-count-source-comments-against-a-recorded-budget.md`) |
 | `{crate}/fuzz/` | cargo-fuzz targets | Per-crate fuzz harnesses, excluded from the default workspace |
+
+`default-members` lists the library crates, so plain Cargo commands leave out
+the CLI, the benchmarks and the tools. Building the CLI in the same command
+would enable the library's default features and turn a `--no-default-features`
+build into a SIMD build
+(`docs/adr/0009-merge-the-cli-repository.md`).
 
 ## Module Layout
 
@@ -350,7 +360,8 @@ kylix-ml-kem = { git = "https://github.com/crane-valley/kylix.git", rev = "<comm
 | Constant-time | dudect-bencher | ML-KEM-768 decaps (CI gate); ML-DSA sign harness for manual runs |
 | Fuzz testing | cargo-fuzz (libFuzzer) | Keygen, sign, verify, roundtrip, and untrusted keys, key files, ciphertexts and signatures |
 | Unit tests | Built-in | Reduction, NTT, encoding, parameter validation |
-| Dependency audit | cargo-audit | CI integration |
+| Command-line tool | assert_cmd | Commands, key files from OpenSSL and old releases, on Linux, macOS and Windows |
+| Dependency audit | cargo-audit | CI integration, weekly |
 
 ACVP coverage:
 

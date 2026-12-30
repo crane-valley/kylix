@@ -9,6 +9,8 @@ on:
       - '.cargo/**'
       - 'kylix*/**'
       - '!kylix*/fuzz/**'
+      - '!kylix-cli/**'
+      - '!kylix-bench/**'
       - '!**/*.md'
       - '.github/scripts/cpu_features.rs'
       - '.github/workflows/simd-tests.yml'
@@ -64,8 +66,8 @@ jobs:
           if grep -q '^- AVX-512.*: no$' "$RUNNER_TEMP/backends"; then
             echo "::warning::Not all AVX-512 code was tested: this runner lacks the features. Rerun the job to get another CPU."
           fi
-      - name: Test all crates on this CPU
-        run: cargo test --locked --workspace --all-features
+      - name: Test the library on this CPU
+        run: cargo test --locked --all-features
       - name: Build SLH-DSA for AArch64 without NEON
         if: matrix.platform == 'arm64-linux'
         run: |

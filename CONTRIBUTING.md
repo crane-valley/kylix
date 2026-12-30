@@ -15,13 +15,18 @@ Run these commands before opening a PR:
 
 ```sh
 cargo fmt --all
-cargo clippy --all-targets --all-features -- -D warnings
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo clippy --all-targets --no-default-features -- -D warnings
 cargo test --workspace --all-features
 cargo run -p comment-check
 ```
 
-CI runs `cargo fmt --all --check` (instead of `cargo fmt --all`) and also fails a PR on the AArch64 clippy, documentation, MSRV (`1.85.0`), `no_std`, and `wasm32` SIMD128 checks below, as well as tests at `opt-level` 0 and `z`, the `cargo audit` job, and the constant-time (dudect) gate (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
+Plain Cargo commands cover the library crates only. The `kylix` command-line
+tool and `kylix-bench` need `--workspace` or `-p`. Do not combine `--workspace`
+with `--no-default-features`: the CLI enables the default features of the
+library, so scalar tests would use SIMD.
+
+CI runs `cargo fmt --all --check` (instead of `cargo fmt --all`) and also fails a PR on the AArch64 clippy, documentation, MSRV (`1.85.0`), `no_std`, and `wasm32` SIMD128 checks below, as well as tests at `opt-level` 0 and `z`, the CLI tests on Linux, macOS and Windows, the `cargo audit` job ([.github/workflows/audit.yml](.github/workflows/audit.yml)), and the constant-time (dudect) gate (see [.github/workflows/ci.yml](.github/workflows/ci.yml)):
 
 ```sh
 cargo clippy --all-targets --all-features --target aarch64-unknown-linux-gnu -- -D warnings

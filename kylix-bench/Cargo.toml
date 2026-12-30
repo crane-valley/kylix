@@ -1,0 +1,31 @@
+[package]
+name = "kylix-bench"
+version = "0.5.3"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Benchmark utilities for Kylix CLI"
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+kylix-pqc.workspace = true
+criterion.workspace = true
+rand.workspace = true
+
+[[bench]]
+name = "ml_kem"
+harness = false
+
+[[bench]]
+name = "ml_dsa"
+harness = false
+
+[[bench]]
+name = "slh_dsa"
+harness = false
