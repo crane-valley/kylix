@@ -1,0 +1,149 @@
+name: Benchmarks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/config.toml'
+      - 'kylix*/Cargo.toml'
+      - 'kylix*/build.rs'
+      - 'kylix*/src/**'
+      - '!kylix-test-util/**'
+      - '.github/workflows/benchmarks.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: x86_64-linux
+            os: ubuntu-latest
+          - platform: arm64-linux
+            os: ubuntu-24.04-arm
+          - platform: arm64-macos
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      RUSTUP_TOOLCHAIN: stable
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The merge commit and its first parent differ only by the pull request.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Select the base revision and the affected families
+        id: select
+        working-directory: candidate
+        run: |
+          base=$(git rev-parse HEAD^1)
+          candidate=$(git rev-parse HEAD)
+          files=$(git diff --no-renames --name-only "$base" "$candidate")
+          shared='Cargo\.(toml|lock)$|\.cargo/config\.toml$|\.github/workflows/benchmarks\.yml$'
+          families=
+          for entry in ML-KEM:kylix-ml-kem ML-DSA:kylix-ml-dsa SLH-DSA:kylix-slh-dsa; do
+            if grep -qE "^($shared|(kylix|kylix-core|${entry#*:})/(Cargo\.toml$|build\.rs$|src/))" <<< "$files"; then
+              families="$families${families:+|}${entry%%:*}"
+            fi
+          done
+          {
+            echo "base=$base"
+            echo "candidate=$candidate"
+            echo "filter=^(${families:-ML-KEM|ML-DSA|SLH-DSA})-"
+          } | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.select.outputs.base }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: crane-valley/kylix-cli
+          ref: 897572f78082ec7ead298e0aecb36fb277413791
+          path: cli
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Add the benchmark crate to both library workspaces
+        run: |
+          for repo in cli base candidate; do
+            (cd "$repo" && cargo fetch --locked)
+          done
+          python3 -B - <<'PY'
+          from pathlib import Path
+          import re
+          import shutil
+
+          pins = Path("cli/Cargo.toml").read_text(encoding="utf-8")
+          for rev in ("base", "candidate"):
+              if Path(rev, "kylix-bench").exists():
+                  continue
+              shutil.copytree("cli/kylix-bench", f"{rev}/kylix-bench")
+              manifest = Path(rev, "Cargo.toml")
+              text = manifest.read_text(encoding="utf-8")
+              missing = [re.search(rf"(?m)^{name} = .*\n", pins)[0]
+                         for name in ("serde", "serde_json", "criterion")
+                         if not re.search(rf"(?m)^{name} = ", text)]
+              for header, lines in (("members = [\n", '    "kylix-bench",\n'),
+                                    ("[workspace.dependencies]\n", "".join(missing))):
+                  if text.count(header) != 1:
+                      raise SystemExit(f"Expected one {header!r} in {manifest}")
+                  text = text.replace(header, header + lines)
+              manifest.write_text(text, encoding="utf-8")
+          PY
+          # Offline, Cargo can only add versions that the lockfiles fetched above pin.
+          for rev in base candidate; do
+            (cd "$rev" && cargo metadata --offline --format-version 1 >/dev/null)
+          done
+      - name: Compare the revisions on this runner
+        env:
+          BASE_SHA: ${{ steps.select.outputs.base }}
+          CANDIDATE_SHA: ${{ steps.select.outputs.candidate }}
+          BENCH_FILTER: ${{ steps.select.outputs.filter }}
+          PLATFORM: ${{ matrix.platform }}
+          PAIRS: '4'
+          FULL: 'false'
+          RECHECK_MINUTES: '60'
+        run: python3 -B cli/.github/scripts/compare_benchmarks.py
+      - name: Upload paired measurements
+        if: ${{ !cancelled() && hashFiles('pairs.csv') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmarks-${{ github.run_attempt }}-${{ matrix.platform }}
+          path: |
+            pairs.csv
+            blocks.csv
+            results.csv
+            run.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Fail on a confirmed slowdown
+        run: |
+          python3 -B - <<'PY'
+          import csv
+
+          LIMIT_PCT = 5
+          with open("results.csv", newline="") as results:
+              slow = [f"{row['benchmark']} {float(row['recheck_pct']):+.1f}%"
+                      for row in csv.DictReader(results)
+                      if row["status"] == "Repeated slowdown"
+                      and float(row["recheck_pct"]) >= LIMIT_PCT]
+          if slow:
+              raise SystemExit(f"::error::Slower than the base in both passes: {', '.join(slow)}")
+          PY
