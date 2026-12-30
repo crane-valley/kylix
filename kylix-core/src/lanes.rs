@@ -101,17 +101,17 @@ impl<const L: usize> Engine<L> {
         // `fits` that both exclusively borrowed arrays have its vector layout.
         match (L, self.extended) {
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            (8, _) => unsafe { avx512::permute(&mut *words.cast(), &mut *scratch.cast()) },
+            (8, _) => unsafe { avx512::permute(&mut *words.cast()) },
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            (4, true) => unsafe { avx512::permute_vl(&mut *words.cast(), &mut *scratch.cast()) },
+            (4, true) => unsafe { avx512::permute_vl(&mut *words.cast()) },
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
             (4, false) => unsafe { avx2::permute(&mut *words.cast(), &mut *scratch.cast()) },
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
             (1, _) => unsafe { bmi::permute(&mut *words.cast(), &mut *scratch.cast()) },
             #[cfg(all(feature = "simd", target_arch = "aarch64", target_feature = "neon"))]
-            (2, true) => unsafe { neon::permute_sha3(&mut *words.cast(), &mut *scratch.cast()) },
+            (2, true) => unsafe { neon::permute_sha3(&mut *words.cast()) },
             #[cfg(all(feature = "simd", target_arch = "aarch64", target_feature = "neon"))]
-            (2, false) => unsafe { neon::permute(&mut *words.cast(), &mut *scratch.cast()) },
+            (2, false) => unsafe { neon::permute(&mut *words.cast()) },
             _ => {
                 let _ = (words, scratch);
                 unreachable!("no engine has this width");
@@ -135,6 +135,7 @@ const fn fits<V, const L: usize>() -> bool {
         all(target_arch = "aarch64", target_feature = "neon")
     )
 ))]
+#[allow(dead_code)]
 mod rounds {
     const RC: [u64; 24] = [
         0x0000_0000_0000_0001,
@@ -210,19 +211,40 @@ mod rounds {
         }
     }
 
+    // A vector-aligned local makes LLVM realign the frame. Without it, spill
+    // slots are 16-byte aligned, and AVX2 loses up to 20% on cache line splits.
     #[inline(always)]
-    pub(super) unsafe fn permute<W: Word>(a: &mut [W; 25], b: &mut [W; 25]) {
-        // A vector-aligned local makes LLVM realign the frame. Without it, spill
-        // slots are 16-byte aligned, and AVX2 loses up to 20% on cache line splits.
+    unsafe fn align_frame<W: Word>() {
         if align_of::<W>() > 16 {
             core::hint::black_box(&unsafe { W::splat(0) });
         }
+    }
+
+    #[inline(always)]
+    pub(super) unsafe fn permute<W: Word>(a: &mut [W; 25], b: &mut [W; 25]) {
+        unsafe { align_frame::<W>() };
         for rc in RC.chunks_exact(2) {
             unsafe {
                 round(a, b, rc[0]);
                 round(b, a, rc[1]);
             }
         }
+    }
+
+    // With 32 vector registers the state fits in locals, which saves storing all
+    // 25 words in every round.
+    #[inline(always)]
+    pub(super) unsafe fn permute_in_registers<W: Word>(state: &mut [W; 25]) {
+        unsafe { align_frame::<W>() };
+        let mut a = *state;
+        let mut b = a;
+        for rc in RC.chunks_exact(2) {
+            unsafe {
+                round(&a, &mut b, rc[0]);
+                round(&b, &mut a, rc[1]);
+            }
+        }
+        *state = a;
     }
 }
 
@@ -391,13 +413,13 @@ mod avx512 {
     }
 
     #[target_feature(enable = "avx512f")]
-    pub(super) unsafe fn permute(a: &mut [Wide; 25], b: &mut [Wide; 25]) {
-        unsafe { rounds::permute(a, b) }
+    pub(super) unsafe fn permute(state: &mut [Wide; 25]) {
+        unsafe { rounds::permute_in_registers(state) }
     }
 
     #[target_feature(enable = "avx512f,avx512vl")]
-    pub(super) unsafe fn permute_vl(a: &mut [Vl; 25], b: &mut [Vl; 25]) {
-        unsafe { rounds::permute(a, b) }
+    pub(super) unsafe fn permute_vl(state: &mut [Vl; 25]) {
+        unsafe { rounds::permute_in_registers(state) }
     }
 }
 
@@ -412,11 +434,11 @@ mod avx512 {
         false
     }
 
-    pub(super) unsafe fn permute(_: &mut [[u64; 8]; 25], _: &mut [[u64; 8]; 25]) {
+    pub(super) unsafe fn permute(_: &mut [[u64; 8]; 25]) {
         unreachable!("AVX-512 intrinsics need Rust 1.89");
     }
 
-    pub(super) unsafe fn permute_vl(_: &mut [[u64; 4]; 25], _: &mut [[u64; 4]; 25]) {
+    pub(super) unsafe fn permute_vl(_: &mut [[u64; 4]; 25]) {
         unreachable!("AVX-512 intrinsics need Rust 1.89");
     }
 }
@@ -497,13 +519,13 @@ mod neon {
     }
 
     #[target_feature(enable = "neon")]
-    pub(super) unsafe fn permute(a: &mut [uint64x2_t; 25], b: &mut [uint64x2_t; 25]) {
-        unsafe { rounds::permute(a, b) }
+    pub(super) unsafe fn permute(state: &mut [uint64x2_t; 25]) {
+        unsafe { rounds::permute_in_registers(state) }
     }
 
     #[target_feature(enable = "neon,sha3")]
-    pub(super) unsafe fn permute_sha3(a: &mut [Sha3; 25], b: &mut [Sha3; 25]) {
-        unsafe { rounds::permute(a, b) }
+    pub(super) unsafe fn permute_sha3(state: &mut [Sha3; 25]) {
+        unsafe { rounds::permute_in_registers(state) }
     }
 }
 

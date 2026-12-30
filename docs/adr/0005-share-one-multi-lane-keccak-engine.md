@@ -67,7 +67,15 @@ Detection happens at run time with `std` and at compile time without it.
 `Engine::is_extended` tells a caller which of the two backends it got, because
 the plain ones do not always pay off.
 
-The permutation keeps one vector-aligned local that it never reads. Without it
+The 24 rounds run in one of two forms over the same round function. With 16
+registers (AVX2, and the general registers for BMI) every round writes its
+output to the scratch in `State`. With 32 vector registers (AVX-512 and NEON)
+the state stays in locals. The first form cost AVX-512 and NEON up to 15% of
+ML-DSA verification, because every round stored all 25 words. The private
+bodies had been inlined into their callers, where the compiler could drop
+those stores.
+
+Both forms keep one vector-aligned local that they never read. Without it
 LLVM gives vector spills 16-byte slots, and on AVX2 one permutation took 358,
 408 or 440 ns depending on where the thread's stack happened to start. The
 private bodies avoided this by accident, because they held arrays of vectors.
