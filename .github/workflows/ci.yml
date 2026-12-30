@@ -187,6 +187,7 @@ jobs:
       - run: cargo build --package kylix-ml-dsa --no-default-features --features "$DSA" --target thumbv7em-none-eabi
       - run: cargo build --package kylix-slh-dsa --no-default-features --features slh-dsa-shake-128f --target thumbv7em-none-eabi
       - run: cargo build --package kylix-pqc --no-default-features --features ml-kem,ml-dsa,slh-dsa --target thumbv7em-none-eabi
+      - run: cargo build --package kylix-pqc --no-default-features --features ml-kem,ml-dsa,slh-dsa,slh-dsa-sha2,keys --target thumbv7em-none-eabi
       # aarch64 without the neon target feature: `simd` must fall back to scalar.
       - run: cargo build --package kylix-core --no-default-features --target aarch64-unknown-none-softfloat
       - run: cargo build --package kylix-ml-kem --no-default-features --features "simd,$KEM" --target aarch64-unknown-none-softfloat

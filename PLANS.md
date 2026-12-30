@@ -137,8 +137,6 @@ targets row) are tracked in the sections above, not here.
 - Miri and sanitizers for the SIMD code
 - Disassembly check for division instructions on secret paths
 - Root cargo commands run without `--locked`
-- The no_std job does not build `kylix-pqc` with the `keys` feature, and
-  `.github/dependabot.yml` does not list `/kylix/fuzz`
 - The dudect gate cannot reliably catch very small leaks
 - `timing/dudect-gate.sh` shell hardening (P3): `mktemp` / `trap` ordering
 

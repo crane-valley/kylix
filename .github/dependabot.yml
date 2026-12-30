@@ -5,6 +5,7 @@ updates:
     directories:
       - "/"
       - "/timing"
+      - "/kylix/fuzz"
       - "/kylix-ml-kem/fuzz"
       - "/kylix-ml-dsa/fuzz"
       - "/kylix-slh-dsa/fuzz"
