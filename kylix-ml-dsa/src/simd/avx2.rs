@@ -1,18 +1,3 @@
-//! AVX2 SIMD optimizations for ML-DSA (x86_64)
-//!
-//! This module provides AVX2-accelerated implementations of performance-critical
-//! operations. All operations maintain constant-time properties.
-//!
-//! # Performance
-//!
-//! AVX2 provides 256-bit registers, allowing:
-//! - 8x i32 operations in parallel
-//! - 4x i64 operations in parallel
-//!
-//! # Safety
-//!
-//! All functions require AVX2 support. Use `super::has_avx2()` to check availability.
-
 #![allow(clippy::cast_possible_truncation)]
 #![allow(clippy::cast_sign_loss)]
 
@@ -28,14 +13,6 @@ unsafe fn montgomery_mul_8x(a: __m256i, b: __m256i) -> __m256i {
     super::transform::multiply(a, b, _mm256_mullo_epi32(b, _mm256_set1_epi32(QINV)))
 }
 
-/// Pointwise multiplication of two polynomials using AVX2.
-///
-/// Computes r[i] = a[i] * b[i] * R^(-1) mod q for all 256 coefficients.
-///
-/// # Safety
-///
-/// - Requires AVX2 support
-/// - All arrays must have exactly N (256) elements
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 pub unsafe fn pointwise_mul(r: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
@@ -49,14 +26,6 @@ pub unsafe fn pointwise_mul(r: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
     }
 }
 
-/// Pointwise multiply-accumulate using AVX2.
-///
-/// Computes r[i] += a[i] * b[i] * R^(-1) mod q for all 256 coefficients.
-///
-/// # Safety
-///
-/// - Requires AVX2 support
-/// - All arrays must have exactly N (256) elements
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 pub unsafe fn pointwise_mul_acc(r: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
@@ -72,15 +41,6 @@ pub unsafe fn pointwise_mul_acc(r: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
     }
 }
 
-/// Polynomial addition using AVX2.
-///
-/// Computes r[i] = a[i] + b[i] for all 256 coefficients.
-///
-/// # Safety
-///
-/// - Requires AVX2 support
-/// - All arrays must have exactly N (256) elements
-// Not wired into the scalar poly paths yet; kept as prepared SIMD scaffolding.
 #[allow(dead_code)]
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
@@ -95,15 +55,6 @@ pub unsafe fn poly_add(r: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
     }
 }
 
-/// Polynomial subtraction using AVX2.
-///
-/// Computes r[i] = a[i] - b[i] for all 256 coefficients.
-///
-/// # Safety
-///
-/// - Requires AVX2 support
-/// - All arrays must have exactly N (256) elements
-// Not wired into the scalar poly paths yet; kept as prepared SIMD scaffolding.
 #[allow(dead_code)]
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
@@ -118,31 +69,6 @@ pub unsafe fn poly_sub(r: &mut [i32; N], a: &[i32; N], b: &[i32; N]) {
     }
 }
 
-/// Barrett reduction on 8 values in parallel.
-///
-/// Reduces each coefficient to the range [0, q-1].
-///
-/// # Algorithm
-///
-/// Uses the approximation t ≈ floor(a / Q) based on Q ≈ 2^23:
-/// 1. t = (a + 2^22) >> 23 (arithmetic shift for rounding)
-/// 2. r = a - t * Q
-/// 3. Conditional adjustments to ensure r ∈ [0, Q)
-///
-/// The rounding constant 2^22 ensures the approximation error is at most 1,
-/// so r is in the range [-Q, 2Q) before the conditional steps.
-///
-/// # Input Range
-///
-/// This function is designed for ML-DSA coefficient reduction where inputs
-/// are bounded by small multiples of Q (typically |a| < 256 * Q ≈ 2^31).
-/// For inputs in range |a| < 2^30, correct behavior is guaranteed.
-/// For very large inputs (|a| >= 2^31 - 2^22), the internal addition may
-/// overflow; however, such values do not occur in normal ML-DSA operations.
-///
-/// # Safety
-///
-/// Requires AVX2 support.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 pub unsafe fn reduce_avx2(a: &mut [i32; N]) {
@@ -152,20 +78,15 @@ pub unsafe fn reduce_avx2(a: &mut [i32; N]) {
     for i in (0..N).step_by(8) {
         let va = _mm256_loadu_si256(a.as_ptr().add(i).cast());
 
-        // Approximate quotient: t ≈ floor(a / Q)
-        // Uses Q ≈ 2^23, with rounding constant for better accuracy
+        // Q is close to 2^23, so for |a| < 2^30 the quotient is off by at most one.
         let t = _mm256_srai_epi32(_mm256_add_epi32(va, rounding), 23);
 
-        // Compute remainder: r = a - t * Q
-        // Due to approximation error, r might be in [-Q, 2Q)
         let tq = _mm256_mullo_epi32(t, q);
         let r = _mm256_sub_epi32(va, tq);
 
-        // Conditional add Q if r < 0 (handles negative approximation error)
         let neg_mask = _mm256_srai_epi32(r, 31);
         let r = _mm256_add_epi32(r, _mm256_and_si256(q, neg_mask));
 
-        // Conditional subtract Q if r >= Q (handles positive approximation error)
         let r_minus_q = _mm256_sub_epi32(r, q);
         let pos_mask = _mm256_srai_epi32(r_minus_q, 31);
         let result = _mm256_add_epi32(r_minus_q, _mm256_and_si256(q, pos_mask));
@@ -174,13 +95,6 @@ pub unsafe fn reduce_avx2(a: &mut [i32; N]) {
     }
 }
 
-/// Conditional add q using AVX2.
-///
-/// For each coefficient: if a[i] < 0, add q.
-///
-/// # Safety
-///
-/// Requires AVX2 support.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 pub unsafe fn caddq_avx2(a: &mut [i32; N]) {
@@ -189,10 +103,8 @@ pub unsafe fn caddq_avx2(a: &mut [i32; N]) {
     for i in (0..N).step_by(8) {
         let va = _mm256_loadu_si256(a.as_ptr().add(i).cast());
 
-        // mask = -1 if a < 0, 0 otherwise (arithmetic right shift by 31)
         let mask = _mm256_srai_epi32(va, 31);
 
-        // result = a + (q & mask)
         let add = _mm256_and_si256(q, mask);
         let vr = _mm256_add_epi32(va, add);
 
@@ -255,7 +167,7 @@ mod tests {
     #[test]
     fn test_montgomery_mul_equivalence() {
         if !super::super::has_avx2() {
-            return; // Skip if AVX2 not available
+            return;
         }
 
         let a = [
@@ -265,13 +177,11 @@ mod tests {
             111111i32, 222222, 333333, 444444, 555555, 666666, 777777, 888888,
         ];
 
-        // Scalar reference
         let mut expected = [0i32; 8];
         for i in 0..8 {
             expected[i] = crate::reduce::montgomery_mul(a[i], b[i]);
         }
 
-        // SIMD version
         let mut result = [0i32; 8];
         unsafe {
             let va = _mm256_loadu_si256(a.as_ptr().cast());
@@ -296,13 +206,11 @@ mod tests {
             b[i] = (i as i32 * 67890) % Q;
         }
 
-        // Scalar reference
         let mut expected = [0i32; N];
         for i in 0..N {
             expected[i] = crate::reduce::montgomery_mul(a[i], b[i]);
         }
 
-        // SIMD version
         let mut result = [0i32; N];
         unsafe {
             pointwise_mul(&mut result, &a, &b);
@@ -319,13 +227,11 @@ mod tests {
 
         let test_vals: [i32; N] = core::array::from_fn(|i| (i as i32 * 7919) % (2 * Q) - Q);
 
-        // Scalar reference
         let mut expected = test_vals;
         for c in &mut expected {
             *c = crate::reduce::caddq(*c);
         }
 
-        // SIMD version
         let mut result = test_vals;
         unsafe {
             caddq_avx2(&mut result);
@@ -340,7 +246,6 @@ mod tests {
             return;
         }
 
-        // A simple, correct reference implementation for testing.
         fn reduce_reference(a: i32) -> i32 {
             let mut r = (a as i64) % (Q as i64);
             if r < 0 {
@@ -349,20 +254,13 @@ mod tests {
             r as i32
         }
 
-        // Test with various input ranges within the practical ML-DSA range
-        let test_cases: [i32; N] = core::array::from_fn(|i| {
-            // Mix of positive, negative, small, and large values
-            // Stay within |a| < 2^30 to avoid overflow edge cases
-            (i as i32 * 123457) % (4 * Q) - 2 * Q
-        });
+        let test_cases: [i32; N] = core::array::from_fn(|i| (i as i32 * 123457) % (4 * Q) - 2 * Q);
 
-        // Correct reference implementation
         let mut expected = test_cases;
         for c in &mut expected {
             *c = reduce_reference(*c);
         }
 
-        // SIMD version
         let mut result = test_cases;
         unsafe {
             reduce_avx2(&mut result);
@@ -377,8 +275,6 @@ mod tests {
             return;
         }
 
-        // Test specific edge cases with known-correct expected outputs.
-        // The SIMD implementation correctly returns values in [0, Q-1] for all inputs.
         let edge_cases: [(i32, i32); 13] = [
             (0, 0),
             (1, 1),
@@ -390,8 +286,8 @@ mod tests {
             (-1, Q - 1),
             (-Q, 0),
             (-Q + 1, 1),
-            (-Q - 1, Q - 1), // SIMD handles this correctly
-            (Q * 100, 0),    // Q*100 is a multiple of Q
+            (-Q - 1, Q - 1),
+            (Q * 100, 0),
             (-Q * 100, 0),
         ];
 
@@ -417,10 +313,8 @@ mod tests {
             return;
         }
 
-        // Verify SIMD output is always in [0, Q-1] for various inputs
         let test_vals: [i32; N] = core::array::from_fn(|i| {
             let x = i as i32;
-            // Generate values spread across the valid input range
             x.wrapping_mul(0x765431) % (1 << 28) - (1 << 27)
         });
 

@@ -1,4 +1,3 @@
-//! Accumulate each short matrix row in 64-bit lanes before reduction.
 use crate::poly::N;
 use crate::polyvec::{MatrixRows, PolyVecK, PolyVecL};
 use crate::reduce::{Q, QINV};
@@ -16,7 +15,6 @@ pub(crate) fn product<const K: usize, const L: usize>(
     if !super::has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 was detected above. NEON is required by the module gate.
     unsafe {
         inner(a, s, t);
     }
@@ -43,7 +41,6 @@ fn try_product_wide<const K: usize, const L: usize>(
     if !super::xof::has_wide() {
         return false;
     }
-    // SAFETY: AVX-512F detected. All operands have N coefficients per polynomial.
     unsafe { product_wide(a, s, t) };
     true
 }
@@ -72,7 +69,6 @@ pub(crate) fn verify<const K: usize, const L: usize>(
     if !super::xof::has_wide() {
         return false;
     }
-    // SAFETY: AVX-512F detected. All operands have N coefficients per polynomial.
     unsafe { verify_wide(a, z, c, t1, w) };
     true
 }
@@ -101,8 +97,8 @@ unsafe fn verify_wide<const K: usize, const L: usize>(
     accumulate_wide(a, z, Some((c, t1)), w);
 }
 
-// Specialize at the AVX-512F entry points so the signing and key generation
-// loops do not carry the verification-only subtraction.
+// Specialized at each caller so that signing and key generation do not carry
+// the verification-only subtraction.
 #[cfg(target_arch = "x86_64")]
 #[rustversion::since(1.89)]
 #[allow(clippy::inline_always)]
@@ -162,7 +158,6 @@ unsafe fn inner<const K: usize, const L: usize>(
         for i in (0..N).step_by(8) {
             let mut even = _mm256_setzero_si256();
             let mut odd = even;
-            // All polynomials have N coefficients, a multiple of eight.
             for (x, y) in row.polys.iter().zip(&s.polys) {
                 let x = _mm256_loadu_si256(x.coeffs.as_ptr().add(i).cast());
                 let y = _mm256_loadu_si256(y.coeffs.as_ptr().add(i).cast());
@@ -195,7 +190,6 @@ unsafe fn inner<const K: usize, const L: usize>(
         for i in (0..N).step_by(4) {
             let mut lo = vdupq_n_s64(0);
             let mut hi = lo;
-            // All polynomials have N coefficients, a multiple of four.
             for (x, y) in row.polys.iter().zip(&s.polys) {
                 let x = vld1q_s32(x.coeffs.as_ptr().add(i));
                 let y = vld1q_s32(y.coeffs.as_ptr().add(i));
@@ -242,7 +236,6 @@ fn matrix_products_match_scalar_for_each_parameter_set() {
         }
         let mut avx2 = PolyVecK::zero();
         if super::has_avx2() {
-            // SAFETY: AVX2 detected and all rows and polynomials have matching sizes.
             unsafe { inner(&a.rows, &s, &mut avx2) };
             for (got, want) in avx2.polys.iter().zip(&expected.polys) {
                 assert_eq!(got.coeffs, want.coeffs);

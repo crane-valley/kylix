@@ -1,11 +1,8 @@
-//! Polynomial vector operations for ML-DSA
-
 use crate::ntt::pointwise_acc;
 use crate::poly::Poly;
 use subtle::Choice;
 use zeroize::Zeroize;
 
-/// Polynomial vector with K elements.
 #[derive(Clone, Zeroize)]
 pub struct PolyVecK<const K: usize> {
     pub polys: [Poly; K],
@@ -18,28 +15,24 @@ impl<const K: usize> Default for PolyVecK<K> {
 }
 
 impl<const K: usize> PolyVecK<K> {
-    /// Create a zero vector.
     pub fn zero() -> Self {
         Self {
             polys: core::array::from_fn(|_| Poly::zero()),
         }
     }
 
-    /// Forward NTT on all polynomials.
     pub fn ntt(&mut self) {
         for p in &mut self.polys {
             p.ntt();
         }
     }
 
-    /// Inverse NTT on all polynomials.
     pub fn inv_ntt(&mut self) {
         for p in &mut self.polys {
             p.inv_ntt();
         }
     }
 
-    /// Add two vectors.
     #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let mut r = Self::zero();
@@ -49,14 +42,12 @@ impl<const K: usize> PolyVecK<K> {
         r
     }
 
-    /// Add in place.
     pub fn add_assign(&mut self, other: &Self) {
         for i in 0..K {
             self.polys[i].add_assign(&other.polys[i]);
         }
     }
 
-    /// Subtract two vectors.
     #[must_use]
     pub fn sub(&self, other: &Self) -> Self {
         let mut r = Self::zero();
@@ -66,25 +57,18 @@ impl<const K: usize> PolyVecK<K> {
         r
     }
 
-    /// Reduce all coefficients.
     pub fn reduce(&mut self) {
         for p in &mut self.polys {
             p.reduce();
         }
     }
 
-    /// Freeze all coefficients to [0, q-1].
     pub fn freeze(&mut self) {
         for p in &mut self.polys {
             p.freeze();
         }
     }
 
-    /// Check infinity norm of all polynomials.
-    ///
-    /// Constant-time over the vector (no early return): uses
-    /// `Poly::check_norm_ct` to accumulate a `Choice` and converts to `bool`
-    /// only once at the end.
     pub fn check_norm(&self, bound: i32) -> bool {
         let mut pass = Choice::from(1u8);
         for p in &self.polys {
@@ -93,7 +77,6 @@ impl<const K: usize> PolyVecK<K> {
         bool::from(pass)
     }
 
-    /// Conditional add Q.
     pub fn caddq(&mut self) {
         for p in &mut self.polys {
             p.caddq();
@@ -101,7 +84,6 @@ impl<const K: usize> PolyVecK<K> {
     }
 }
 
-/// Polynomial vector with L elements.
 #[derive(Clone, Zeroize)]
 pub struct PolyVecL<const L: usize> {
     pub polys: [Poly; L],
@@ -114,28 +96,24 @@ impl<const L: usize> Default for PolyVecL<L> {
 }
 
 impl<const L: usize> PolyVecL<L> {
-    /// Create a zero vector.
     pub fn zero() -> Self {
         Self {
             polys: core::array::from_fn(|_| Poly::zero()),
         }
     }
 
-    /// Forward NTT on all polynomials.
     pub fn ntt(&mut self) {
         for p in &mut self.polys {
             p.ntt();
         }
     }
 
-    /// Inverse NTT on all polynomials.
     pub fn inv_ntt(&mut self) {
         for p in &mut self.polys {
             p.inv_ntt();
         }
     }
 
-    /// Add two vectors.
     #[must_use]
     pub fn add(&self, other: &Self) -> Self {
         let mut r = Self::zero();
@@ -145,7 +123,6 @@ impl<const L: usize> PolyVecL<L> {
         r
     }
 
-    /// Subtract two vectors.
     #[must_use]
     pub fn sub(&self, other: &Self) -> Self {
         let mut r = Self::zero();
@@ -155,25 +132,18 @@ impl<const L: usize> PolyVecL<L> {
         r
     }
 
-    /// Reduce all coefficients.
     pub fn reduce(&mut self) {
         for p in &mut self.polys {
             p.reduce();
         }
     }
 
-    /// Freeze all coefficients to [0, q-1].
     pub fn freeze(&mut self) {
         for p in &mut self.polys {
             p.freeze();
         }
     }
 
-    /// Check infinity norm of all polynomials.
-    ///
-    /// Constant-time over the vector (no early return): uses
-    /// `Poly::check_norm_ct` to accumulate a `Choice` and converts to `bool`
-    /// only once at the end.
     pub fn check_norm(&self, bound: i32) -> bool {
         let mut pass = Choice::from(1u8);
         for p in &self.polys {
@@ -182,7 +152,6 @@ impl<const L: usize> PolyVecL<L> {
         bool::from(pass)
     }
 
-    /// Conditional add Q.
     pub fn caddq(&mut self) {
         for p in &mut self.polys {
             p.caddq();
@@ -192,23 +161,17 @@ impl<const L: usize> PolyVecL<L> {
 
 pub(crate) type MatrixRows<const K: usize, const L: usize> = [PolyVecL<L>; K];
 
-/// Matrix A (K x L) in NTT domain.
 pub struct Matrix<const K: usize, const L: usize> {
     pub rows: [PolyVecL<L>; K],
 }
 
 impl<const K: usize, const L: usize> Matrix<K, L> {
-    /// Create a zero matrix.
     pub fn zero() -> Self {
         Self {
             rows: core::array::from_fn(|_| PolyVecL::zero()),
         }
     }
 
-    /// Matrix-vector multiplication: t = A * s (in NTT domain).
-    ///
-    /// Both A and s must be in NTT domain.
-    /// Returns t in NTT domain.
     pub fn mul_vec(&self, s: &PolyVecL<L>) -> PolyVecK<K> {
         let mut t = PolyVecK::zero();
 
@@ -216,10 +179,8 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
         t
     }
 
-    /// Internal product for ExpandA matrices and transformed ML-DSA vectors.
-    /// With at most seven columns, |A| < Q and |s_hat| < 9Q, each dot
-    /// product fits in 63 Q^2 < 2^31 Q. One final Montgomery reduction
-    /// yields a representative in (-Q,Q), ready for the inverse transform.
+    // |A| < Q, |s_hat| < 9Q and at most seven columns keep each sum below
+    // 63 Q^2 < 2^31 Q, so one Montgomery reduction yields values in (-Q, Q).
     pub(crate) fn mul_for_inverse(rows: &MatrixRows<K, L>, s: &PolyVecL<L>, t: &mut PolyVecK<K>) {
         #[cfg(all(
             feature = "simd",
@@ -235,11 +196,8 @@ impl<const K: usize, const L: usize> Matrix<K, L> {
         t.reduce();
     }
 
-    /// Compute A*z - c*t1 for verification, with all inputs in NTT form.
-    /// ExpandA gives |A| < Q and the transforms of z, c and the scaled
-    /// public key have magnitude below 9Q. The fused sum is bounded by
-    /// (7*9 + 9*9) Q^2 < 2^31 Q, so one Montgomery reduction suffices
-    /// to put each coefficient in (-Q, Q) before the inverse transform.
+    // |A| < Q and the transforms are below 9Q, so the fused sum stays below
+    // (7*9 + 9*9) Q^2 < 2^31 Q and one Montgomery reduction suffices.
     pub(crate) fn mul_for_verify(
         &self,
         z: &PolyVecL<L>,
@@ -372,13 +330,11 @@ mod tests {
     fn test_polyvec_check_norm_non_first_poly() {
         use crate::reduce::Q;
 
-        // Failing coefficient in non-first polynomial (index 2 of 4)
         let mut v = PolyVecK::<4>::zero();
-        v.polys[2].coeffs[100] = Q - 75; // represents -75, |c| = 75
+        v.polys[2].coeffs[100] = Q - 75;
         assert!(v.check_norm(76));
         assert!(!v.check_norm(75));
 
-        // Failing coefficient in last polynomial
         let mut v2 = PolyVecK::<4>::zero();
         v2.polys[3].coeffs[255] = 200;
         assert!(v2.check_norm(201));

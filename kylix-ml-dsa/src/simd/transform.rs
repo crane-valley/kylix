@@ -1,7 +1,3 @@
-//! Fixed-width butterflies shared by the AVX2 and NEON transforms.
-//! Each short stage splits two adjacent vectors into butterfly partners.
-
-// Keep the intrinsics inside the target-feature entry points.
 #![allow(clippy::inline_always)]
 
 use crate::ntt::{INV_N_MONT, ZETAS};
@@ -19,7 +15,6 @@ mod lanes {
 
     #[inline(always)]
     pub(in crate::simd) unsafe fn multiply(a: V, b: V, b_inv: V) -> V {
-        // Keep even and odd products separate until their low halves cancel.
         let t = mullo(a, b_inv);
         let q = splat(Q);
         let even = _mm256_sub_epi64(_mm256_mul_epi32(a, b), _mm256_mul_epi32(t, q));
@@ -108,7 +103,7 @@ const fn twiddles(len: usize, inverse: bool) -> [i32; N / 2] {
     let mut z = [0; N / 2];
     let mut i = 0;
     while i < N / 2 {
-        // AVX2 unpack/shuffle instructions operate within each 128-bit half.
+        // AVX2 unpacks and shuffles work within 128-bit halves.
         let offset = if W == 8 && len < 4 {
             [0, 1, 4, 5, 2, 3, 6, 7][i % 8]
         } else {
@@ -126,8 +121,7 @@ const fn twiddles(len: usize, inverse: bool) -> [i32; N / 2] {
     z
 }
 
-// SAFETY: every access below covers exactly W initialized i32 elements.
-// The caller guarantees the native vector feature, and every bit pattern is valid.
+// SAFETY: requires the CPU feature of V and at least W elements.
 #[inline(always)]
 unsafe fn load(slice: &[i32]) -> V {
     debug_assert!(slice.len() >= W);

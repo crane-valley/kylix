@@ -1,18 +1,8 @@
-// Skip compilation entirely when no variant features are enabled
-// (e.g., --no-default-features), since all test functions are feature-gated.
 #![cfg(any(feature = "ml-dsa-44", feature = "ml-dsa-65", feature = "ml-dsa-87"))]
-
-//! Property-based tests for ML-DSA using proptest.
-//!
-//! These tests verify fundamental cryptographic properties:
-//! - Basic properties: roundtrip (sign/verify), key sizes, signature size
-//! - Wrong key: verification with wrong public key fails
-//! - Tampered message: verification with tampered message fails
 
 use kylix_test_util::proptest_util::arb_seed;
 use proptest::prelude::*;
 
-/// Generate arbitrary messages (0-256 bytes)
 fn arb_message() -> impl Strategy<Value = Vec<u8>> {
     kylix_test_util::proptest_util::arb_message(256)
 }
@@ -30,7 +20,6 @@ macro_rules! ml_dsa_proptest {
             proptest! {
                 #![proptest_config(ProptestConfig::with_cases($cases))]
 
-                /// Basic properties: roundtrip sign/verify, key sizes, signature size.
                 #[test]
                 fn basic_properties(seed in arb_seed(), message in arb_message()) {
                     let mut rng = StdRng::from_seed(seed);
@@ -45,7 +34,6 @@ macro_rules! ml_dsa_proptest {
                     prop_assert!($variant::verify(&pk, &message, &sig).is_ok());
                 }
 
-                /// Verification with wrong public key fails.
                 #[test]
                 fn wrong_key_fails(seed1 in arb_seed(), seed2 in arb_seed(), message in arb_message()) {
                     prop_assume!(seed1 != seed2);
@@ -60,7 +48,6 @@ macro_rules! ml_dsa_proptest {
                     prop_assert!($variant::verify(&pk2, &message, &sig).is_err());
                 }
 
-                /// Verification with tampered message fails.
                 #[test]
                 fn tampered_message_fails(seed in arb_seed(), message in arb_message(), flip_pos in 0usize..256) {
                     prop_assume!(!message.is_empty());

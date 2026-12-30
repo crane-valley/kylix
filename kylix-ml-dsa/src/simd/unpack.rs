@@ -1,5 +1,3 @@
-//! Decode 10-bit public-key or 18/20-bit signature coefficients.
-//! Two overlapping 16-byte reads stay inside each 18- or 20-byte group.
 use crate::poly::{Poly, N};
 
 #[cfg(target_arch = "x86_64")]
@@ -8,7 +6,6 @@ pub(crate) fn scaled_t1(input: &[u8], poly: &mut Poly) -> bool {
     if !super::has_avx2() {
         return false;
     }
-    // SAFETY: AVX2 detected. Each 20-byte block produces 16 coefficients.
     unsafe { scaled_t1_avx2(input, poly) };
     true
 }
@@ -17,14 +14,10 @@ pub(crate) fn scaled_t1(input: &[u8], poly: &mut Poly) -> bool {
 #[target_feature(enable = "avx2")]
 unsafe fn scaled_t1_avx2(input: &[u8], poly: &mut Poly) {
     use core::arch::x86_64::*;
-    // The second load starts four bytes into the block. Its first
-    // coefficient starts at byte ten, hence shuffle index six.
     let pairs = _mm256_setr_epi8(
         0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 6, 7, 7, 8, 8, 9, 9, 10, 11, 12, 12, 13,
         13, 14, 14, 15,
     );
-    // Align fields starting at bits 0, 2, 4, 6 to bits 6..15 of each
-    // word. Widen unsigned before applying the remaining D - 6 bits.
     let align = _mm256_setr_epi16(64, 16, 4, 1, 64, 16, 4, 1, 64, 16, 4, 1, 64, 16, 4, 1);
     const SHIFT: i32 = crate::rounding::D as i32 - 6;
     for (src, dst) in input.chunks_exact(20).zip(poly.coeffs.chunks_exact_mut(16)) {
@@ -53,13 +46,11 @@ pub(crate) fn z<const BITS: usize>(input: &[u8], poly: &mut Poly) -> bool {
     if !super::has_avx2() {
         return false;
     }
-    // SAFETY: feature checked above or guaranteed at compile time.
     unsafe { inner::<BITS>(input, poly) }
     true
 }
 
-// Three bytes contain the coefficient including its initial bit offset.
-// The fourth byte is selected out of range to zero it in both backends.
+// Index 255 selects a zero byte in both PSHUFB and TBL.
 const fn shuffle(bits: usize, second: bool) -> [u8; 16] {
     let start = if second { 16 - bits / 2 } else { 0 };
     let mut idx = [255; 16];
@@ -149,7 +140,6 @@ fn unpack_matches_bitstream_across_group_boundaries() {
         #[cfg(target_arch = "x86_64")]
         {
             let mut avx2 = Poly::zero();
-            // SAFETY: The test checks AVX2 and the slice contains all N fields.
             unsafe { inner::<BITS>(&input[..N * BITS / 8], &mut avx2) };
             assert_eq!(avx2.coeffs, p.coeffs);
         }

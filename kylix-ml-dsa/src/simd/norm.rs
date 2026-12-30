@@ -1,4 +1,3 @@
-//! Fixed-length magnitude scans for centered coefficients.
 use crate::poly::Poly;
 use subtle::{Choice, ConstantTimeEq};
 
@@ -7,7 +6,6 @@ pub(crate) fn check(polys: &[Poly], bound: i32) -> Option<Choice> {
     if !super::has_avx2() {
         return None;
     }
-    // SAFETY: AVX2 checked above or NEON required by the module gate.
     let failures = unsafe { scan(polys, bound) };
     Some(failures.ct_eq(&0))
 }

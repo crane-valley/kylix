@@ -1,16 +1,10 @@
-//! Hash functions for ML-DSA
-//!
-//! Uses SHAKE128 and SHAKE256 from FIPS 202.
-
 use shake::{
     digest::{ExtendableOutput, Update, XofReader},
     Shake128,
 };
 
-/// SHAKE128 rate in bytes: the natural squeeze granularity of the sponge.
 const XOF_BLOCK_BYTES: usize = 168;
 
-/// SHAKE128 XOF wrapper for matrix expansion.
 pub struct Shake128Xof {
     reader: shake::Shake128Reader,
     block: [u8; XOF_BLOCK_BYTES],
@@ -19,11 +13,10 @@ pub struct Shake128Xof {
 }
 
 impl Shake128Xof {
-    /// Create SHAKE128 from rho and indices.
     pub fn new(rho: &[u8; 32], i: u8, j: u8) -> Self {
         let mut hasher = Shake128::default();
         hasher.update(rho);
-        hasher.update(&[j, i]); // Note: column-major order per FIPS 204
+        hasher.update(&[j, i]);
         Self {
             reader: hasher.finalize_xof(),
             block: [0u8; XOF_BLOCK_BYTES],
@@ -32,8 +25,6 @@ impl Shake128Xof {
         }
     }
 
-    /// Squeeze bytes from the XOF.
-    // Not called from production paths; exercised by this module's unit tests.
     #[allow(dead_code)]
     #[inline]
     pub fn squeeze(&mut self, out: &mut [u8]) {
@@ -57,11 +48,6 @@ impl Shake128Xof {
         }
     }
 
-    /// Read the next 3 bytes while buffering one SHAKE128 rate block internally.
-    ///
-    /// Rejection sampling consumes 3 bytes at a time; squeezing them one triple
-    /// per call costs a sponge permutation per 3 bytes, so buffer a full rate
-    /// block instead. The emitted byte stream is unchanged.
     #[inline]
     pub fn squeeze_three(&mut self) -> [u8; 3] {
         if self.block_len - self.block_pos < 3 {
@@ -90,7 +76,6 @@ impl Shake128Xof {
     }
 }
 
-/// H function with two inputs concatenated.
 pub fn h2(a: &[u8], b: &[u8], output: &mut [u8]) {
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     if crate::simd::single::first_block(a, b, output) {
@@ -99,7 +84,6 @@ pub fn h2(a: &[u8], b: &[u8], output: &mut [u8]) {
     h3(a, b, &[], output);
 }
 
-/// H function with three inputs concatenated.
 pub fn h3(a: &[u8], b: &[u8], c: &[u8], output: &mut [u8]) {
     let mut hasher = kylix_core::hash::Shake256::new();
     hasher.update(a);
@@ -108,7 +92,6 @@ pub fn h3(a: &[u8], b: &[u8], c: &[u8], output: &mut [u8]) {
     hasher.finalize_xof().read(output);
 }
 
-/// Compute tr = H(pk, 64) - hash of public key.
 pub fn hash_pk(pk: &[u8]) -> [u8; 64] {
     let mut tr = [0u8; 64];
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
@@ -121,7 +104,6 @@ pub fn hash_pk(pk: &[u8]) -> [u8; 64] {
     tr
 }
 
-/// Incremental H(tr || prefix || M, 64). Never accepts an external mu.
 pub(crate) struct MessageHash(shake::Shake256);
 
 impl MessageHash {
@@ -143,7 +125,6 @@ impl MessageHash {
     }
 }
 
-/// Compute mu = H(tr || prefix || M, 64) without concatenating the inputs.
 pub fn hash_message_parts(tr: &[u8; 64], prefix: &[u8], message: &[u8]) -> [u8; 64] {
     let mut hash = MessageHash::new(tr, prefix);
     hash.update(message);
@@ -209,7 +190,6 @@ mod tests {
         let mut buffered = Shake128Xof::new(&rho, 0, 0);
         let mut reference = Shake128Xof::new(&rho, 0, 0);
 
-        // 159 triples span several 168-byte rate blocks.
         for _ in 0..159 {
             let mut out = [0u8; 3];
             reference.squeeze(&mut out);

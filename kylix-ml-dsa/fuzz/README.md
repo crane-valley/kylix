@@ -18,6 +18,20 @@ This directory contains fuzz targets for testing ML-DSA operations using `cargo-
 - **fuzz_roundtrip**: keygen -> sign -> verify with arbitrary inputs; checks acceptance and
   determinism
 
+## Input Format
+
+**fuzz_verify_bytes** reads `selector || body`. Selector bits 0-1 pick the parameter set, bits 2-3
+the mode. Lengths and offsets are `u16`, little-endian.
+
+- 0, raw: `pk_len || pk || sig_len || sig || msg (rest)`
+- 1, fixed key: `sig_len || sig || msg (rest)`. This mode expects neither acceptance nor
+  rejection: the reference seed is public, so anyone can sign other messages.
+- 2, patched signature: `offset || patch`, of which at most 64 patch bytes are XORed into the
+  reference signature
+- 3, patched key: the same for the reference key
+
+Modes 2 and 3 verify the reference message and must reject every change.
+
 ## Requirements
 
 - Rust nightly toolchain

@@ -1,4 +1,3 @@
-//! Fixed-width ML-DSA fields using AVX-512 byte permutations.
 use crate::poly::Poly;
 
 #[rustversion::before(1.89)]
@@ -21,8 +20,6 @@ pub(super) use wide::encode_w1;
 #[rustversion::since(1.89)]
 pub(crate) use wide::{pack_z, unpack};
 
-// Select a four-byte window starting at each packed field's first byte.
-// This also covers the three-byte candidates used by ExpandA.
 #[rustversion::since(1.89)]
 pub(super) const fn byte_offsets(bits: usize) -> [u8; 64] {
     let mut offsets = [0; 64];
@@ -63,7 +60,6 @@ mod wide {
             return false;
         }
         assert_eq!(src.len(), N * BITS / 8);
-        // SAFETY: All three features checked. Each 16-field block is 2 * BITS bytes.
         unsafe { decode::<BITS>(src, dst) };
         true
     }
@@ -74,7 +70,6 @@ mod wide {
             return false;
         }
         assert_eq!(dst.len(), N * BITS / 8);
-        // SAFETY: Features checked above. The store mask covers exactly one block.
         unsafe { encode::<BITS>(src, dst) };
         true
     }
@@ -86,8 +81,6 @@ mod wide {
             4 => 4,
             _ => 1 << (BITS - 1),
         };
-        // Put the first byte of each field into the low byte of its lane.
-        // Any trailing bits from the next field are discarded after shifting.
         let offsets = const { super::byte_offsets(BITS) };
         let shifts: [i32; 16] = core::array::from_fn(|i| (i * BITS % 8) as i32);
         let index = _mm512_loadu_si512(offsets.as_ptr().cast());
@@ -107,9 +100,8 @@ mod wide {
         }
     }
 
-    // Consecutive fields can share a byte, but fields of the same parity never
-    // overlap. For z within the accepted norm, each shifted 18/20-bit
-    // field fits in three bytes. Index 3 therefore selects a zero byte.
+    // Fields of the same parity never share a byte. An accepted z fits its
+    // shifted field in three bytes, so index 3 selects a zero byte.
     const fn indices(bits: usize, parity: usize) -> [u8; 64] {
         let mut pick = [3; 64];
         let mut lane = parity;
@@ -154,13 +146,11 @@ mod wide {
             return false;
         }
         assert_eq!(out.len(), if G == 261_888 { 128 } else { 192 });
-        // SAFETY: Features checked. Each 64-coefficient group fills 32 or 48 bytes.
         unsafe { high_bits::<G>(w, w1, out) };
         true
     }
 
-    // The two signed packs below interleave four sources within each
-    // 128-bit lane. Restore coefficient order and drop the padding bytes.
+    // The two signed packs below interleave four sources per 128-bit lane.
     const fn group_order(gamma2: i32) -> [u8; 64] {
         let size = if gamma2 == 261_888 { 2 } else { 3 };
         let mut order = [0; 64];

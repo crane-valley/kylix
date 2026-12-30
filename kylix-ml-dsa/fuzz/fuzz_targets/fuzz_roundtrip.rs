@@ -1,11 +1,3 @@
-//! Fuzz target for ML-DSA roundtrip (keygen -> sign -> verify).
-//!
-//! This fuzzer tests the complete flow:
-//! 1. KeyGen produces valid keys
-//! 2. Sign with those keys produces valid signatures
-//! 3. Verify accepts valid signatures
-//! 4. The entire flow is deterministic
-
 #![no_main]
 
 use arbitrary::Arbitrary;
@@ -22,14 +14,12 @@ struct RoundtripInput {
 }
 
 fuzz_target!(|input: RoundtripInput| {
-    // Limit message size to prevent excessive memory usage
     if input.message.len() > 10000 {
         return;
     }
 
     match input.variant % 3 {
         0 => {
-            // ML-DSA-44
             use kylix_ml_dsa::params::ml_dsa_44::*;
 
             let (sk, pk) = ml_dsa_keygen::<K, L, ETA>(&input.seed);
@@ -50,7 +40,6 @@ fuzz_target!(|input: RoundtripInput| {
                     "Roundtrip failed: valid signature rejected for ML-DSA-44"
                 );
 
-                // Full roundtrip determinism check
                 let (sk2, pk2) = ml_dsa_keygen::<K, L, ETA>(&input.seed);
                 let sig2 = ml_dsa_sign::<K, L, ETA, BETA, GAMMA1, GAMMA2, TAU, OMEGA, C_TILDE_BYTES>(
                     &sk2,
@@ -78,7 +67,6 @@ fuzz_target!(|input: RoundtripInput| {
             }
         }
         1 => {
-            // ML-DSA-65
             use kylix_ml_dsa::params::ml_dsa_65::*;
 
             let (sk, pk) = ml_dsa_keygen::<K, L, ETA>(&input.seed);
@@ -126,7 +114,6 @@ fuzz_target!(|input: RoundtripInput| {
             }
         }
         _ => {
-            // ML-DSA-87
             use kylix_ml_dsa::params::ml_dsa_87::*;
 
             let (sk, pk) = ml_dsa_keygen::<K, L, ETA>(&input.seed);
