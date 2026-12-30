@@ -25,7 +25,7 @@ kylix-core provides:
 ├── Reduction macros   → used by kylix-ml-kem (i16/q=3329), kylix-ml-dsa (i32/q=8380417)
 ├── NTT macros         → used by kylix-ml-kem, kylix-ml-dsa
 ├── SIMD dispatch      → used by kylix-ml-kem, kylix-ml-dsa
-└── Multi-lane Keccak  → used by kylix-slh-dsa
+└── Multi-lane Keccak  → used by kylix-ml-dsa, kylix-slh-dsa
 ```
 
 ## Workspace Layout
@@ -123,7 +123,7 @@ The generated function returns `bool` indicating whether SIMD was used. Scalar f
 Multi-lane Keccak also has AVX-512 backends, compiled with Rust 1.89 or newer,
 and AArch64 SHA-3 backends. AVX-512 is detected like AVX2.
 `kylix_core::lanes` also detects SHA-3 at run time with `std`. The SHA-3 code
-in ML-KEM and ML-DSA needs the `sha3` target feature at compile time.
+in ML-KEM needs the `sha3` target feature at compile time.
 
 ### Parallelism by Coefficient Width
 
@@ -198,11 +198,13 @@ Hashes that absorb secret material run on wipeable state:
   SHAKE sets (in SLH-DSA: PRF, PRF_msg and F) use the sponge in
   `kylix_core::hash`. Its Keccak state is its only storage and is wiped after
   finalization and on drop
-  (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). Batched SLH-DSA PRF,
-  F and FORS H calls use `kylix_core::lanes::State` instead, which is also
-  wiped on drop (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). Other
-  hashes over public inputs (for example matrix expansion, and SLH-DSA H in
-  XMSS trees, T_l and H_msg) stay on the `sha3` and `sha2` crates.
+  (`docs/adr/0001-wipe-secret-absorbing-hash-state.md`). With `simd`,
+  ML-DSA matrix, secret and mask expansion and its word-aligned SHAKE256
+  hashes, and batched SLH-DSA PRF, F and FORS H calls use
+  `kylix_core::lanes::State` instead, which is also wiped on drop
+  (`docs/adr/0005-share-one-multi-lane-keccak-engine.md`). Other hashes over
+  public inputs (for example SLH-DSA H in XMSS trees, T_l and H_msg) stay on
+  the `shake`, `sha3` and `sha2` crates.
 - In the SLH-DSA SHA2 sets, PRF (SK.seed) and the HMAC PRF_msg (SK.prf) run on
   in-crate SHA-256/SHA-512 hashers whose state and buffer are wiped after
   finalization and on drop, and whose compression wipes its message schedule
