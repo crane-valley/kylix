@@ -119,7 +119,7 @@ pub fn ml_kem_encaps<
     let checked = CheckedEk::<K>::new(ek)?;
     let mut shared_secret = Zeroizing::new([0u8; 32]);
     let mut c = vec![0u8; 32 * (K * DU + DV)];
-    checked.encaps_into::<ETA1, ETA2, DU, DV>(m, &mut c, &mut shared_secret);
+    checked.encaps_into::<ETA1, ETA2, DU, DV>(m, CiphertextMut::split(&mut c), &mut shared_secret);
     Ok((c, *shared_secret))
 }
 
@@ -152,7 +152,7 @@ impl<'a, const K: usize> CheckedEk<'a, K> {
     >(
         &self,
         m: &[u8; 32],
-        c: &mut [u8],
+        c: CiphertextMut<'_, K, DU, DV>,
         shared_secret: &mut [u8; 32],
     ) {
         let ek = self.bytes;
@@ -202,16 +202,16 @@ fn encaps_core<
     matrix: Option<&Matrix<K>>,
     h: &[u8; 32],
     m: &[u8; 32],
-    c: &mut [u8],
+    c: CiphertextMut<'_, K, DU, DV>,
     shared_secret: &mut [u8; 32],
 ) {
     // 2. (K, r) = G(m || h)
     let mut g_output = Zeroizing::new([0u8; 64]);
     let (k, r) = hash_g(m, h, &mut g_output);
-    shared_secret.copy_from_slice(k);
 
     // 3. c = K-PKE.Encrypt(ek, m, r)
-    encrypt::<K, ETA1, ETA2, DU, DV>(ek, matrix, m, r, CiphertextMut::split(c));
+    encrypt::<K, ETA1, ETA2, DU, DV>(ek, matrix, m, r, c);
+    shared_secret.copy_from_slice(k);
 }
 
 /// ML-KEM Decapsulation (FIPS 203 Algorithm 18).

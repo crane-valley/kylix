@@ -2,6 +2,7 @@
 
 use super::{check_ciphertext, decaps_core, encaps_core, CheckedEk, DecapsulationKeyParts, Matrix};
 use crate::hash::{hash_h, hash_j};
+use crate::k_pke::CiphertextMut;
 use crate::matrix::sample_matrix;
 use kylix_core::{Error, Result};
 use zeroize::Zeroizing;
@@ -32,7 +33,7 @@ impl<'a, const K: usize> PreparedEk<'a, K> {
     >(
         &self,
         m: &[u8; 32],
-        c: &mut [u8],
+        c: CiphertextMut<'_, K, DU, DV>,
         shared_secret: &mut [u8; 32],
     ) {
         // FIPS 203 §3.3 explicitly permits retaining A, but does not list H(ek).

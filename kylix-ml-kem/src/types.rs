@@ -106,6 +106,7 @@ macro_rules! define_ml_kem_variant {
         ct_size: $ct_size:expr,
         ss_size: $ss_size:expr
     ) => {
+        use crate::k_pke::CiphertextMut;
         use crate::kem::prepared::{PreparedDk, PreparedEk};
         use crate::kem::{ml_kem_decaps_into, ml_kem_keygen_into, CheckedEk};
         use kylix_core::{Kem, Result};
@@ -198,13 +199,14 @@ macro_rules! define_ml_kem_variant {
         #[inline(never)]
         fn encapsulate(
             rng: &mut impl CryptoRng,
-            operation: impl FnOnce(&[u8; 32], &mut [u8; CIPHERTEXT_SIZE], &mut [u8; 32]),
+            operation: impl FnOnce(&[u8; 32], CiphertextMut<'_, K, DU, DV>, &mut [u8; 32]),
         ) -> (Ciphertext, SharedSecret) {
+            let mut ct = Ciphertext { bytes: [0u8; CIPHERTEXT_SIZE] };
+            let destination = CiphertextMut::split(&mut ct.bytes);
             let mut m = Zeroizing::new([0u8; 32]);
             rng.fill_bytes(m.as_mut());
-            let mut ct = Ciphertext { bytes: [0u8; CIPHERTEXT_SIZE] };
             let mut ss = Zeroizing::new([0u8; SHARED_SECRET_SIZE]);
-            operation(&m, &mut ct.bytes, &mut ss);
+            operation(&m, destination, &mut ss);
             (ct, SharedSecret { bytes: *ss })
         }
 

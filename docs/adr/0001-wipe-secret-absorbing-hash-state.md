@@ -188,9 +188,11 @@ digest 0.11.2 and 0.11.3, sha2 0.11.0, hmac 0.13.0, block-buffer 0.11.0 and
   polynomials, the message encoding and decoding, secret key polynomial
   decoding, matrix-vector products, inner products, m' from K-PKE.Decrypt,
   and the shared secret. Typed decapsulation writes into `SharedSecret`.
-  Encapsulation copies the result from a wipeable local into the returned
-  `SharedSecret` to avoid moving the entire output tuple out of an unwiped
-  temporary. Both halves of G are borrowed from one wipeable buffer.
+  Typed encapsulation copies the secret into the returned `SharedSecret`
+  and wipes the local source on drop. Returning the pair from an infallible
+  out-of-line helper avoided an extra copy of the entire tuple in the
+  inspected MSVC release build. This depends on code generation.
+  Both halves of G are borrowed from one wipeable buffer.
   By-value residue that remains:
   - the public API boundary: `kem::ml_kem_encaps` and `kem::ml_kem_decaps`
     return the shared secret as a plain `[u8; 32]` (documented as the caller's
