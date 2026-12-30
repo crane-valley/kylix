@@ -26,7 +26,7 @@ macro_rules! on_widest_engine {
         } else if let Some($engine) = Engine::<4>::detect() {
             $body;
             true
-        } else if let Some($engine) = Engine::<2>::detect() {
+        } else if let Some($engine) = Engine::<2>::detect().filter(|engine| engine.is_extended()) {
             $body;
             true
         } else {

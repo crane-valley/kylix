@@ -19,7 +19,10 @@ fn backends() -> Vec<(&'static str, bool)> {
 fn backends() -> Vec<(&'static str, bool)> {
     vec![
         ("NEON arithmetic", has_neon()),
-        ("SHA-3 Keccak, 2 lanes", Engine::<2>::detect().is_some()),
+        (
+            "SHA-3 Keccak, 2 lanes",
+            Engine::<2>::detect().is_some_and(Engine::is_extended),
+        ),
         ("SHA-3 at compile time", cfg!(target_feature = "sha3")),
     ]
 }

@@ -43,10 +43,10 @@ Chosen option: 3, the module `kylix_core::lanes`.
 
 - `State<L>` holds `L` states word by word, together with the scratch the
   rounds use, and wipes both on drop.
-- `Engine<L>` is a zero-size token. `Engine::detect` is its only constructor
-  and returns one only if the CPU supports that width, so
-  `Engine::permute(&mut State<L>)` is a safe function. All `unsafe` code stays
-  inside this one module.
+- `Engine<L>` is a token. `Engine::detect` is its only constructor and returns
+  one only if the CPU supports that width, so `Engine::permute(&mut State<L>)`
+  is a safe function. The `unsafe` code for the permutation stays inside this
+  one module.
 - The round function is written once, generic over a private trait of lane-wise
   word operations. Each backend supplies the operations and one
   `#[target_feature]` instance.
@@ -56,11 +56,43 @@ Backends:
 | `L` | Backend | Selected when |
 |-----|---------|---------------|
 | 8 | AVX-512F | detected, and compiled with Rust 1.89 or newer |
+| 4 | AVX-512VL (extended) | detected together with AVX2 and AVX-512F, and compiled with Rust 1.89 or newer |
 | 4 | AVX2 | detected |
-| 2 | NEON with the SHA-3 extension | detected |
-| - | none | `detect` returns `None`; callers use `kylix_core::hash` |
+| 2 | NEON with the SHA-3 extension (extended) | target feature `neon`, and SHA-3 detected |
+| 2 | NEON | target feature `neon` |
+| 1 | BMI1 and BMI2 | detected |
+| - | none | `detect` returns `None`; callers use a one-input sponge |
 
 Detection happens at run time with `std` and at compile time without it.
+`Engine::is_extended` tells a caller which of the two backends it got, because
+the plain ones do not always pay off.
+
+The 24 rounds run in one of two forms over the same round function. With 16
+registers (AVX2, and the general registers for BMI) every round writes its
+output to the scratch in `State`. With 32 vector registers (AVX-512 and NEON)
+the state stays in locals and the scratch is not used. With the first form
+everywhere, CI measured ML-DSA verification 5 to 6% slower on its x86-64 Linux
+runner and 11 to 15% slower on macOS arm64, because every round stored all 25
+words. The private bodies had been inlined into their callers, where the
+compiler kept most of the state in registers.
+
+`Engine::permute_while` takes a closure that reads or absorbs a block and
+decides whether to permute again. On x86-64 it is compiled into the loop of the
+backend, so the compiler may keep words in registers from one block to the next.
+On AArch64 the permutation is a function of its own: with the closure in the
+loop, CI measured ML-DSA key generation and verification 3 to 6% slower than
+the private body on an Apple M1, and within 2% of it without.
+`Engine::permute` is the same loop with one iteration. A closure that writes to
+the state has to be inlined on x86-64 unless the function that defines it has
+the vector features of the engine. Out of line it is compiled without AVX, and
+the 16-byte halves that it stores stall the wider loads of the next permutation.
+Such callers mark it `#[inline(always)]`.
+
+On AVX2 and AVX-512 both forms keep one vector-aligned local that they never
+read. Without it LLVM gives vector spills 16-byte slots, and on AVX2 one
+permutation took 358, 408 or 440 ns depending on where the thread's stack
+happened to start. The private bodies avoided this by accident, because they
+held arrays of vectors.
 
 A shared sponge (option 2) does not fit ML-KEM, which mixes hashes with
 different rates, padding and output lengths in one batch
@@ -108,7 +140,10 @@ wait for a free lane in a second `State`, so no secret that a signature does
 not publish passes through a buffer without wiping.
 
 The residual named in ADR 0001 also applies here: registers and stack spills
-inside the permutation are not wiped.
+inside the permutation are not wiped. With 32 registers this covers the
+working copy of the state, of which optimized AVX-512 code spills a few words
+per round. Wiping those copies would mean storing them first, which is the
+cost that the second form avoids.
 
 ### Measurements
 
@@ -141,11 +176,41 @@ run shared the machine with other work.
 The AVX-512 and AArch64 SHA-3 backends were not timed, because no such CPU was
 available.
 
-### ML-DSA and ML-KEM
+These figures predate the aligned local described above. It cut the time of the
+f sets again, to 0.84 to 0.91 of the figures in the table (three processes).
 
-Both families move to the engine in follow-up changes, ML-DSA first. Each
-change measures the family before and after. A specialized body that is faster
-than the shared one stays, and this record then names it with the numbers.
+### ML-DSA
+
+ExpandA, ExpandS and ExpandMask run on `L = 8`, 4 or 2. Transposing the output
+and rejection sampling stay in `kylix-ml-dsa/src/simd/xof.rs`. The public key,
+challenge and mask seed hashes run on `L = 1`, or on four equal lanes with
+AVX-512VL, whose 32 registers hold a whole state. This removed two permutation
+bodies and one round-constant table.
+
+One `State` serves all batches of an operation and is wiped at its end. Wiping
+one per batch made ML-DSA-65 verification slower.
+
+Same machine and method as above, medians of one run. The ratio is the range of
+five processes:
+
+| Parameter set | Key generation | Signing | Verification |
+|---------------|----------------|---------|--------------|
+| ML-DSA-44 | 16.63 to 16.53 us (0.99 to 1.00) | 56.7 to 55.9 us (0.99) | 16.16 to 15.87 us (0.98 to 1.00) |
+| ML-DSA-65 | 29.27 to 29.09 us (0.99 to 1.01) | 77.4 to 76.6 us (0.99 to 1.00) | 26.70 to 26.47 us (0.99 to 1.00) |
+| ML-DSA-87 | 45.73 to 45.68 us (1.00 to 1.01) | 100.9 to 100.3 us (0.99 to 1.00) | 42.60 to 42.35 us (0.99 to 1.02) |
+
+The control was between 0.996 and 1.002. On `L = 1` the generic round took 0.94
+of the time of the in-place body it replaced (medians 184 and 197 ns).
+The AVX-512VL path was not timed.
+
+On AArch64 the SHA-3 instructions are now also used when only run-time
+detection finds them. Before, ML-DSA needed them at compile time.
+
+### ML-KEM
+
+ML-KEM moves to the engine in a follow-up change that measures the family
+before and after. A specialized body that is faster than the shared one stays,
+and this record then names it with the numbers.
 
 ### Option 1: another private backend
 
@@ -170,13 +235,16 @@ than the shared one stays, and this record then names it with the numbers.
 
 - `kylix-slh-dsa` gains a default `simd` feature, and the `simd` feature of
   `kylix-pqc` now forwards to it. Without the feature no backend is compiled
-  and every hash takes the scalar path.
-- A unit test compares every width the CPU offers with the `keccak` crate. The
-  ACVP, OpenSSL, fixture and hash-suite tests run against whichever width
-  `detect` picks, so the 8-lane and 2-lane paths are covered only on hosts that
-  have them.
+  and every hash takes the scalar path. The `simd` feature of `kylix-ml-dsa`
+  now enables the one of `kylix-core`.
+- A unit test compares every backend the CPU offers with the `keccak` crate,
+  including the plain one where the extended one would be selected. The ACVP,
+  OpenSSL, fixture and hash-suite tests run against whichever width `detect`
+  picks, so the 8-lane and 2-lane paths are covered only on hosts that have
+  them.
 - AArch64 CPUs with NEON but without the SHA-3 extension use the scalar path in
-  SLH-DSA. Two-lane Keccak without the extension needs several instructions for
-  each rotation, and no such CPU was available to show a gain.
+  SLH-DSA. Two-lane Keccak without the extension needs two instructions for
+  each rotation, and no such CPU was available to show a gain. ML-DSA uses the
+  plain NEON backend there, as it did before.
 - `rustversion` becomes an optional dependency of `kylix-core` on x86-64. The
   other two families already used it.
