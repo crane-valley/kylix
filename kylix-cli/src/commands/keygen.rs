@@ -1,8 +1,8 @@
 use anyhow::{Context, Result};
-use kylix_pqc::keys::PrivateKey;
+use kylix_pqc::keys::{Algorithm, PrivateKey};
 use zeroize::Zeroizing;
 
-use crate::cli::{Algorithm, OutputFormat};
+use crate::cli::OutputFormat;
 use crate::io::{encode_output, PendingFile};
 
 pub(crate) fn cmd_keygen(
@@ -15,7 +15,7 @@ pub(crate) fn cmd_keygen(
         eprintln!("Generating {} key pair...", algo);
     }
 
-    let key = PrivateKey::generate(algo.library(), &mut rand::rng())
+    let key = PrivateKey::generate(algo, &mut rand::rng())
         .map_err(|err| anyhow::anyhow!("Key generation failed: {err}"))?;
     let pk_size = key.public_key().as_bytes().len();
     let sk_size = key.as_bytes().len();

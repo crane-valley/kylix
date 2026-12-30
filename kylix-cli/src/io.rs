@@ -1,5 +1,6 @@
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
+use kylix_pqc::keys::{Algorithm, Family};
 use rand::rngs::SysRng;
 use rand::TryRng;
 use std::fs::{self, File, OpenOptions};
@@ -42,6 +43,16 @@ pub(crate) fn stream_message(
             Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
             Err(err) => return Err(err),
         }
+    }
+}
+
+pub(crate) const CIPHERTEXT_LABEL: &str = "ML-KEM CIPHERTEXT";
+
+pub(crate) fn signature_label(algorithm: Algorithm) -> &'static str {
+    if algorithm.family() == Family::SlhDsa {
+        "SLH-DSA SIGNATURE"
+    } else {
+        "ML-DSA SIGNATURE"
     }
 }
 

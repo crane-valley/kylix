@@ -15,7 +15,7 @@ kylix-pqc = { git = "https://github.com/crane-valley/kylix", rev = "50bcd5d740dd
 
 kylix-bench = { path = "kylix-bench", version = "0.5.3" }
 
-clap = { version = "4.5", features = ["derive"] }
+clap = { version = "4.5", features = ["derive", "string"] }
 clap_complete = "4.5"
 hex = "0.4"
 same-file = "1.0.6"

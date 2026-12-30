@@ -1,29 +1,18 @@
 use anyhow::{anyhow, bail, Result};
-use kylix_pqc::keys::{self, PrivateKey, PublicKey};
+use kylix_pqc::keys::{self, Algorithm, Family, PrivateKey, PublicKey};
 use std::io::{self, Write};
 use zeroize::Zeroizing;
 
-use crate::cli::{Algorithm, OutputFormat, KEY_ENCODING_HINT};
+use crate::cli::{argument_name, supported_algorithms, OutputFormat};
 use crate::io::{decode_input, require_pem_label, HexHint, InputFormat};
 
 const PUBLIC_KEY_HEADER: &str = "-----BEGIN PUBLIC KEY-----";
 const PRIVATE_KEY_HEADER: &str = "-----BEGIN PRIVATE KEY-----";
+const KEY_ENCODING_HINT: &str =
+    "If the encoding of the key file was not detected correctly, set --key-format.";
 
 const NIST_KEY_OID_PREFIX: [u8; 9] = [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04];
 const NIST_KEY_OID_SEARCH_LEN: usize = 24;
-
-const ENCAPSULATION_KEY_LABELS: [&str; 2] = ["PUBLIC KEY", Algorithm::MlKem768.info().pub_label];
-const DECAPSULATION_KEY_LABELS: [&str; 2] = ["PRIVATE KEY", Algorithm::MlKem768.info().sec_label];
-const VERIFICATION_KEY_LABELS: [&str; 3] = [
-    "PUBLIC KEY",
-    Algorithm::MlDsa65.info().pub_label,
-    Algorithm::SlhDsaShake128s.info().pub_label,
-];
-const SIGNING_KEY_LABELS: [&str; 3] = [
-    "PRIVATE KEY",
-    Algorithm::MlDsa65.info().sec_label,
-    Algorithm::SlhDsaShake128s.info().sec_label,
-];
 
 #[derive(Clone, Copy)]
 pub(crate) enum KeyRole {
@@ -46,16 +35,45 @@ impl KeyRole {
         matches!(self, KeyRole::Decapsulation | KeyRole::Signing)
     }
 
-    fn is_kem(self) -> bool {
-        matches!(self, KeyRole::Encapsulation | KeyRole::Decapsulation)
+    fn old_pem_labels(self) -> &'static [(Family, &'static str)] {
+        match self {
+            KeyRole::Encapsulation => &[(Family::MlKem, "ML-KEM PUBLIC KEY")],
+            KeyRole::Decapsulation => &[(Family::MlKem, "ML-KEM SECRET KEY")],
+            KeyRole::Verification => &[
+                (Family::MlDsa, "ML-DSA PUBLIC KEY"),
+                (Family::SlhDsa, "SLH-DSA PUBLIC KEY"),
+            ],
+            KeyRole::Signing => &[
+                (Family::MlDsa, "ML-DSA SECRET KEY"),
+                (Family::SlhDsa, "SLH-DSA SECRET KEY"),
+            ],
+        }
     }
 
-    fn pem_labels(self) -> &'static [&'static str] {
-        match self {
-            KeyRole::Encapsulation => &ENCAPSULATION_KEY_LABELS,
-            KeyRole::Decapsulation => &DECAPSULATION_KEY_LABELS,
-            KeyRole::Verification => &VERIFICATION_KEY_LABELS,
-            KeyRole::Signing => &SIGNING_KEY_LABELS,
+    fn old_pem_label(self, algorithm: Algorithm) -> Option<&'static str> {
+        self.old_pem_labels()
+            .iter()
+            .find(|(family, _)| *family == algorithm.family())
+            .map(|(_, label)| *label)
+    }
+
+    fn accepts(self, algorithm: Algorithm) -> bool {
+        self.old_pem_label(algorithm).is_some()
+    }
+
+    fn standard_pem_label(self) -> &'static str {
+        if self.is_private() {
+            "PRIVATE KEY"
+        } else {
+            "PUBLIC KEY"
+        }
+    }
+
+    fn key_size(self, algorithm: Algorithm) -> usize {
+        if self.is_private() {
+            algorithm.private_key_size()
+        } else {
+            algorithm.public_key_size()
         }
     }
 
@@ -100,7 +118,9 @@ pub(crate) fn read_key(
         return standard_key(StandardKey::Pem(text), role, algo);
     }
 
-    let decoded = decode_input(text, role.name(), input, role.pem_labels())?;
+    let mut labels = vec![role.standard_pem_label()];
+    labels.extend(role.old_pem_labels().iter().map(|(_, label)| label));
+    let decoded = decode_input(text, role.name(), input, &labels)?;
     let bytes = Zeroizing::new(decoded.bytes);
     if decoded.pem_label.is_none() && is_standard_der(&bytes) {
         return standard_key(StandardKey::Der(&bytes), role, algo);
@@ -139,7 +159,7 @@ enum StandardKey<'a> {
 }
 
 impl StandardKey<'_> {
-    fn parse(self, private: bool) -> Result<(keys::Algorithm, Zeroizing<Vec<u8>>), keys::Error> {
+    fn parse(self, private: bool) -> Result<(Algorithm, Zeroizing<Vec<u8>>), keys::Error> {
         if private {
             let key = match self {
                 Self::Pem(pem) => PrivateKey::from_pem(pem)?,
@@ -185,7 +205,7 @@ fn unknown_algorithm(what: &str) -> anyhow::Error {
     )
 }
 
-fn unsupported(what: &str, found: keys::Algorithm) -> anyhow::Error {
+fn unsupported(what: &str, found: Algorithm) -> anyhow::Error {
     anyhow!(
         "The {what} is an {found} key, which kylix does not support. \
          Run `kylix info` for the supported algorithms."
@@ -194,15 +214,16 @@ fn unsupported(what: &str, found: keys::Algorithm) -> anyhow::Error {
 
 fn standard_key(input: StandardKey, role: KeyRole, algo: Option<Algorithm>) -> Result<Key> {
     let what = role.name();
-    let (found, bytes) = input
+    let (algorithm, bytes) = input
         .parse(role.is_private())
         .map_err(|err| input.error(err, role))?;
-    let algorithm = Algorithm::from_library(found).ok_or_else(|| unsupported(what, found))?;
-    if algorithm.is_kem() != role.is_kem() {
-        let needed = if role.is_kem() {
-            "ML-KEM"
-        } else {
-            "ML-DSA or SLH-DSA"
+    if !supported_algorithms().any(|supported| supported == algorithm) {
+        return Err(unsupported(what, algorithm));
+    }
+    if !role.accepts(algorithm) {
+        let needed = match role {
+            KeyRole::Encapsulation | KeyRole::Decapsulation => "ML-KEM",
+            KeyRole::Verification | KeyRole::Signing => "ML-DSA or SLH-DSA",
         };
         bail!("The {what} is an {algorithm} key, but this command needs an {needed} key.");
     }
@@ -225,38 +246,61 @@ fn old_key(
     role: KeyRole,
     algo: Option<Algorithm>,
 ) -> Result<Key> {
-    let size = bytes.len();
-    let algorithm = match (algo, role) {
-        (Some(algo), _) => {
-            let expected = if role.is_private() {
-                algo.info().sec_key_size
-            } else {
-                algo.info().pub_key_size
-            };
-            if size == expected {
-                Ok(algo)
-            } else {
-                Err(anyhow!(
-                    "Key size {size} bytes does not match algorithm {algo} \
-                     (expected {expected} bytes). {KEY_ENCODING_HINT}"
-                ))
-            }
-        }
-        (None, KeyRole::Encapsulation) => Algorithm::detect_kem_from_pub_key(size),
-        (None, KeyRole::Decapsulation) => Algorithm::detect_kem_from_sec_key(size),
-        (None, KeyRole::Verification) => Algorithm::detect_dsa_from_verification_key(size),
-        (None, KeyRole::Signing) => Algorithm::detect_dsa_from_signing_key(size),
+    let algorithm = match algo {
+        Some(algo) => check_size(bytes.len(), role, algo),
+        None => find_by_size(bytes.len(), role),
     }
     .map_err(|err| hex_hint.explain(err))?;
-    let expected_label = if role.is_private() {
-        algorithm.info().sec_label
-    } else {
-        algorithm.info().pub_label
-    };
+    let expected_label = role
+        .old_pem_label(algorithm)
+        .ok_or_else(|| unsupported(role.name(), algorithm))?;
     require_pem_label(role.name(), pem_label, expected_label)?;
     Ok(Key {
         algorithm,
         bytes,
         old_format: true,
     })
+}
+
+fn check_size(size: usize, role: KeyRole, algorithm: Algorithm) -> Result<Algorithm> {
+    let expected = role.key_size(algorithm);
+    if size != expected {
+        bail!(
+            "Key size {size} bytes does not match algorithm {algorithm} \
+             (expected {expected} bytes). {KEY_ENCODING_HINT}"
+        );
+    }
+    Ok(algorithm)
+}
+
+fn find_by_size(size: usize, role: KeyRole) -> Result<Algorithm> {
+    let accepted = || supported_algorithms().filter(|algorithm| role.accepts(*algorithm));
+    let matches: Vec<_> = accepted()
+        .filter(|algorithm| role.key_size(*algorithm) == size)
+        .collect();
+    match matches[..] {
+        [algorithm] => Ok(algorithm),
+        [] => {
+            let mut sizes: Vec<_> = accepted()
+                .map(|algorithm| role.key_size(algorithm).to_string())
+                .collect();
+            sizes.dedup();
+            bail!(
+                "Unknown {} size: {size} bytes. Expected one of {}. {KEY_ENCODING_HINT}",
+                role.name(),
+                sizes.join(", ")
+            )
+        }
+        _ => {
+            let options: Vec<_> = matches
+                .iter()
+                .map(|algorithm| format!("--algo {}", argument_name(*algorithm)))
+                .collect();
+            bail!(
+                "SLH-DSA key detected ({size} bytes) but small vs fast variant is ambiguous. \
+                 Pass the algorithm the key was generated for: {} (only SHAKE sets are supported).",
+                options.join(" or ")
+            )
+        }
+    }
 }

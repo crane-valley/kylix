@@ -5,10 +5,10 @@ use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 use zeroize::Zeroizing;
 
-use crate::cli::{Algorithm, OutputFormat};
+use crate::cli::OutputFormat;
 use crate::io::{
     encode_output, ensure_distinct_from_secret_file, shared_secret_sink, write_secret_to_stderr,
-    ArtifactOutput, KemCommand, ReservedSecretFile,
+    ArtifactOutput, KemCommand, ReservedSecretFile, CIPHERTEXT_LABEL,
 };
 use crate::key::{print_old_format_notice, read_key, KeyRole};
 
@@ -53,15 +53,19 @@ pub(crate) fn cmd_encaps(
         .map(|sf_path| ReservedSecretFile::create(sf_path))
         .transpose()?;
 
-    let (ct_bytes, ss_bytes_raw): (Vec<u8>, Vec<u8>) = match algo {
-        Algorithm::MlKem512 => kem_encaps!(ml_kem::ml_kem_512, ml_kem::MlKem512, pk_bytes),
-        Algorithm::MlKem768 => kem_encaps!(ml_kem::ml_kem_768, ml_kem::MlKem768, pk_bytes),
-        Algorithm::MlKem1024 => kem_encaps!(ml_kem::ml_kem_1024, ml_kem::MlKem1024, pk_bytes),
-        _ => unreachable!(),
-    };
-    let ss_bytes = Zeroizing::new(ss_bytes_raw);
+    macro_rules! encaps {
+        ($module:ident, $scheme:ident) => {{
+            let ek = ml_kem::$module::EncapsulationKey::from_bytes(&pk_bytes)
+                .map_err(|e| anyhow::anyhow!("Invalid public key: {:?}", e))?;
+            let (ct, ss) = ml_kem::$scheme::encaps(&ek, &mut rand::rng())
+                .map_err(|e| anyhow::anyhow!("Encapsulation failed: {:?}", e))?;
+            (ct.as_bytes().to_vec(), Zeroizing::new(ss.as_ref().to_vec()))
+        }};
+    }
 
-    let ct_encoded = encode_output(&ct_bytes, out_format, algo.output_label());
+    let (ct_bytes, ss_bytes) = dispatch_kem!(algo, encaps);
+
+    let ct_encoded = encode_output(&ct_bytes, out_format, CIPHERTEXT_LABEL);
 
     let ss_len = ss_bytes.len();
     let ss_encoded = encode_output(&ss_bytes, out_format, "SHARED SECRET");

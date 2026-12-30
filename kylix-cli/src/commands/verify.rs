@@ -1,11 +1,12 @@
 use anyhow::{bail, Context, Result};
+use kylix_pqc::keys::Algorithm;
 use kylix_pqc::ml_dsa::{self, Signer};
 use kylix_pqc::slh_dsa;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::cli::{Algorithm, OutputFormat};
-use crate::io::{decode_input, stream_message, InputFormat};
+use crate::cli::OutputFormat;
+use crate::io::{decode_input, signature_label, stream_message, InputFormat};
 use crate::key::{print_old_format_notice, read_key, KeyRole};
 
 pub(crate) fn cmd_verify(
@@ -32,7 +33,7 @@ pub(crate) fn cmd_verify(
         &sig_data,
         "signature",
         InputFormat::artifact(format),
-        &[algo.output_label()],
+        &[signature_label(algo)],
     )?;
     let sig_bytes = signature.bytes;
 
@@ -41,7 +42,7 @@ pub(crate) fn cmd_verify(
     }
 
     macro_rules! verify_ml_dsa {
-        ($module:ident) => {{
+        ($module:ident, $scheme:ident) => {{
             let pk = ml_dsa::$module::VerificationKey::from_bytes(&pk_bytes)
                 .map_err(|e| anyhow::anyhow!("Invalid verification key: {:?}", e))?;
             let sig = ml_dsa::$module::Signature::from_bytes(&sig_bytes)
@@ -67,7 +68,7 @@ pub(crate) fn cmd_verify(
                      made with and that the signature file is complete.",
                     sig_bytes.len(),
                     algo,
-                    algo.info().output_size
+                    slh_dsa::$scheme::SIGNATURE_SIZE
                 ))
             })?;
             let message = fs::read(input).context("Failed to read input file")?;

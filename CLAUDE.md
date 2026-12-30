@@ -58,12 +58,12 @@ keygen, encaps, decaps, sign, verify, info, completions, bench (feature-gated)
 
 ### Module Structure
 
-- cli.rs: clap derive-based argument parsing + CLI types/enums (dispatch is in main.rs)
+- cli.rs: clap derive-based argument parsing + the table of supported parameter sets (dispatch is in main.rs)
 - commands/: files for most subcommands (bench is in bench.rs, feature-gated)
 - key.rs: reads standard and old key files
 - io.rs: hex/base64/PEM encode/decode with zeroization, atomic output files
 - io/windows_secret.rs: the only `unsafe` (Windows owner-only file creation)
-- macros.rs: algorithm dispatch, with a shared ML-DSA and SLH-DSA selection for signing and verification
+- macros.rs: the only mapping from `kylix_pqc::keys::Algorithm` to the typed modules, one macro for ML-KEM and one for signatures
 
 ### Benchmarking (kylix-bench crate)
 

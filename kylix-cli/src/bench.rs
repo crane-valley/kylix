@@ -5,10 +5,11 @@ mod report;
 use anyhow::{Context, Result};
 use clap::ValueEnum;
 use kylix_bench::BenchmarkReport;
+use kylix_pqc::keys::{Algorithm, Family};
 use std::fs;
 use std::path::PathBuf;
 
-use crate::cli::Algorithm;
+use crate::cli::supported_algorithms;
 use external::{detect_external_tools, run_external_benchmarks, ExternalBenchResult};
 use in_process::bench_algorithm;
 use report::format_comparison_table;
@@ -70,14 +71,9 @@ pub fn cmd_bench(
     let algorithms = if let Some(a) = algo {
         vec![a]
     } else {
-        vec![
-            Algorithm::MlKem512,
-            Algorithm::MlKem768,
-            Algorithm::MlKem1024,
-            Algorithm::MlDsa44,
-            Algorithm::MlDsa65,
-            Algorithm::MlDsa87,
-        ]
+        supported_algorithms()
+            .filter(|algorithm| algorithm.family() != Family::SlhDsa)
+            .collect()
     };
 
     for algo in &algorithms {
@@ -85,13 +81,13 @@ pub fn cmd_bench(
             eprintln!("Benchmarking {}...", algo);
         }
 
-        for result in bench_algorithm(*algo, iterations) {
+        for result in bench_algorithm(*algo, iterations)? {
             report.add_result(result);
         }
 
         if compare && !external_tools.is_empty() {
             let algo_name = format!("{}", algo);
-            let is_kem = algo.is_kem();
+            let is_kem = algo.family() == Family::MlKem;
 
             if verbose {
                 eprintln!("  Running external tool benchmarks...");

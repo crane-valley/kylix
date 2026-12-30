@@ -82,10 +82,7 @@ fn main() -> Result<()> {
             cli.verbose,
         ),
 
-        Commands::Info => {
-            cmd_info();
-            Ok(())
-        }
+        Commands::Info => cmd_info(),
 
         Commands::Completions { shell } => {
             cmd_completions(shell);

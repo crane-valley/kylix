@@ -1,70 +1,82 @@
-use crate::cli::Algorithm;
+use anyhow::Result;
+use kylix_pqc::keys::Family;
+use kylix_pqc::ml_dsa::{self, Signer};
+use kylix_pqc::ml_kem::{self, Kem};
+use kylix_pqc::slh_dsa;
 
-pub(crate) fn cmd_info() {
+use crate::cli::{argument_name, ParameterSet, PARAMETER_SETS};
+
+macro_rules! ciphertext_size {
+    ($module:ident, $scheme:ident) => {
+        ml_kem::$scheme::CIPHERTEXT_SIZE
+    };
+}
+
+macro_rules! ml_dsa_signature_size {
+    ($module:ident, $scheme:ident) => {
+        ml_dsa::$scheme::SIGNATURE_SIZE
+    };
+}
+
+macro_rules! slh_dsa_signature_size {
+    ($module:ident, $scheme:ident) => {
+        slh_dsa::$scheme::SIGNATURE_SIZE
+    };
+}
+
+fn print_family(family: Family, title: &str, name_width: usize) -> Result<()> {
+    println!("  {title}");
+    for ParameterSet {
+        algorithm,
+        level,
+        detail,
+    } in PARAMETER_SETS
+        .iter()
+        .filter(|set| set.algorithm.family() == family)
+    {
+        let (output, output_size) = if family == Family::MlKem {
+            ("CT", dispatch_kem!(*algorithm, ciphertext_size))
+        } else {
+            (
+                "SIG",
+                dispatch_signature!(*algorithm, ml_dsa_signature_size, slh_dsa_signature_size),
+            )
+        };
+        println!(
+            "    {:<name_width$} Security Level {level} ({detail})  PK: {}B  SK: {}B  {output}: {output_size}B",
+            argument_name(*algorithm),
+            algorithm.public_key_size(),
+            algorithm.private_key_size(),
+        );
+    }
+    println!();
+    Ok(())
+}
+
+pub(crate) fn cmd_info() -> Result<()> {
     println!("Kylix - Post-Quantum Cryptography Library");
     println!();
     println!("Supported algorithms:");
     println!();
-
-    println!("  ML-KEM (FIPS 203) - Key Encapsulation Mechanism");
-    for (algo, level) in [
-        (Algorithm::MlKem512, "Security Level 1 (128-bit)"),
-        (Algorithm::MlKem768, "Security Level 3 (192-bit)"),
-        (Algorithm::MlKem1024, "Security Level 5 (256-bit)"),
-    ] {
-        let info = algo.info();
-        println!(
-            "    {:<12} {}  PK: {}B  SK: {}B  CT: {}B",
-            format!("{}", algo).to_lowercase(),
-            level,
-            info.pub_key_size,
-            info.sec_key_size,
-            info.output_size
-        );
-    }
-    println!();
-
-    println!("  ML-DSA (FIPS 204) - Digital Signature Algorithm");
-    for (algo, level) in [
-        (Algorithm::MlDsa44, "Security Level 2 (128-bit)"),
-        (Algorithm::MlDsa65, "Security Level 3 (192-bit)"),
-        (Algorithm::MlDsa87, "Security Level 5 (256-bit)"),
-    ] {
-        let info = algo.info();
-        println!(
-            "    {:<12} {}  PK: {}B  SK: {}B  SIG: {}B",
-            format!("{}", algo).to_lowercase(),
-            level,
-            info.pub_key_size,
-            info.sec_key_size,
-            info.output_size
-        );
-    }
-    println!();
-
-    println!("  SLH-DSA (FIPS 205) - Stateless Hash-Based Digital Signature Algorithm");
-    for (algo, level) in [
-        (Algorithm::SlhDsaShake128s, "Security Level 1 (small)"),
-        (Algorithm::SlhDsaShake128f, "Security Level 1 (fast)"),
-        (Algorithm::SlhDsaShake192s, "Security Level 3 (small)"),
-        (Algorithm::SlhDsaShake192f, "Security Level 3 (fast)"),
-        (Algorithm::SlhDsaShake256s, "Security Level 5 (small)"),
-        (Algorithm::SlhDsaShake256f, "Security Level 5 (fast)"),
-    ] {
-        let info = algo.info();
-        println!(
-            "    {:<20} {}  PK: {}B  SK: {}B  SIG: {}B",
-            format!("{}", algo).to_lowercase(),
-            level,
-            info.pub_key_size,
-            info.sec_key_size,
-            info.output_size
-        );
-    }
-    println!();
+    print_family(
+        Family::MlKem,
+        "ML-KEM (FIPS 203) - Key Encapsulation Mechanism",
+        12,
+    )?;
+    print_family(
+        Family::MlDsa,
+        "ML-DSA (FIPS 204) - Digital Signature Algorithm",
+        12,
+    )?;
+    print_family(
+        Family::SlhDsa,
+        "SLH-DSA (FIPS 205) - Stateless Hash-Based Digital Signature Algorithm",
+        20,
+    )?;
 
     println!("Output formats:");
-    println!("    hex    - Hexadecimal encoding (default)");
+    println!("    hex    - Hexadecimal encoding (default, except for key files)");
     println!("    base64 - Base64 encoding");
-    println!("    pem    - PEM format with headers");
+    println!("    pem    - PEM format with headers (default for key files)");
+    Ok(())
 }

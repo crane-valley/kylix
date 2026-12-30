@@ -5,10 +5,10 @@ use std::io::{self, IsTerminal, Read};
 use std::path::PathBuf;
 use zeroize::Zeroizing;
 
-use crate::cli::{Algorithm, OutputFormat};
+use crate::cli::OutputFormat;
 use crate::io::{
     decode_input, encode_output, ensure_distinct_from_secret_file, shared_secret_sink,
-    write_secret_file, write_secret_to_stderr, InputFormat, KemCommand,
+    write_secret_file, write_secret_to_stderr, InputFormat, KemCommand, CIPHERTEXT_LABEL,
 };
 use crate::key::{print_old_format_notice, read_key, KeyRole};
 
@@ -60,7 +60,7 @@ pub(crate) fn cmd_decaps(
         &ct_data,
         "ciphertext",
         InputFormat::artifact(format),
-        &[algo.output_label()],
+        &[CIPHERTEXT_LABEL],
     )?
     .bytes;
 
@@ -68,19 +68,19 @@ pub(crate) fn cmd_decaps(
         eprintln!("Ciphertext size: {} bytes", ct_bytes.len());
     }
 
-    let ss_bytes_raw: Vec<u8> = match algo {
-        Algorithm::MlKem512 => {
-            kem_decaps!(ml_kem::ml_kem_512, ml_kem::MlKem512, sk_bytes, ct_bytes)
-        }
-        Algorithm::MlKem768 => {
-            kem_decaps!(ml_kem::ml_kem_768, ml_kem::MlKem768, sk_bytes, ct_bytes)
-        }
-        Algorithm::MlKem1024 => {
-            kem_decaps!(ml_kem::ml_kem_1024, ml_kem::MlKem1024, sk_bytes, ct_bytes)
-        }
-        _ => unreachable!(),
-    };
-    let ss_bytes = Zeroizing::new(ss_bytes_raw);
+    macro_rules! decaps {
+        ($module:ident, $scheme:ident) => {{
+            let dk = ml_kem::$module::DecapsulationKey::from_bytes(&sk_bytes)
+                .map_err(|e| anyhow::anyhow!("Invalid secret key: {:?}", e))?;
+            let ct = ml_kem::$module::Ciphertext::from_bytes(&ct_bytes)
+                .map_err(|e| anyhow::anyhow!("Invalid ciphertext: {:?}", e))?;
+            let ss = ml_kem::$scheme::decaps(&dk, &ct)
+                .map_err(|e| anyhow::anyhow!("Decapsulation failed: {:?}", e))?;
+            Zeroizing::new(ss.as_ref().to_vec())
+        }};
+    }
+
+    let ss_bytes = dispatch_kem!(algo, decaps);
     drop(sk_bytes);
 
     let ss_len = ss_bytes.len();

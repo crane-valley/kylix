@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use kylix_pqc::keys::Algorithm;
 use kylix_pqc::ml_dsa::{self, Signer};
 use kylix_pqc::slh_dsa;
 use std::fs::File;
@@ -6,8 +7,8 @@ use std::io::Read;
 use std::path::Path;
 use zeroize::Zeroizing;
 
-use crate::cli::{Algorithm, OutputFormat};
-use crate::io::{encode_output, stream_message, ArtifactOutput};
+use crate::cli::OutputFormat;
+use crate::io::{encode_output, signature_label, stream_message, ArtifactOutput};
 use crate::key::{print_old_format_notice, read_key, KeyRole};
 
 fn input_capacity(file: &File) -> Result<usize> {
@@ -59,7 +60,7 @@ pub(crate) fn cmd_sign(
     )?;
 
     macro_rules! sign_ml_dsa {
-        ($module:ident) => {{
+        ($module:ident, $scheme:ident) => {{
             let sk = ml_dsa::$module::SigningKey::from_bytes(&sk_bytes)
                 .map_err(|e| anyhow::anyhow!("Invalid signing key: {:?}", e))?;
             drop(sk_bytes);
@@ -111,7 +112,7 @@ pub(crate) fn cmd_sign(
         eprintln!("Message size: {} bytes", message_len);
     }
 
-    let sig_encoded = encode_output(&sig_bytes, out_format, algo.output_label());
+    let sig_encoded = encode_output(&sig_bytes, out_format, signature_label(algo));
     signature
         .write(sig_encoded.as_bytes())
         .context("Failed to write signature")?;
