@@ -65,17 +65,21 @@ impl<const K: usize> PolyVec<K> {
     }
 
     /// Overwrite the destination with one row of a matrix-vector product in the NTT domain.
-    pub fn row_product_into(&self, row: &[Poly; K], out: &mut Poly) {
+    pub(crate) fn row_product_into(&self, row: &[Poly; K], out: &mut Poly) {
         out.coeffs.fill(0);
         for (a, b) in row.iter().zip(&self.polys) {
             poly_basemul_acc(out, a, b);
         }
     }
 
-    /// Compute the NTT inner product with public t or secret s, decoding
-    /// one polynomial at a time into the same wipeable buffer.
+    /// Overwrite the destination with the inner product of two NTT-domain
+    /// vectors. Decode public t or secret s one polynomial at a time into
+    /// the same wipeable buffer.
+    ///
+    /// # Panics
+    /// Panics if the encoded vector is not exactly K × 384 bytes.
     #[allow(clippy::expect_used)] // The length check guarantees K complete polynomials.
-    pub fn encoded_product_into(&self, mut encoded: &[u8], out: &mut Poly) {
+    pub(crate) fn encoded_product_into(&self, mut encoded: &[u8], out: &mut Poly) {
         assert_eq!(encoded.len(), K * 384, "wrong encoded key vector length");
         let mut decoded = Zeroizing::new(Poly::new());
         out.coeffs.fill(0);

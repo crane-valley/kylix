@@ -437,6 +437,13 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "wrong K-PKE destination length")]
+    fn disallow_truncated_ciphertext_destination() {
+        let mut truncated = [0; 32 * (K512 * DU_512 + DV_512) - 1];
+        CiphertextMut::<K512, DU_512, DV_512>::split(&mut truncated);
+    }
+
+    #[test]
+    #[should_panic(expected = "wrong K-PKE destination length")]
     fn disallow_unused_ciphertext_suffix() {
         let mut oversized = [0; 32 * (K512 * DU_512 + DV_512) + 1];
         CiphertextMut::<K512, DU_512, DV_512>::split(&mut oversized);

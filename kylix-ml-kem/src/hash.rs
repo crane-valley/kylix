@@ -46,7 +46,11 @@ pub fn hash_h(input: &[u8]) -> [u8; 32] {
 /// - G(m || H(ek)) -> (K, r) for ML-KEM.Encaps
 #[inline]
 #[allow(clippy::expect_used)] // SHA3-512 always produces two full 32-byte halves.
-pub fn hash_g<'a>(a: &[u8], b: &[u8], out: &'a mut [u8; 64]) -> (&'a [u8; 32], &'a [u8; 32]) {
+pub(crate) fn hash_g<'a>(
+    a: &[u8],
+    b: &[u8],
+    out: &'a mut [u8; 64],
+) -> (&'a [u8; 32], &'a [u8; 32]) {
     hash_g_into(a, b, out);
     (
         out.first_chunk().expect("first half"),
