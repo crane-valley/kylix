@@ -2,6 +2,7 @@ use anyhow::{bail, Result};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
+use kylix_pqc::keys;
 use kylix_pqc::ml_dsa::{MlDsa44, MlDsa65, MlDsa87, Signer};
 use kylix_pqc::ml_kem::{Kem, MlKem1024, MlKem512, MlKem768};
 use kylix_pqc::slh_dsa::{
@@ -126,7 +127,7 @@ pub(crate) enum Commands {
         #[arg(long, value_enum)]
         key_format: Option<OutputFormat>,
 
-        /// Signature algorithm (required for SLH-DSA to distinguish -s/-f variants)
+        /// Signature algorithm (only needed for SLH-DSA key files that do not name it)
         #[arg(long, value_parser = signature_algorithm_parser())]
         algo: Option<Algorithm>,
     },
@@ -156,7 +157,7 @@ pub(crate) enum Commands {
         #[arg(long, value_enum)]
         key_format: Option<OutputFormat>,
 
-        /// Signature algorithm (required for SLH-DSA to distinguish -s/-f variants)
+        /// Signature algorithm (only needed for SLH-DSA key files that do not name it)
         #[arg(long, value_parser = signature_algorithm_parser())]
         algo: Option<Algorithm>,
     },
@@ -256,6 +257,13 @@ pub enum Algorithm {
 }
 
 impl Algorithm {
+    pub(crate) fn from_library(algorithm: keys::Algorithm) -> Option<Self> {
+        Self::value_variants()
+            .iter()
+            .copied()
+            .find(|candidate| candidate.to_string() == algorithm.as_str())
+    }
+
     pub(crate) fn is_kem(&self) -> bool {
         matches!(
             self,

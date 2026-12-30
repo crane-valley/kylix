@@ -10,8 +10,7 @@ use crate::io::{
     decode_input, encode_output, ensure_distinct_from_secret_file, shared_secret_sink,
     write_secret_file, write_secret_to_stderr, InputFormat, KemCommand,
 };
-
-const SECRET_KEY_LABELS: [&str; 1] = [Algorithm::MlKem768.info().sec_label];
+use crate::key::{read_key, KeyRole};
 
 pub(crate) fn cmd_decaps(
     key: &PathBuf,
@@ -36,19 +35,11 @@ pub(crate) fn cmd_decaps(
 
     let sk_data =
         Zeroizing::new(fs::read_to_string(key).context("Failed to read secret key file")?);
-    let key = decode_input(
-        &sk_data,
-        "secret key",
-        InputFormat::secret_key(key_format, format),
-        &SECRET_KEY_LABELS,
-    )?;
-    let hex_hint = key.hex_hint;
-    let sk_bytes = Zeroizing::new(key.bytes);
+    let key = read_key(&sk_data, KeyRole::Decapsulation, key_format, format, None)?;
+    let (algo, sk_bytes) = (key.algorithm, key.bytes);
     drop(sk_data);
 
     let out_format = format.unwrap_or_default();
-    let algo =
-        Algorithm::detect_kem_from_sec_key(sk_bytes.len()).map_err(|err| hex_hint.explain(err))?;
 
     if verbose {
         eprintln!("Detected algorithm: {}", algo);

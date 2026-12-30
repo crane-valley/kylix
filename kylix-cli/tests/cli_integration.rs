@@ -2496,8 +2496,8 @@ mod pem_label_check {
     use super::*;
     use std::path::Path;
 
-    const DSA_PUBLIC: &[&str] = &["ML-DSA PUBLIC KEY", "SLH-DSA PUBLIC KEY"];
-    const DSA_SECRET: &[&str] = &["ML-DSA SECRET KEY", "SLH-DSA SECRET KEY"];
+    const DSA_PUBLIC: &[&str] = &["PUBLIC KEY", "ML-DSA PUBLIC KEY", "SLH-DSA PUBLIC KEY"];
+    const DSA_SECRET: &[&str] = &["PRIVATE KEY", "ML-DSA SECRET KEY", "SLH-DSA SECRET KEY"];
 
     fn keygen_pem(dir: &Path, name: &str, algo: &str) {
         kylix()
@@ -2605,7 +2605,7 @@ mod pem_label_check {
         assert!(!dir.join("sig").exists());
         assert_wrong_label(
             decaps(dir, "kem.pub", "ct"),
-            &["ML-KEM SECRET KEY"],
+            &["PRIVATE KEY", "ML-KEM SECRET KEY"],
             "ML-KEM PUBLIC KEY",
         );
     }
@@ -2621,7 +2621,7 @@ mod pem_label_check {
 
         assert_wrong_label(
             encaps(dir, "kem.sec"),
-            &["ML-KEM PUBLIC KEY"],
+            &["PUBLIC KEY", "ML-KEM PUBLIC KEY"],
             "ML-KEM SECRET KEY",
         );
         assert_wrong_label(
@@ -2642,12 +2642,12 @@ mod pem_label_check {
 
         assert_wrong_label(
             decaps(dir, "ct", "ct"),
-            &["ML-KEM SECRET KEY"],
+            &["PRIVATE KEY", "ML-KEM SECRET KEY"],
             "ML-KEM CIPHERTEXT",
         );
         assert_wrong_label(
             decaps(dir, "ss", "ct"),
-            &["ML-KEM SECRET KEY"],
+            &["PRIVATE KEY", "ML-KEM SECRET KEY"],
             "SHARED SECRET",
         );
         assert_wrong_label(
@@ -2680,7 +2680,7 @@ mod pem_label_check {
         assert_wrong_label(sign(dir, "kem.sec", &[]), DSA_SECRET, "ML-KEM SECRET KEY");
         assert_wrong_label(
             decaps(dir, "dsa.sec", "ct"),
-            &["ML-KEM SECRET KEY"],
+            &["PRIVATE KEY", "ML-KEM SECRET KEY"],
             "ML-DSA SECRET KEY",
         );
 
@@ -2720,7 +2720,7 @@ mod pem_label_check {
 
         assert_wrong_label(
             encaps(tmp.path(), "key.pub"),
-            &["ML-KEM PUBLIC KEY"],
+            &["PUBLIC KEY", "ML-KEM PUBLIC KEY"],
             &format!("{}...", "A".repeat(64)),
         );
     }

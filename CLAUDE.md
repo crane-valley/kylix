@@ -43,7 +43,8 @@ keygen, encaps, decaps, sign, verify, info, completions, bench (feature-gated)
 ### Input Format Handling (io.rs)
 
 - Auto-detection order: PEM (by header), hex (all hex digits + even length), base64 (fallback)
-- PEM: BEGIN/END labels must match each other and the kind and algorithm family the operation expects; no fallback to hex/base64 after a PEM header
+- PEM: BEGIN/END labels must match each other and what the operation expects; no fallback to hex/base64 after a PEM header
+- Keys (key.rs): SPKI/PKCS#8 by PEM label, object identifier or structure, through `kylix_pqc::keys`; otherwise old raw keys by size (docs/adr/0003)
 - Explicit base64 is always decoded as base64; a hex-looking input whose size then mismatches gets a hint naming the flag to change
 - `--format` flag for explicit format override (hex/base64/pem)
 - `--key-format` flag overrides `--format` for key file decoding (enables cross-format workflows)
@@ -59,6 +60,7 @@ keygen, encaps, decaps, sign, verify, info, completions, bench (feature-gated)
 
 - cli.rs: clap derive-based argument parsing + CLI types/enums (dispatch is in main.rs)
 - commands/: files for most subcommands (bench is in bench.rs, feature-gated)
+- key.rs: reads standard and old key files
 - io.rs: hex/base64/PEM encode/decode with zeroization, atomic output files
 - io/windows_secret.rs: the only `unsafe` (Windows owner-only file creation)
 - macros.rs: algorithm dispatch, with a shared ML-DSA and SLH-DSA selection for signing and verification

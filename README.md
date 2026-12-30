@@ -91,12 +91,12 @@ echo "hello" > document.txt
 kylix sign --key dsa.sec -i document.txt -o document.sig
 kylix verify --pub dsa.pub -i document.txt -s document.sig
 
-# SLH-DSA requires --algo: the set given to keygen
+# SLH-DSA keys made by keygen require --algo: the set given to keygen
 kylix sign --key slh.sec --algo slh-dsa-shake-128f -i document.txt -o document.slh.sig
 kylix verify --pub slh.pub --algo slh-dsa-shake-128f -i document.txt -s document.slh.sig
 ```
 
-SLH-DSA key files do not record the parameter set, and the `-s` and `-f`
+SLH-DSA key files made by `keygen` do not record the parameter set, and the `-s` and `-f`
 sets of one security level have keys of the same size. `sign` checks each
 SLH-DSA signature with the public key stored in the signing key. If they do
 not match, it exits with code 1 and writes no signature.
@@ -287,7 +287,9 @@ kylix completions powershell >> $PROFILE
 - `base64` - Base64 encoding
 - `pem` - PEM format with algorithm-specific headers
 
-When `--format` is omitted, all inputs are auto-detected (PEM -> hex -> base64) and output defaults to hex. When `--format` is specified, it applies to all inputs and outputs, disabling auto-detection. PEM input must carry the label the operation expects (kind and algorithm family); hex and base64 are identified by length.
+When `--format` is omitted, all inputs are auto-detected (PEM -> hex -> base64) and output defaults to hex. When `--format` is specified, it applies to all inputs and outputs, disabling auto-detection. PEM input must carry the label the operation expects. Hex and base64 have no label, so ciphertexts, signatures and the keys that `keygen` writes are identified by length.
+
+`encaps`, `decaps`, `sign` and `verify` also read standard key files, such as those made by OpenSSL: SubjectPublicKeyInfo (`PUBLIC KEY`) and unencrypted PKCS#8 (`PRIVATE KEY`), as PEM or as hex or base64 of the DER. These files name their algorithm, so SLH-DSA keys need no `--algo`. The SLH-DSA SHA2 sets are not supported.
 
 Use `--key-format` to read key files in a different format from other artifacts. This is useful when keys are stored in PEM but ciphertexts or signatures use hex or base64. `--key-format` overrides `--format` for key file decoding only.
 

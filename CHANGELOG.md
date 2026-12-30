@@ -13,14 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   buffer. Verification rejects malformed signatures before opening the
   message. This preserves the pure ML-DSA signature encoding.
 - Pin `kylix-pqc` to
-  [Kylix `e6137946`](https://github.com/crane-valley/kylix/commit/e6137946d3bd0ab8c83174286df771d9edad4115)
+  [Kylix `50bcd5d7`](https://github.com/crane-valley/kylix/commit/50bcd5d740dd656d2c79cea7a3d3eec480ed9f5c)
   (workspace version 0.5.0) with `rand` 0.10 and `zeroize` 1.9.
   The library now supports reusing the ML-DSA matrix across signatures,
-  shares the SLH-DSA FORS signing code and writes ML-KEM ciphertexts
-  directly into output buffers.
+  shares the SLH-DSA FORS signing code, computes four SLH-DSA-SHAKE hashes
+  at a time, writes ML-KEM ciphertexts directly into output buffers and
+  reads standard key files.
 - **Pure signature interface** (breaking). `kylix sign` and `kylix verify`
   now use the FIPS 204 and FIPS 205 pure signature interface with an empty
-  context. With Kylix `e6137946`, the CLI and OpenSSL 3.6.0 verified each
+  context. With Kylix `50bcd5d7`, the CLI and OpenSSL 4.1.0 verified each
   other's signatures for all three ML-DSA and six SLH-DSA-SHAKE variants.
   CLI tests also cover NIST ACVP vectors.
 - **Input and output formats** (breaking). `--format` now controls both input decoding
@@ -42,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Standard key files**: `encaps`, `decaps`, `sign` and `verify` read SubjectPublicKeyInfo and PKCS#8
+  keys, such as those made by OpenSSL, as PEM (`PUBLIC KEY`, `PRIVATE KEY`) or as hex or base64 of the DER.
+  ML-KEM and ML-DSA private keys may hold the seed, the expanded key or both. These files name their
+  algorithm, so SLH-DSA keys need no `--algo`, and a contradicting `--algo` is an error. Encrypted keys
+  and the SLH-DSA SHA2 sets are not supported. `keygen` still writes the previous files.
 - PEM label validation: reject labels with non-printable or control characters
 - Early error for empty input files instead of cryptic algorithm-detection failures
 

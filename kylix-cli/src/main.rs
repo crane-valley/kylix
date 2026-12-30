@@ -3,6 +3,7 @@ mod macros;
 mod cli;
 mod commands;
 mod io;
+mod key;
 
 #[cfg(feature = "bench")]
 mod bench;

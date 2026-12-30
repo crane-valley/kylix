@@ -4,13 +4,9 @@ use kylix_pqc::slh_dsa;
 use std::fs;
 use std::path::PathBuf;
 
-use crate::cli::{Algorithm, OutputFormat, KEY_ENCODING_HINT};
-use crate::io::{decode_input, require_pem_label, stream_message, InputFormat};
-
-const VERIFICATION_KEY_LABELS: [&str; 2] = [
-    Algorithm::MlDsa65.info().pub_label,
-    Algorithm::SlhDsaShake128s.info().pub_label,
-];
+use crate::cli::{Algorithm, OutputFormat};
+use crate::io::{decode_input, stream_message, InputFormat};
+use crate::key::{read_key, KeyRole};
 
 pub(crate) fn cmd_verify(
     pubkey: &PathBuf,
@@ -22,34 +18,14 @@ pub(crate) fn cmd_verify(
     verbose: bool,
 ) -> Result<()> {
     let pk_data = fs::read_to_string(pubkey).context("Failed to read public key file")?;
-    let key = decode_input(
+    let key = read_key(
         &pk_data,
-        "public key",
-        InputFormat::key(key_format, format),
-        &VERIFICATION_KEY_LABELS,
+        KeyRole::Verification,
+        key_format,
+        format,
+        explicit_algo,
     )?;
-    let pk_bytes = key.bytes;
-
-    let algo = if let Some(a) = explicit_algo {
-        if a.is_kem() {
-            bail!("Algorithm {} is not a signature algorithm", a);
-        }
-        let expected_size = a.info().pub_key_size;
-        if pk_bytes.len() != expected_size {
-            return Err(key.hex_hint.explain(anyhow::anyhow!(
-                "Key size {} bytes does not match algorithm {} (expected {} bytes). {}",
-                pk_bytes.len(),
-                a,
-                expected_size,
-                KEY_ENCODING_HINT
-            )));
-        }
-        a
-    } else {
-        Algorithm::detect_dsa_from_verification_key(pk_bytes.len())
-            .map_err(|err| key.hex_hint.explain(err))?
-    };
-    require_pem_label("public key", key.pem_label, algo.info().pub_label)?;
+    let (algo, pk_bytes) = (key.algorithm, key.bytes);
 
     if verbose {
         eprintln!("Detected algorithm: {}", algo);
@@ -92,8 +68,8 @@ pub(crate) fn cmd_verify(
             let sig = slh_dsa::$module::Signature::from_bytes(&sig_bytes).map_err(|_| {
                 signature.hex_hint.explain(anyhow::anyhow!(
                     "Signature size {} bytes does not match algorithm {} (expected {} bytes). \
-                     Check that --algo names the parameter set the signature was made with and \
-                     that the signature file is complete.",
+                     Check that --algo, if given, names the parameter set the signature was \
+                     made with and that the signature file is complete.",
                     sig_bytes.len(),
                     algo,
                     algo.info().output_size

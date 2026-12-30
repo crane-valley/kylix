@@ -161,8 +161,13 @@ fn wrong_pem_label(what: &str, accepted: &[&str], found: &str) -> anyhow::Error 
         .map(|label| format!("'{label}'"))
         .collect::<Vec<_>>()
         .join(" or ");
+    let hint = if found == "ENCRYPTED PRIVATE KEY" {
+        ". Encrypted keys are not supported"
+    } else {
+        ""
+    };
     anyhow::Error::new(WrongPemLabel(format!(
-        "Wrong PEM label for {what}: expected {expected}, found '{}'",
+        "Wrong PEM label for {what}: expected {expected}, found '{}'{hint}",
         printable_label(found)
     )))
 }
@@ -291,6 +296,10 @@ impl InputFormat {
             secret: true,
             ..Self::key(key_format, format)
         }
+    }
+
+    pub(crate) fn accepts_pem(self) -> bool {
+        matches!(self.format, None | Some(OutputFormat::Pem))
     }
 }
 

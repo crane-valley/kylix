@@ -1,4 +1,4 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use kylix_pqc::ml_dsa::{self, Signer};
 use kylix_pqc::slh_dsa;
 use std::fs::File;
@@ -6,15 +6,9 @@ use std::io::Read;
 use std::path::Path;
 use zeroize::Zeroizing;
 
-use crate::cli::{Algorithm, OutputFormat, KEY_ENCODING_HINT};
-use crate::io::{
-    decode_input, encode_output, require_pem_label, stream_message, ArtifactOutput, InputFormat,
-};
-
-const SIGNING_KEY_LABELS: [&str; 2] = [
-    Algorithm::MlDsa65.info().sec_label,
-    Algorithm::SlhDsaShake128s.info().sec_label,
-];
+use crate::cli::{Algorithm, OutputFormat};
+use crate::io::{encode_output, stream_message, ArtifactOutput};
+use crate::key::{read_key, KeyRole};
 
 fn input_capacity(file: &File) -> Result<usize> {
     let len = file.metadata().map(|m| m.len()).unwrap_or_default();
@@ -38,39 +32,17 @@ pub(crate) fn cmd_sign(
     key_file
         .read_to_string(&mut sk_data)
         .context("Failed to read signing key file")?;
-    let key = decode_input(
+    let key = read_key(
         &sk_data,
-        "signing key",
-        InputFormat::secret_key(key_format, format),
-        &SIGNING_KEY_LABELS,
+        KeyRole::Signing,
+        key_format,
+        format,
+        explicit_algo,
     )?;
-    let key_label = key.pem_label;
-    let hex_hint = key.hex_hint;
-    let sk_bytes = Zeroizing::new(key.bytes);
+    let (algo, sk_bytes) = (key.algorithm, key.bytes);
     drop(sk_data);
 
     let out_format = format.unwrap_or_default();
-
-    let algo = if let Some(a) = explicit_algo {
-        if a.is_kem() {
-            bail!("Algorithm {} is not a signature algorithm", a);
-        }
-        let expected_size = a.info().sec_key_size;
-        if sk_bytes.len() != expected_size {
-            return Err(hex_hint.explain(anyhow::anyhow!(
-                "Key size {} bytes does not match algorithm {} (expected {} bytes). {}",
-                sk_bytes.len(),
-                a,
-                expected_size,
-                KEY_ENCODING_HINT
-            )));
-        }
-        a
-    } else {
-        Algorithm::detect_dsa_from_signing_key(sk_bytes.len())
-            .map_err(|err| hex_hint.explain(err))?
-    };
-    require_pem_label("signing key", key_label, algo.info().sec_label)?;
 
     if verbose {
         eprintln!("Detected algorithm: {}", algo);
@@ -129,8 +101,8 @@ pub(crate) fn cmd_sign(
                     "The signing key does not match {}: the new signature does not verify with \
                      the public key stored in the signing key. No signature was written. \
                      SLH-DSA parameter sets of the same security level have keys of the same \
-                     size, so check that --algo names the set the key was generated for (only \
-                     SHAKE sets are supported) and that the key file is intact.",
+                     size, so check that the key file is intact and that --algo, if given, names \
+                     the set the key was generated for (only SHAKE sets are supported).",
                     algo
                 )
             })?;

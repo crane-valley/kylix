@@ -11,7 +11,7 @@ license = "MIT"
 repository = "https://github.com/crane-valley/kylix-cli"
 
 [workspace.dependencies]
-kylix-pqc = { git = "https://github.com/crane-valley/kylix", rev = "e6137946d3bd0ab8c83174286df771d9edad4115", version = "0.5.0" }
+kylix-pqc = { git = "https://github.com/crane-valley/kylix", rev = "50bcd5d740dd656d2c79cea7a3d3eec480ed9f5c", version = "0.5.0", features = ["keys"] }
 
 kylix-bench = { path = "kylix-bench", version = "0.5.3" }
 
