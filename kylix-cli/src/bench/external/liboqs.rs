@@ -4,39 +4,30 @@ use std::process::Command;
 
 use super::{warn_if_incomplete, ExternalBenchResult, ExternalTool};
 
-// Both liboqs tools take seconds per operation. Give each the same time
-// budget, including three seconds for the CI comparison at 30,000 iterations.
 fn duration_seconds(iterations: u64) -> u64 {
     (iterations / 10_000).max(1)
 }
 
-/// Detect liboqs speed_kem/speed_sig tools
 pub(super) fn detect_liboqs() -> Option<ExternalTool> {
-    // Try environment variables first, then PATH, then platform-specific locations
     let candidates: Vec<std::path::PathBuf> = {
         let mut paths = vec![];
 
-        // Check LIBOQS_SPEED_KEM environment variable first (direct path to binary)
         if let Ok(p) = std::env::var("LIBOQS_SPEED_KEM") {
             paths.push(std::path::PathBuf::from(p));
         }
 
-        // Check LIBOQS_DIR environment variable (installation directory)
         if let Ok(liboqs_dir) = std::env::var("LIBOQS_DIR") {
             let base = std::path::PathBuf::from(&liboqs_dir);
             let exe_name = format!("speed_kem{}", std::env::consts::EXE_SUFFIX);
-            // Check common build output locations
             for subdir in ["bin", "build/tests", "tests"] {
                 paths.push(base.join(subdir).join(&exe_name));
             }
         }
 
-        // Check PATH
         if let Ok(p) = which::which("speed_kem") {
             paths.push(p);
         }
 
-        // Windows: check vcpkg build locations (VCPKG_ROOT only, no hardcoded paths)
         #[cfg(target_os = "windows")]
         {
             if let Ok(vcpkg_root) = std::env::var("VCPKG_ROOT") {
@@ -68,19 +59,14 @@ pub(super) fn detect_liboqs() -> Option<ExternalTool> {
             continue;
         }
 
-        // Get version by running with --help
-        // Note: liboqs speed_kem outputs help to stderr
         let output = match Command::new(&path).arg("--help").output() {
             Ok(o) => o,
             Err(_) => continue,
         };
-        // Check both stdout and stderr since liboqs outputs to stderr
         let stdout_text = String::from_utf8_lossy(&output.stdout);
         let stderr_text = String::from_utf8_lossy(&output.stderr);
         let help_text = format!("{}{}", stdout_text, stderr_text);
 
-        // liboqs speed_kem doesn't output a version in --help, so we just mark it as "detected".
-        // A bare "Usage" match would accept any CLI pointed to by LIBOQS_SPEED_KEM.
         if help_text.contains("speed_kem") {
             return Some(ExternalTool {
                 name: "liboqs".to_string(),
@@ -93,16 +79,11 @@ pub(super) fn detect_liboqs() -> Option<ExternalTool> {
     None
 }
 
-/// Run liboqs KEM benchmark
-///
-/// Note: liboqs speed_kem uses `-d` flag for duration in seconds (default 3s).
-/// The iterations parameter is converted to approximate duration.
 pub(super) fn run_liboqs_kem_benchmark(
     tool: &ExternalTool,
     algo: &str,
     iterations: u64,
 ) -> Result<Vec<ExternalBenchResult>> {
-    // Map Kylix algorithm names to liboqs names
     let liboqs_algo = match algo {
         "ML-KEM-512" => "ML-KEM-512",
         "ML-KEM-768" => "ML-KEM-768",
@@ -112,13 +93,11 @@ pub(super) fn run_liboqs_kem_benchmark(
 
     let duration = duration_seconds(iterations);
 
-    // Run speed_kem with the algorithm (liboqs syntax: speed_kem [-d duration] <algorithm>)
     let output = Command::new(&tool.path)
         .args(["-d", &duration.to_string(), liboqs_algo])
         .output()
         .context("Failed to run liboqs speed_kem")?;
 
-    // Check if the command succeeded; report failure if not
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(anyhow!(
@@ -139,16 +118,11 @@ pub(super) fn run_liboqs_kem_benchmark(
     Ok(results)
 }
 
-/// Run liboqs signature benchmark
-///
-/// Note: liboqs speed_sig uses `-d` flag for duration in seconds (default 3s).
-/// The iterations parameter is converted to approximate duration.
 pub(super) fn run_liboqs_sig_benchmark(
     tool: &ExternalTool,
     algo: &str,
     iterations: u64,
 ) -> Result<Vec<ExternalBenchResult>> {
-    // Map Kylix algorithm names to liboqs names
     let liboqs_algo = match algo {
         "ML-DSA-44" => "ML-DSA-44",
         "ML-DSA-65" => "ML-DSA-65",
@@ -160,13 +134,11 @@ pub(super) fn run_liboqs_sig_benchmark(
 
     let duration = duration_seconds(iterations);
 
-    // Run speed_sig with the algorithm (liboqs syntax: speed_sig [-d duration] <algorithm>)
     let output = Command::new(&sig_path)
         .args(["-d", &duration.to_string(), liboqs_algo])
         .output()
         .context("Failed to run liboqs speed_sig")?;
 
-    // Check if the command succeeded; report failure if not
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(anyhow!(
@@ -205,7 +177,6 @@ where
         .ok_or_else(|| anyhow!("liboqs speed_sig executable not found"))
 }
 
-/// Parse liboqs speed_kem/speed_sig output
 fn parse_liboqs_output(
     output: &str,
     tool_name: &str,
@@ -213,16 +184,10 @@ fn parse_liboqs_output(
 ) -> Result<Vec<ExternalBenchResult>> {
     let mut results = Vec::new();
 
-    // liboqs output format (pipe-delimited):
-    // Operation                            | Iterations | Total time (s) | Time (us): mean | pop. stdev | ...
-    // keygen                               |      21326 |          3.000 |         140.673 |    349.433 | ...
-    // encaps                               |      18791 |          3.000 |         159.651 |    367.587 | ...
-    // decaps                               |      15217 |          3.000 |         197.148 |    400.151 | ...
-
     for line in output.lines() {
         let mut columns = line.split('|').map(str::trim);
         let operation = match columns.next() {
-            Some("keypair") => "keygen", // speed_sig uses a different label than speed_kem.
+            Some("keypair") => "keygen",
             Some(op @ ("keygen" | "encaps" | "decaps" | "sign" | "verify")) => op,
             _ => continue,
         };

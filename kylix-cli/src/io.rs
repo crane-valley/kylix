@@ -24,8 +24,6 @@ const PEM_DASHES: &str = "-----";
 
 const MESSAGE_CHUNK_SIZE: usize = 64 * 1024;
 
-/// Feed a message to the caller until EOF. Only a successful return permits
-/// the caller to finalize the signature operation.
 pub(crate) fn stream_message(
     mut reader: impl Read,
     mut update: impl FnMut(&[u8]),
@@ -47,7 +45,6 @@ pub(crate) fn stream_message(
     }
 }
 
-/// Encode bytes to the specified format.
 pub(crate) fn encode_output(data: &[u8], format: OutputFormat, label: &str) -> Zeroizing<String> {
     match format {
         OutputFormat::Hex => Zeroizing::new(hex::encode(data)),
@@ -119,8 +116,6 @@ fn encode_pem(data: &[u8], label: &str) -> Zeroizing<String> {
     text
 }
 
-/// Check if every character in the string is an ASCII hex digit (0-9, a-f, A-F).
-/// Does NOT check for even length; callers must verify that separately for valid byte encoding.
 fn is_all_hex_digits(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_hexdigit())
 }
@@ -172,7 +167,6 @@ fn wrong_pem_label(what: &str, accepted: &[&str], found: &str) -> anyhow::Error 
     )))
 }
 
-// Second label check for callers that learn the algorithm family from the decoded key size.
 pub(crate) fn require_pem_label(
     what: &str,
     found: Option<&'static str>,
@@ -184,20 +178,12 @@ pub(crate) fn require_pem_label(
     }
 }
 
-/// Decode a PEM-encoded string to raw bytes.
-///
-/// Intermediate buffers (CRLF normalization, base64 body) are wrapped in
-/// [`Zeroizing`] so that secret key material is cleared from memory on drop.
 fn decode_pem(
     data: &str,
     what: &str,
     input: InputFormat,
     accepted: &[&'static str],
 ) -> Result<(Vec<u8>, &'static str)> {
-    // Normalize CRLF to LF so that trailing \r doesn't corrupt header/footer
-    // checks or base64 body content.
-    // Use Zeroizing to clear the intermediate buffer in case the data
-    // contains secret key material.
     let owned;
     let data = if data.contains('\r') {
         owned = Zeroizing::new(data.replace('\r', ""));
@@ -210,7 +196,6 @@ fn decode_pem(
         bail!("Invalid PEM format: expected -----BEGIN header, body lines, and -----END footer");
     }
 
-    // Validate and parse the BEGIN line: -----BEGIN <LABEL>-----
     let begin_line = lines[0];
     let label = begin_line
         .strip_prefix(PEM_BEGIN)
@@ -224,7 +209,6 @@ fn decode_pem(
         bail!("Invalid PEM header: empty label");
     }
 
-    // Reject labels with non-printable or control characters
     if !label
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == ' ' || c == '-')
@@ -237,15 +221,12 @@ fn decode_pem(
         .find(|candidate| **candidate == label)
         .ok_or_else(|| wrong_pem_label(what, accepted, label))?;
 
-    // Validate END line exactly matches the parsed label: -----END <LABEL>-----
     let end_line = lines.last().unwrap();
     let expected_end = format!("{PEM_END}{label}{PEM_DASHES}");
     if *end_line != expected_end {
         bail!("Invalid PEM footer: expected '{}'", expected_end);
     }
 
-    // Join all body lines between BEGIN and END as base64 content.
-    // Zeroize in case the body encodes secret key material.
     let b64 = Zeroizing::new(lines[1..lines.len() - 1].join(""));
     let bytes = BASE64
         .decode(b64.as_bytes())
@@ -254,10 +235,8 @@ fn decode_pem(
     Ok((bytes, label))
 }
 
-/// Supported encoding names for error messages.
 const SUPPORTED_ENCODINGS: &str = "hex, base64, pem";
 
-/// Build an error message for explicit format decode failures.
 fn format_mismatch_msg(format: &str) -> String {
     format!("Failed to decode as {format}. If the input uses a different encoding, remove --format or set it to the encoding used by the input: {SUPPORTED_ENCODINGS}.")
 }
@@ -315,8 +294,7 @@ impl InputFormat {
     }
 }
 
-// The hex and base64 decoder errors quote the offending character and its offset, which for a
-// secret key is key material.
+// Decoder errors quote the offending character, which in a secret key is key material.
 fn decoder_error<E>(err: E, input: InputFormat, what: &str, encoding: &str) -> anyhow::Error
 where
     E: std::error::Error + Send + Sync + 'static,
@@ -354,10 +332,6 @@ impl HexHint {
     }
 }
 
-/// Decode bytes from the given encoding format.
-///
-/// With an explicit format, that format is used directly. Otherwise auto-detection is applied:
-/// PEM (by header) -> Hex (all hex chars + even length) -> Base64.
 pub(crate) fn decode_input(
     data: &str,
     what: &'static str,
@@ -466,8 +440,6 @@ impl std::fmt::Display for NotATerminal {
 
 impl std::error::Error for NotATerminal {}
 
-/// Without `--secret-file` the shared secret may only be printed to a terminal: a redirected
-/// stderr is a CI log or a file.
 pub(crate) fn shared_secret_sink(
     command: KemCommand,
     secret_file: bool,
@@ -480,8 +452,6 @@ pub(crate) fn shared_secret_sink(
     if !stderr_is_terminal {
         return Err(NotATerminal::Stderr);
     }
-    // A redirected stdout is where a 0.5.3 script expects the secret from decaps. For encaps it
-    // carries the ciphertext.
     if command == KemCommand::Decaps && !stdout_is_terminal {
         return Err(NotATerminal::Stdout);
     }
@@ -522,8 +492,8 @@ impl<'a> ArtifactOutput<'a> {
             }
         }
 
-        // Catch mistakes before signing or staging a shared secret. A write-only
-        // destination may not be readable, so the final handle check is mandatory.
+        // Errors are ignored because a write-only output cannot be opened for reading. `write`
+        // repeats the check on the handle that it writes to.
         if path.is_file() {
             if let Ok(existing) = same_file::Handle::from_path(path) {
                 output.check(&existing)?;
@@ -555,8 +525,8 @@ impl<'a> ArtifactOutput<'a> {
             return Ok(());
         }
 
-        // The path may have changed since preflight. Check and truncate the
-        // same open file so a replacement path cannot redirect the write.
+        // The path may have changed since `new`. Check and truncate the same open file, so that a
+        // replaced path cannot redirect the write.
         let mut output = same_file::Handle::from_file(file)?;
         self.check(&output)?;
         let file = output.as_file_mut();
@@ -583,9 +553,8 @@ fn comparable_path(path: &Path) -> Result<PathBuf> {
     })
 }
 
-// Best effort: a path that does not exist yet can only be compared as written, so aliases that
-// the file system would resolve (non-ASCII case, Windows trailing dots) are missed. ASCII case is
-// ignored where file systems usually ignore it.
+// Best effort: a path that does not exist yet is compared as written, which misses aliases such
+// as non-ASCII case or Windows trailing dots.
 fn is_same_file(first: &Path, second: &Path) -> Result<bool> {
     let first = comparable_path(first)?;
     let second = comparable_path(second)?;
@@ -596,8 +565,6 @@ fn is_same_file(first: &Path, second: &Path) -> Result<bool> {
     })
 }
 
-/// The secret file replaces whatever is at its path, which must not be another input or output of
-/// the same command.
 pub(crate) fn ensure_distinct_from_secret_file(
     secret_file: &Path,
     flag: &str,
@@ -613,11 +580,10 @@ pub(crate) fn ensure_distinct_from_secret_file(
 }
 
 pub(crate) fn write_secret_to_stderr(label: &str, secret: &str) -> io::Result<()> {
-    // Not eprintln!/format!: a failed write must be an error instead of a panic, and the secret
-    // must not be copied into another heap buffer.
+    // Not eprintln!/format!: a failed write must not panic, and the secret must not be copied into
+    // another heap buffer.
     let mut stderr = io::stderr().lock();
     stderr.write_all(label.as_bytes())?;
-    // A PEM block on the label line would no longer start with its BEGIN line.
     let separator: &[u8] = if secret.contains('\n') { b":\n" } else { b": " };
     stderr.write_all(separator)?;
     stderr.write_all(secret.as_bytes())?;
@@ -646,8 +612,6 @@ fn create_new_owner_only(path: &Path) -> io::Result<File> {
     OpenOptions::new().write(true).create_new(true).open(path)
 }
 
-// The rename replaces the destination with a new file, which would otherwise reset the mode of
-// an existing file to the umask default.
 #[cfg(unix)]
 fn keep_existing_mode(temp: &File, dest: &Path) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -671,8 +635,6 @@ impl TempFile {
     fn create(dir: &Path, protection: Protection) -> io::Result<Self> {
         for _ in 0..TEMP_NAME_ATTEMPTS {
             let suffix = SysRng.try_next_u64().map_err(io::Error::other)?;
-            // The name is independent of the destination name so that a destination close to
-            // the file name length limit still gets a temp file.
             let path = dir.join(format!(".kylix-{suffix:016x}.tmp"));
             let opened = match protection {
                 Protection::OwnerOnly => create_new_owner_only(&path),
@@ -709,8 +671,7 @@ impl TempFile {
 
 impl Drop for TempFile {
     fn drop(&mut self) {
-        // Windows refuses to delete a file while a handle opened without FILE_SHARE_DELETE is
-        // still open, so the handle has to go first.
+        // Windows cannot delete the file while this handle is open.
         drop(self.file.take());
         if !self.renamed {
             let _ = fs::remove_file(&self.path);
@@ -718,16 +679,12 @@ impl Drop for TempFile {
     }
 }
 
-/// A fully written, synced and closed temp file next to its destination. Dropping it without
-/// [`PendingFile::commit`] removes the temp file and leaves the destination untouched.
 pub(crate) struct PendingFile {
     temp: TempFile,
     dest: PathBuf,
 }
 
 impl PendingFile {
-    /// The temp file is only accessible to the current user from the moment it is created
-    /// (mode 0o600 on Unix, owner-only protected DACL on Windows where the volume has ACLs).
     pub(crate) fn secret(dest: &Path, content: &str) -> Result<Self> {
         ReservedSecretFile::create(dest)?.write(content)
     }
@@ -747,8 +704,6 @@ impl PendingFile {
         if dest.file_name().is_none() {
             bail!("Path does not contain a valid filename: {}", dest.display());
         }
-        // Renaming onto a directory fails only at commit time, which for a key pair can be
-        // after the other file has already been replaced.
         if dest.is_dir() {
             bail!("Output path is a directory: {}", dest.display());
         }
@@ -804,8 +759,6 @@ impl PendingFile {
     }
 }
 
-/// The still empty owner-only temp file of a secret. Creating it before the secret exists lets a
-/// destination that cannot be written fail before anything else is output.
 pub(crate) struct ReservedSecretFile {
     temp: TempFile,
     dest: PathBuf,
@@ -832,7 +785,6 @@ impl ReservedSecretFile {
     }
 }
 
-/// Atomically replace `path` with a file that only the current user can access.
 pub(crate) fn write_secret_file(path: &Path, content: &str) -> Result<()> {
     PendingFile::secret(path, content)?.commit()
 }
@@ -883,7 +835,6 @@ mod tests {
 
     const SAMPLE_BYTES: &[u8] = &[0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x23];
     const SAMPLE_HEX: &str = "deadbeef0123";
-    // base64 of [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x23] = "3q2+7wEj"
     const SAMPLE_BASE64: &str = "3q2+7wEj";
 
     const TEST_LABELS: &[&str] = &["TEST KEY", "KEY", "LARGE KEY", "FOO"];
@@ -899,8 +850,6 @@ mod tests {
             SAMPLE_BASE64
         )
     }
-
-    // --- Explicit format decoding ---
 
     #[test]
     fn decode_explicit_hex() {
@@ -921,11 +870,8 @@ mod tests {
         assert_eq!(result, SAMPLE_BYTES);
     }
 
-    // --- Explicit format prevents fallback ---
-
     #[test]
     fn decode_explicit_hex_rejects_base64() {
-        // "3q2+7wEj" is valid base64, but should fail when hex is explicitly requested
         let err = decode(SAMPLE_BASE64, Some(OutputFormat::Hex)).unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("hex"), "Error should mention hex: {}", msg);
@@ -933,8 +879,6 @@ mod tests {
 
     #[test]
     fn decode_explicit_base64_rejects_invalid() {
-        // "deadbeef0123" is valid hex but also valid base64 (decodes to different bytes).
-        // Use a string that is NOT valid base64 to test rejection.
         let err = decode("not-valid-base64!!!", Some(OutputFormat::Base64)).unwrap_err();
         let msg = err.to_string();
         assert!(
@@ -979,8 +923,6 @@ mod tests {
         );
     }
 
-    // --- Auto-detection (None) ---
-
     #[test]
     fn decode_auto_detect_pem() {
         let pem = sample_pem();
@@ -996,14 +938,11 @@ mod tests {
 
     #[test]
     fn decode_auto_detect_base64() {
-        // Use a base64 string that is NOT valid hex to ensure base64 fallback
         let data = &[0xFF, 0x00, 0xAB];
         let b64 = BASE64.encode(data);
         let result = decode(&b64, None).unwrap();
         assert_eq!(result, data);
     }
-
-    // --- CRLF handling ---
 
     #[test]
     fn decode_pem_with_crlf_line_endings() {
@@ -1014,8 +953,6 @@ mod tests {
         let result = decode(&pem, Some(OutputFormat::Pem)).unwrap();
         assert_eq!(result, SAMPLE_BYTES);
     }
-
-    // --- Empty / edge-case input ---
 
     #[test]
     fn decode_empty_input_returns_error() {
@@ -1038,8 +975,6 @@ mod tests {
             msg
         );
     }
-
-    // --- encode_output ---
 
     #[test]
     fn encode_hex_roundtrip() {
@@ -1092,14 +1027,10 @@ mod tests {
         }
     }
 
-    // --- PEM edge cases ---
-
     #[test]
     fn decode_pem_empty_body() {
-        // PEM with no base64 body lines (only BEGIN and END, fewer than 3 lines)
         let pem = "-----BEGIN KEY-----\n-----END KEY-----";
         let err = decode(pem, Some(OutputFormat::Pem)).unwrap_err();
-        // Use {:#} to include the full anyhow error chain (outer context + inner cause)
         let msg = format!("{:#}", err);
         assert!(
             msg.contains("expected -----BEGIN header, body lines, and -----END footer"),
@@ -1146,7 +1077,6 @@ mod tests {
 
     #[test]
     fn decode_pem_multiline_body() {
-        // Encode enough data to span multiple base64 lines
         let data = vec![0xABu8; 100];
         let encoded = encode_output(&data, OutputFormat::Pem, "LARGE KEY");
         let decoded = decode(&encoded, Some(OutputFormat::Pem)).unwrap();

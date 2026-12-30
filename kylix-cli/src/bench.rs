@@ -1,7 +1,3 @@
-//! Benchmark functionality for Kylix CLI.
-//!
-//! This module is conditionally compiled with the `bench` feature.
-
 mod external;
 mod in_process;
 mod report;
@@ -17,11 +13,8 @@ use external::{detect_external_tools, run_external_benchmarks, ExternalBenchResu
 use in_process::bench_algorithm;
 use report::format_comparison_table;
 
-// Every per-iteration timing is kept in memory (16 bytes each), so the
-// iteration count needs a ceiling; 1M already takes hours for SLH-DSA.
 pub const MAX_ITERATIONS: u64 = 1_000_000;
 
-/// External implementation to compare against.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 pub enum CompareTool {
     /// OpenSSL 3.5+ (`openssl speed`)
@@ -30,7 +23,6 @@ pub enum CompareTool {
     Liboqs,
 }
 
-/// Report output format for benchmarks.
 #[derive(Copy, Clone, PartialEq, Eq, ValueEnum)]
 pub enum ReportFormat {
     /// Human-readable text
@@ -41,7 +33,6 @@ pub enum ReportFormat {
     Markdown,
 }
 
-/// Run performance benchmarks
 pub fn cmd_bench(
     algo: Option<Algorithm>,
     iterations: u64,
@@ -55,7 +46,6 @@ pub fn cmd_bench(
         eprintln!("Running benchmarks with {} iterations...", iterations);
     }
 
-    // Detect external tools if comparison is requested
     let external_tools = if compare {
         let tools = detect_external_tools(with);
         if tools.is_empty() {
@@ -80,7 +70,6 @@ pub fn cmd_bench(
     let algorithms = if let Some(a) = algo {
         vec![a]
     } else {
-        // Note: SLH-DSA not included by default as it's slow (use --algo to specify)
         vec![
             Algorithm::MlKem512,
             Algorithm::MlKem768,
@@ -100,7 +89,6 @@ pub fn cmd_bench(
             report.add_result(result);
         }
 
-        // Run external benchmarks if comparison is requested
         if compare && !external_tools.is_empty() {
             let algo_name = format!("{}", algo);
             let is_kem = algo.is_kem();

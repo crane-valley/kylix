@@ -1,18 +1,8 @@
-//! Integration tests for the Kylix CLI.
-//!
-//! These tests exercise the CLI binary end-to-end, verifying that:
-//! - Commands execute successfully
-//! - Key generation produces valid keys
-//! - Encapsulation/decapsulation roundtrip works
-//! - Signing/verification roundtrip works
-//! - Error handling is correct
-
 use assert_cmd::Command;
 use predicates::prelude::*;
 use std::fs;
 use tempfile::TempDir;
 
-/// Get a command for the kylix binary
 fn kylix() -> Command {
     #[allow(deprecated)]
     Command::cargo_bin("kylix").unwrap()
@@ -56,13 +46,11 @@ mod keygen_command {
             .stdout(predicate::str::contains("Public key written to"))
             .stdout(predicate::str::contains("Secret key written to"));
 
-        // Verify files were created
         let pub_path = tmp.path().join("test_key.pub");
         let sec_path = tmp.path().join("test_key.sec");
         assert!(pub_path.exists(), "Public key file should exist");
         assert!(sec_path.exists(), "Secret key file should exist");
 
-        // Verify hex format (all characters are hex digits)
         let pub_content = fs::read_to_string(&pub_path).unwrap();
         assert!(
             pub_content.trim().chars().all(|c| c.is_ascii_hexdigit()),
@@ -86,7 +74,6 @@ mod keygen_command {
         let pub_path = tmp.path().join("test_key.pub");
         let pub_content = fs::read_to_string(&pub_path).unwrap();
 
-        // Base64 characters
         assert!(
             pub_content
                 .trim()
@@ -178,14 +165,12 @@ mod encaps_decaps_roundtrip {
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ciphertext");
 
-        // Generate keys
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(key_path.to_str().unwrap())
             .assert()
             .success();
 
-        // Encapsulate
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -198,7 +183,6 @@ mod encaps_decaps_roundtrip {
 
         let ss_encaps = fs::read_to_string(tmp.path().join("ss_encaps")).unwrap();
 
-        // Decapsulate
         kylix()
             .args(["decaps", "--key"])
             .arg(tmp.path().join("key.sec").to_str().unwrap())
@@ -211,7 +195,6 @@ mod encaps_decaps_roundtrip {
 
         let ss_decaps = fs::read_to_string(tmp.path().join("ss_decaps")).unwrap();
 
-        // Both shared secrets should match
         assert_eq!(
             ss_encaps.trim(),
             ss_decaps.trim(),
@@ -261,20 +244,17 @@ mod encaps_decaps_roundtrip {
         );
     }
 
-    /// Helper function to test ML-KEM roundtrip for any variant
     fn test_ml_kem_roundtrip(algo: &str) {
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ciphertext");
 
-        // Generate keys
         kylix()
             .args(["keygen", "-a", algo, "-o"])
             .arg(key_path.to_str().unwrap())
             .assert()
             .success();
 
-        // Encapsulate
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -287,7 +267,6 @@ mod encaps_decaps_roundtrip {
 
         let ss_encaps = fs::read_to_string(tmp.path().join("ss_encaps")).unwrap();
 
-        // Decapsulate
         kylix()
             .args(["decaps", "--key"])
             .arg(tmp.path().join("key.sec").to_str().unwrap())
@@ -317,25 +296,21 @@ mod sign_verify_roundtrip {
     use super::*;
     use kylix_pqc::ml_dsa::{MlDsa44, MlDsa65, Signer};
 
-    /// Helper function to test ML-DSA roundtrip for any variant
     fn test_ml_dsa_roundtrip(algo: &str, message: &[u8]) {
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
         let msg_path = tmp.path().join("message.txt");
         let sig_path = tmp.path().join("signature");
 
-        // Create test message
         fs::write(&msg_path, message).unwrap();
         let message_size = format!("Message size: {} bytes", message.len());
 
-        // Generate keys
         kylix()
             .args(["keygen", "-a", algo, "-o"])
             .arg(key_path.to_str().unwrap())
             .assert()
             .success();
 
-        // Sign
         kylix()
             .args(["--verbose", "sign", "--key"])
             .arg(tmp.path().join("key.sec").to_str().unwrap())
@@ -348,7 +323,6 @@ mod sign_verify_roundtrip {
             .stderr(predicate::str::contains(message_size.clone()))
             .stdout(predicate::str::contains("Signature written to"));
 
-        // Verify
         kylix()
             .args(["--verbose", "verify", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -495,7 +469,6 @@ mod sign_verify_roundtrip {
             .assert()
             .success();
 
-        // Verification should fail with wrong message
         kylix()
             .args(["verify", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -519,25 +492,20 @@ mod slh_dsa_roundtrip {
             .and(predicate::str::contains("--algo slh-dsa-shake-128f"))
     }
 
-    /// Helper function to test SLH-DSA sign/verify roundtrip.
-    /// SLH-DSA requires explicit --algo since s/f variants share key sizes.
     fn test_slh_dsa_roundtrip(algo: &str, message: &[u8]) {
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
         let msg_path = tmp.path().join("message.txt");
         let sig_path = tmp.path().join("signature");
 
-        // Create test message
         fs::write(&msg_path, message).unwrap();
 
-        // Generate keys
         kylix()
             .args(["keygen", "-a", algo, "-o"])
             .arg(&key_path)
             .assert()
             .success();
 
-        // Sign (must pass --algo for SLH-DSA)
         kylix()
             .args(["sign", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -551,7 +519,6 @@ mod slh_dsa_roundtrip {
             .success()
             .stdout(predicate::str::contains("Signature written to"));
 
-        // Verify (must pass --algo for SLH-DSA)
         kylix()
             .args(["verify", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -580,14 +547,12 @@ mod slh_dsa_roundtrip {
 
         fs::write(&msg_path, b"test message").unwrap();
 
-        // Generate SLH-DSA keys
         kylix()
             .args(["keygen", "-a", "slh-dsa-shake-128f", "-o"])
             .arg(&key_path)
             .assert()
             .success();
 
-        // Sign without --algo should fail (ambiguous s/f variant)
         kylix()
             .args(["sign", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -609,14 +574,12 @@ mod slh_dsa_roundtrip {
 
         fs::write(&msg_path, b"test message").unwrap();
 
-        // Generate SLH-DSA keys
         kylix()
             .args(["keygen", "-a", "slh-dsa-shake-128f", "-o"])
             .arg(&key_path)
             .assert()
             .success();
 
-        // Sign with explicit --algo (required)
         kylix()
             .args(["sign", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -629,7 +592,6 @@ mod slh_dsa_roundtrip {
             .assert()
             .success();
 
-        // Verify without --algo should fail (ambiguous small/fast variant)
         kylix()
             .args(["verify", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -820,7 +782,6 @@ mod error_handling {
 
     #[test]
     fn test_missing_required_args() {
-        // keygen without output
         kylix()
             .arg("keygen")
             .assert()
@@ -920,7 +881,6 @@ mod bench_command {
             .success();
 
         let stdout = String::from_utf8_lossy(&output.get_output().stdout);
-        // Should be valid JSON
         assert!(
             serde_json::from_str::<serde_json::Value>(&stdout).is_ok(),
             "Output should be valid JSON"
@@ -955,7 +915,6 @@ mod format_auto_detection {
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ct");
 
-        // Generate in hex
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(key_path.to_str().unwrap())
@@ -964,7 +923,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Encaps should auto-detect hex format
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -982,7 +940,6 @@ mod format_auto_detection {
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ct");
 
-        // Generate in base64
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(key_path.to_str().unwrap())
@@ -991,7 +948,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Encaps should auto-detect base64 format
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -1009,7 +965,6 @@ mod format_auto_detection {
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ct");
 
-        // Generate in PEM
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(key_path.to_str().unwrap())
@@ -1018,7 +973,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Encaps should auto-detect PEM format
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -1038,7 +992,6 @@ mod format_auto_detection {
         let ss_enc_path = tmp.path().join("ss_enc");
         let ss_dec_path = tmp.path().join("ss_dec");
 
-        // Generate keys in base64
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(&key_path)
@@ -1047,7 +1000,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Encaps with explicit base64 format
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -1060,7 +1012,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Decaps with explicit base64 format
         kylix()
             .args(["decaps", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -1088,7 +1039,6 @@ mod format_auto_detection {
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ct");
 
-        // Generate keys in PEM format
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(&key_path)
@@ -1097,7 +1047,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Encaps without --format (auto-detect PEM -> succeeds)
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -1108,7 +1057,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Decaps with wrong explicit format (hex) should fail with helpful message
         kylix()
             .args(["decaps", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -1131,7 +1079,6 @@ mod format_auto_detection {
         let ss_enc_path = tmp.path().join("ss_enc");
         let ss_dec_path = tmp.path().join("ss_dec");
 
-        // Generate keys in PEM
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(&key_path)
@@ -1140,7 +1087,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Encaps with explicit PEM format
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -1153,7 +1099,6 @@ mod format_auto_detection {
             .assert()
             .success();
 
-        // Decaps with explicit PEM format
         kylix()
             .args(["decaps", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -1188,7 +1133,6 @@ mod format_auto_detection {
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
 
-        // Generate keys without --format (should default to hex)
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(&key_path)
@@ -1197,7 +1141,6 @@ mod format_auto_detection {
 
         let pub_content = fs::read_to_string(tmp.path().join("key.pub")).unwrap();
         let trimmed = pub_content.trim();
-        // Hex output should be non-empty and contain only hex characters
         assert!(!trimmed.is_empty(), "Public key output should not be empty");
         assert!(
             trimmed.chars().all(|c| c.is_ascii_hexdigit()),
@@ -1223,7 +1166,6 @@ mod secret_file {
             .assert()
             .success();
 
-        // Encaps with both -o and --secret-file
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -1255,7 +1197,6 @@ mod secret_file {
             .assert()
             .success();
 
-        // Encaps with --secret-file only (ciphertext to stdout)
         let output = kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub").to_str().unwrap())
@@ -1264,10 +1205,8 @@ mod secret_file {
             .assert()
             .success();
 
-        // Ciphertext should be on stdout
         let stdout = String::from_utf8_lossy(&output.get_output().stdout);
         assert!(!stdout.trim().is_empty(), "Ciphertext should be on stdout");
-        // Shared secret should NOT be leaked to stderr
         let stderr = String::from_utf8_lossy(&output.get_output().stderr);
         assert!(
             !stderr.contains("Shared secret"),
@@ -1300,7 +1239,6 @@ mod secret_file {
             .assert()
             .success();
 
-        // Decaps with --secret-file
         kylix()
             .args(["decaps", "--key"])
             .arg(tmp.path().join("key.sec").to_str().unwrap())
@@ -1399,14 +1337,12 @@ mod key_format {
 
     #[test]
     fn test_kem_cross_format_roundtrip() {
-        // PEM keys + hex ciphertext/shared secret
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ct");
         let ss_enc_path = tmp.path().join("ss_enc");
         let ss_dec_path = tmp.path().join("ss_dec");
 
-        // Generate keys in PEM
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(&key_path)
@@ -1415,7 +1351,6 @@ mod key_format {
             .assert()
             .success();
 
-        // Encaps: read PEM pub key via --key-format, output hex via --format
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -1430,7 +1365,6 @@ mod key_format {
             .assert()
             .success();
 
-        // Verify ciphertext is hex (not PEM)
         let ct_content = fs::read_to_string(&ct_path).unwrap();
         assert!(
             !ct_content.starts_with("-----BEGIN"),
@@ -1441,7 +1375,6 @@ mod key_format {
             "Ciphertext should be valid hex"
         );
 
-        // Decaps: read PEM sec key via --key-format, hex ciphertext via --format
         kylix()
             .args(["decaps", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -1467,7 +1400,6 @@ mod key_format {
 
     #[test]
     fn test_dsa_cross_format_roundtrip() {
-        // PEM keys + hex signature
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
         let msg_path = tmp.path().join("msg.txt");
@@ -1475,7 +1407,6 @@ mod key_format {
 
         fs::write(&msg_path, "test message for signing").unwrap();
 
-        // Generate DSA keys in PEM
         kylix()
             .args(["keygen", "-a", "ml-dsa-44", "-o"])
             .arg(&key_path)
@@ -1484,7 +1415,6 @@ mod key_format {
             .assert()
             .success();
 
-        // Sign: PEM key via --key-format, hex signature via --format
         kylix()
             .args(["sign", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -1499,14 +1429,12 @@ mod key_format {
             .assert()
             .success();
 
-        // Verify signature is hex (not PEM)
         let sig_content = fs::read_to_string(&sig_path).unwrap();
         assert!(
             !sig_content.starts_with("-----BEGIN"),
             "Signature should be hex, not PEM"
         );
 
-        // Verify: PEM pub key via --key-format, hex signature via --format
         kylix()
             .args(["verify", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -1525,12 +1453,10 @@ mod key_format {
 
     #[test]
     fn test_key_format_alone_defaults_output_to_hex() {
-        // --key-format without --format: output should default to hex
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ct");
 
-        // Generate keys in PEM
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(&key_path)
@@ -1539,7 +1465,6 @@ mod key_format {
             .assert()
             .success();
 
-        // Encaps with only --key-format (no --format -> hex output)
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -1552,7 +1477,6 @@ mod key_format {
             .assert()
             .success();
 
-        // Verify output is hex
         let ct_content = fs::read_to_string(&ct_path).unwrap();
         assert!(
             ct_content.trim().chars().all(|c| c.is_ascii_hexdigit()),
@@ -1562,14 +1486,12 @@ mod key_format {
 
     #[test]
     fn test_key_format_with_base64_output() {
-        // --key-format pem --format base64
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ct");
         let ss_enc_path = tmp.path().join("ss_enc");
         let ss_dec_path = tmp.path().join("ss_dec");
 
-        // Generate keys in PEM
         kylix()
             .args(["keygen", "-a", "ml-kem-768", "-o"])
             .arg(&key_path)
@@ -1578,7 +1500,6 @@ mod key_format {
             .assert()
             .success();
 
-        // Encaps: PEM key, base64 output
         kylix()
             .args(["encaps", "--pub"])
             .arg(tmp.path().join("key.pub"))
@@ -1593,7 +1514,6 @@ mod key_format {
             .assert()
             .success();
 
-        // Decaps: PEM key, base64 ciphertext
         kylix()
             .args(["decaps", "--key"])
             .arg(tmp.path().join("key.sec"))
@@ -1619,7 +1539,6 @@ mod key_format {
 
     #[test]
     fn test_format_only_backward_compat() {
-        // Verify that using --format alone (no --key-format) still works
         let tmp = TempDir::new().unwrap();
         let key_path = tmp.path().join("key");
         let ct_path = tmp.path().join("ct");
@@ -1808,7 +1727,6 @@ mod decapsulation_key_check {
             .assert()
             .success();
 
-        // FIPS 203 dk = dk_pke || ek || H(ek) || z, where H(ek) and z are 32 bytes each.
         let mut dk = hex::decode(fs::read_to_string(&sec_path).unwrap().trim()).unwrap();
         let ek_hash_start = dk.len() - 64;
         dk[ek_hash_start] ^= 0x01;
@@ -2325,7 +2243,7 @@ mod output_path_guard {
             let symlink = dir.join(format!("{name}.sym"));
             match std::os::windows::fs::symlink_file(dir.join(name), &symlink) {
                 Ok(()) => paths.push(symlink),
-                // Creating symlinks requires Developer Mode or the corresponding privilege.
+                // ERROR_PRIVILEGE_NOT_HELD: symlinks need Developer Mode or a privilege.
                 Err(err) if err.raw_os_error() == Some(1314) => {}
                 Err(err) => panic!("cannot create test symlink: {err}"),
             }
@@ -2475,7 +2393,6 @@ mod output_path_guard {
         let dir = tmp.path();
         keygen(dir);
 
-        // Neither alias of the ciphertext file resolves to it before that file exists.
         #[cfg(windows)]
         let (secret_file, ciphertext_file, expected_files) = (
             dir.join("ct."),
@@ -2767,8 +2684,6 @@ mod pem_label_check {
             "ML-DSA SECRET KEY",
         );
 
-        // Right size for ML-DSA-44, wrong family in the label: only detectable once the
-        // algorithm is known.
         relabel(dir, "dsa.sec", "relabelled.sec", "ML-DSA", "SLH-DSA");
         relabel(dir, "dsa.pub", "relabelled.pub", "ML-DSA", "SLH-DSA");
         relabel(dir, "sig", "relabelled.sig", "ML-DSA", "SLH-DSA");

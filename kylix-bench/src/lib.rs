@@ -1,38 +1,23 @@
-//! Kylix Benchmark Infrastructure
-//!
-//! This crate provides benchmarking utilities for measuring and comparing
-//! the performance of Kylix's post-quantum cryptography implementations.
-
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-/// Benchmark result for a single operation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BenchmarkResult {
-    /// Name of the algorithm (e.g., "ML-KEM-768")
     pub algorithm: String,
-    /// Name of the operation (e.g., "keygen", "encaps", "decaps")
     pub operation: String,
-    /// Number of iterations performed
     pub iterations: u64,
-    /// Total time for all iterations
     pub total_time: Duration,
-    /// Mean time per operation
     pub mean: Duration,
-    /// Standard deviation
     pub std_dev: Duration,
-    /// Throughput (operations per second)
     pub throughput: f64,
 }
 
 impl BenchmarkResult {
-    /// Create a new benchmark result from raw timing data.
     pub fn new(algorithm: &str, operation: &str, iterations: u64, times: &[Duration]) -> Self {
         let total_time: Duration = times.iter().sum();
         let mean_nanos = total_time.as_nanos() as f64 / iterations as f64;
         let mean = Duration::from_nanos(mean_nanos as u64);
 
-        // Calculate standard deviation
         let variance = times
             .iter()
             .map(|t| {
@@ -56,7 +41,6 @@ impl BenchmarkResult {
         }
     }
 
-    /// Format the result as a human-readable string.
     pub fn format(&self) -> String {
         format!(
             "{} {}: {:.2} µs/op ({:.0} ops/sec)",
@@ -68,32 +52,22 @@ impl BenchmarkResult {
     }
 }
 
-/// Collection of benchmark results.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BenchmarkReport {
-    /// Library name and version
     pub library: String,
-    /// Timestamp of the benchmark run
     pub timestamp: String,
-    /// System information
     pub system: SystemInfo,
-    /// Individual benchmark results
     pub results: Vec<BenchmarkResult>,
 }
 
-/// System information for benchmark context.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SystemInfo {
-    /// Operating system
     pub os: String,
-    /// CPU architecture
     pub arch: String,
-    /// Number of CPUs
     pub num_cpus: usize,
 }
 
 impl SystemInfo {
-    /// Gather current system information.
     pub fn current() -> Self {
         Self {
             os: std::env::consts::OS.to_string(),
@@ -106,7 +80,6 @@ impl SystemInfo {
 }
 
 impl BenchmarkReport {
-    /// Create a new benchmark report.
     pub fn new(library: &str) -> Self {
         Self {
             library: library.to_string(),
@@ -116,18 +89,15 @@ impl BenchmarkReport {
         }
     }
 
-    /// Add a benchmark result.
     pub fn add_result(&mut self, result: BenchmarkResult) {
         self.results.push(result);
     }
 
-    /// Save the report to a JSON file.
     pub fn save_json(&self, path: &str) -> std::io::Result<()> {
         let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
         std::fs::write(path, json)
     }
 
-    /// Generate a markdown report.
     pub fn to_markdown(&self) -> String {
         let mut md = String::new();
         md.push_str(&format!("# {} Benchmark Results\n\n", self.library));
@@ -159,11 +129,6 @@ impl BenchmarkReport {
     }
 }
 
-/// Returns the current Unix timestamp (seconds since epoch).
-///
-/// Uses only std::time to avoid external dependencies like chrono.
-/// The Unix timestamp is sufficient for benchmark comparison and can be
-/// converted to human-readable format when needed.
 fn unix_timestamp() -> String {
     use std::time::SystemTime;
     let duration = SystemTime::now()

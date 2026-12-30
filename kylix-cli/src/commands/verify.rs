@@ -12,7 +12,6 @@ const VERIFICATION_KEY_LABELS: [&str; 2] = [
     Algorithm::SlhDsaShake128s.info().pub_label,
 ];
 
-/// Verify a signature with ML-DSA or SLH-DSA
 pub(crate) fn cmd_verify(
     pubkey: &PathBuf,
     input: &PathBuf,
@@ -31,9 +30,7 @@ pub(crate) fn cmd_verify(
     )?;
     let pk_bytes = key.bytes;
 
-    // Use explicit algorithm if provided, otherwise detect from key size
     let algo = if let Some(a) = explicit_algo {
-        // Validate key size matches the explicit algorithm
         if a.is_kem() {
             bail!("Algorithm {} is not a signature algorithm", a);
         }

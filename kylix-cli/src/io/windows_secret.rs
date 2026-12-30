@@ -24,8 +24,7 @@ struct LocalAllocation(*mut c_void);
 
 impl Drop for LocalAllocation {
     fn drop(&mut self) {
-        // SAFETY: the pointer came from an API documented to allocate with LocalAlloc and is
-        // freed only here.
+        // SAFETY: the pointer was allocated with LocalAlloc and is freed only here.
         unsafe { LocalFree(self.0) };
     }
 }
@@ -54,8 +53,7 @@ pub(super) fn create_new_owner_only(path: &Path) -> io::Result<File> {
         lpSecurityDescriptor: descriptor.0,
         bInheritHandle: 0,
     };
-    // SAFETY: `wide_path` is NUL-terminated; `attributes` and the descriptor it points to
-    // outlive the call.
+    // SAFETY: `wide_path` is NUL-terminated; `attributes` and its descriptor outlive the call.
     let handle = unsafe {
         CreateFileW(
             wide_path.as_ptr(),
@@ -70,7 +68,7 @@ pub(super) fn create_new_owner_only(path: &Path) -> io::Result<File> {
     if handle == INVALID_HANDLE_VALUE {
         return Err(io::Error::last_os_error());
     }
-    // SAFETY: CreateFileW succeeded, so `handle` is an open file handle owned by nothing else.
+    // SAFETY: `handle` is an open file handle that nothing else owns.
     Ok(unsafe { File::from_raw_handle(handle) })
 }
 
@@ -78,8 +76,7 @@ pub(super) fn create_new_owner_only(path: &Path) -> io::Result<File> {
 // query counts as unprotected because the protection cannot be confirmed.
 pub(super) fn volume_enforces_acls(file: &File) -> bool {
     let mut flags = 0u32;
-    // SAFETY: the handle stays open for the lifetime of `file`, `flags` is a valid out pointer
-    // and the unused name buffers are null with a length of zero.
+    // SAFETY: `file` is open, `flags` is a valid out pointer and null name buffers have length 0.
     let queried = unsafe {
         GetVolumeInformationByHandleW(
             file.as_raw_handle(),
@@ -97,15 +94,14 @@ pub(super) fn volume_enforces_acls(file: &File) -> bool {
 
 fn owner_only_sddl() -> io::Result<Vec<u16>> {
     let mut token: HANDLE = ptr::null_mut();
-    // SAFETY: `token` is a valid out pointer; the pseudo handle needs no cleanup.
+    // SAFETY: `token` is a valid out pointer.
     if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    // SAFETY: OpenProcessToken succeeded, so `token` is an open handle owned by nothing else.
+    // SAFETY: `token` is an open handle that nothing else owns.
     let token = unsafe { OwnedHandle::from_raw_handle(token) };
 
-    // u64 elements align the buffer for TOKEN_USER; 128 bytes hold the struct plus the largest
-    // possible SID (SECURITY_MAX_SID_SIZE is 68).
+    // u64 aligns the buffer for TOKEN_USER; 128 bytes hold it and the largest SID (68 bytes).
     let mut user = [0u64; 16];
     let mut returned = 0u32;
     // SAFETY: the buffer pointer and its byte length describe `user`.
@@ -121,18 +117,16 @@ fn owner_only_sddl() -> io::Result<Vec<u16>> {
     if queried == 0 {
         return Err(io::Error::last_os_error());
     }
-    // SAFETY: GetTokenInformation wrote a TOKEN_USER at the start of the aligned buffer; its SID
-    // pointer refers into `user`, which lives until the end of this function.
+    // SAFETY: GetTokenInformation wrote a TOKEN_USER at the start of the aligned buffer.
     let sid = unsafe { (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid };
 
     let mut sid_string = ptr::null_mut();
-    // SAFETY: `sid` is the valid SID read above and `sid_string` is a valid out pointer.
+    // SAFETY: `sid` points into `user`, which is still alive; `sid_string` is a valid out pointer.
     if unsafe { ConvertSidToStringSidW(sid, &mut sid_string) } == 0 {
         return Err(io::Error::last_os_error());
     }
     let sid_string = LocalAllocation(sid_string.cast());
-    // SAFETY: ConvertSidToStringSidW returned a NUL-terminated UTF-16 string that stays
-    // allocated until `sid_string` drops at the end of this function.
+    // SAFETY: the string is NUL-terminated UTF-16 and stays allocated until `sid_string` drops.
     let sid_units = unsafe {
         let start = sid_string.0.cast::<u16>();
         let mut len = 0;

@@ -1,6 +1,5 @@
 version: 2
 updates:
-  # Cargo (Rust) package updates
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
@@ -18,7 +17,6 @@ updates:
       prefix: "deps"
       include: "scope"
 
-  # GitHub Actions updates
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

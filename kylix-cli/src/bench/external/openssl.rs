@@ -5,13 +5,10 @@ use super::{warn_if_incomplete, ExternalBenchResult, ExternalTool};
 
 const SPEED_SECONDS: &str = "1";
 
-/// Detect OpenSSL 3.5+ with PQC support
 pub(super) fn detect_openssl() -> Option<ExternalTool> {
-    // Try environment variables first, then PATH, then common installation locations
     let candidates: Vec<std::path::PathBuf> = {
         let mut paths = vec![];
 
-        // Check OPENSSL_DIR or OPENSSL_ROOT_DIR environment variables first
         let exe_name = format!("openssl{}", std::env::consts::EXE_SUFFIX);
         if let Ok(openssl_dir) =
             std::env::var("OPENSSL_DIR").or_else(|_| std::env::var("OPENSSL_ROOT_DIR"))
@@ -20,12 +17,10 @@ pub(super) fn detect_openssl() -> Option<ExternalTool> {
             paths.push(base.join("bin").join(&exe_name));
         }
 
-        // Check PATH
         if let Ok(p) = which::which("openssl") {
             paths.push(p);
         }
 
-        // macOS/Linux: Homebrew, common locations (fallback only)
         #[cfg(not(target_os = "windows"))]
         {
             paths.push(std::path::PathBuf::from("/opt/homebrew/bin/openssl"));
@@ -48,15 +43,7 @@ pub(super) fn detect_openssl() -> Option<ExternalTool> {
         };
         let version_str = String::from_utf8_lossy(&output.stdout);
 
-        // Check for OpenSSL 3.5+ (which has native PQC support)
-        // Parse version to support future releases (3.8, 4.0, etc.)
-        // Handles versions like "3.5.0", "3.6.0-alpha", etc.
         let is_supported_version = {
-            /// Parses the leading numeric portion of a version component string.
-            ///
-            /// This handles version strings with suffixes like "5-alpha" or "0-beta1",
-            /// extracting only the numeric prefix (e.g., "5-alpha" -> Some(5)).
-            /// Returns None if the string doesn't start with a digit.
             fn parse_version_number(s: &str) -> Option<u64> {
                 let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
                 s[..end].parse::<u64>().ok()
@@ -89,7 +76,6 @@ pub(super) fn detect_openssl() -> Option<ExternalTool> {
             continue;
         }
 
-        // Verify PQC algorithms are available
         let list_output = match Command::new(&path)
             .args(["list", "-kem-algorithms"])
             .output()
@@ -126,8 +112,7 @@ pub(super) fn run_openssl_benchmark(
         .output()
         .context("Failed to run openssl speed")?;
 
-    // In -mr mode the per-operation +DTP/+R records go to stderr; stdout only
-    // carries the +F summary line.
+    // With -mr, the per-operation records go to stderr and stdout has only the +F summary.
     let stderr = String::from_utf8_lossy(&output.stderr);
     if !output.status.success() {
         if stderr.contains("Unknown algorithm") {
@@ -211,7 +196,6 @@ fn parse_speed_mr(stderr: &str, algo: &str) -> Vec<(&'static str, f64)> {
 mod tests {
     use super::*;
 
-    // Captured stderr of `openssl speed -seconds 1 -mr <ALG>` from OpenSSL 3.5.9.
     const ML_KEM_768_MR: &str = "\
 +DTP:ML-KEM-768:keygen:1
 +R15:30719:ML-KEM-768:1.00

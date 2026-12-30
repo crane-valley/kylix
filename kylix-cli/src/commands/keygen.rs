@@ -7,7 +7,6 @@ use zeroize::Zeroizing;
 use crate::cli::{Algorithm, OutputFormat};
 use crate::io::{encode_output, PendingFile};
 
-/// Generate a key pair for the specified algorithm
 pub(crate) fn cmd_keygen(
     algo: Algorithm,
     output: &str,
@@ -36,24 +35,20 @@ pub(crate) fn cmd_keygen(
         Algorithm::SlhDsaShake256f => dsa_keygen!(slh_dsa::SlhDsaShake256f),
     };
 
-    // Store sizes before zeroization for verbose output
     let pk_size = pk_bytes.len();
     let sk_size = sk_bytes.len();
 
     let out_format = format.unwrap_or_default();
     let pk_encoded = encode_output(&pk_bytes, out_format, pk_label);
     let sk_encoded = encode_output(&sk_bytes, out_format, sk_label);
-    // sk_bytes is Zeroizing<Vec<u8>>, automatically zeroized on drop
 
     let pub_path = format!("{}.pub", output);
     let sec_path = format!("{}.sec", output);
 
-    // Both files are staged before either destination is touched, so a failure up to the first
-    // rename leaves an existing key pair intact.
     let pub_pending = PendingFile::public(pub_path.as_ref(), &pk_encoded)
         .context("Failed to write public key")?;
     let sec_pending = PendingFile::secret(sec_path.as_ref(), &sk_encoded)?;
-    drop(sk_encoded); // zeroize encoded secret key immediately after writing
+    drop(sk_encoded);
     sec_pending.commit()?;
     pub_pending.commit().context("Failed to write public key")?;
 

@@ -1,13 +1,11 @@
 use crate::cli::Algorithm;
 
-/// Display information about supported algorithms
 pub(crate) fn cmd_info() {
     println!("Kylix - Post-Quantum Cryptography Library");
     println!();
     println!("Supported algorithms:");
     println!();
 
-    // ML-KEM algorithms
     println!("  ML-KEM (FIPS 203) - Key Encapsulation Mechanism");
     for (algo, level) in [
         (Algorithm::MlKem512, "Security Level 1 (128-bit)"),
@@ -26,7 +24,6 @@ pub(crate) fn cmd_info() {
     }
     println!();
 
-    // ML-DSA algorithms
     println!("  ML-DSA (FIPS 204) - Digital Signature Algorithm");
     for (algo, level) in [
         (Algorithm::MlDsa44, "Security Level 2 (128-bit)"),
@@ -45,7 +42,6 @@ pub(crate) fn cmd_info() {
     }
     println!();
 
-    // SLH-DSA algorithms
     println!("  SLH-DSA (FIPS 205) - Stateless Hash-Based Digital Signature Algorithm");
     for (algo, level) in [
         (Algorithm::SlhDsaShake128s, "Security Level 1 (small)"),

@@ -1,10 +1,7 @@
-//! ML-KEM benchmarks
-
 use criterion::{criterion_group, criterion_main, Criterion};
 use kylix_pqc::ml_kem::{Kem, MlKem1024, MlKem512, MlKem768};
 use rand::{rng, rngs::StdRng, SeedableRng};
 
-/// Create a seeded RNG for reproducible benchmarks.
 fn seeded_rng() -> StdRng {
     StdRng::seed_from_u64(0x4b594c4958)
 }
@@ -16,7 +13,6 @@ fn bench_ml_kem_512(c: &mut Criterion) {
         b.iter(|| MlKem512::keygen(&mut rng()).unwrap())
     });
 
-    // Use seeded RNG for reproducible encaps/decaps benchmarks
     let (dk, ek) = MlKem512::keygen(&mut seeded_rng()).unwrap();
 
     group.bench_function("encaps", |b| {
@@ -37,7 +33,6 @@ fn bench_ml_kem_768(c: &mut Criterion) {
         b.iter(|| MlKem768::keygen(&mut rng()).unwrap())
     });
 
-    // Use seeded RNG for reproducible encaps/decaps benchmarks
     let (dk, ek) = MlKem768::keygen(&mut seeded_rng()).unwrap();
 
     group.bench_function("encaps", |b| {
@@ -58,7 +53,6 @@ fn bench_ml_kem_1024(c: &mut Criterion) {
         b.iter(|| MlKem1024::keygen(&mut rng()).unwrap())
     });
 
-    // Use seeded RNG for reproducible encaps/decaps benchmarks
     let (dk, ek) = MlKem1024::keygen(&mut seeded_rng()).unwrap();
 
     group.bench_function("encaps", |b| {

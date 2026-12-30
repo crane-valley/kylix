@@ -27,7 +27,6 @@ class ExternalComparisonTests(unittest.TestCase):
         for value in (1.25, 99, 3.125, 2, 4):
             for i, algorithm in enumerate(algorithms):
                 sample = rows(value + 20 * i, algorithm)
-                # Move one liboqs median to a different trial.
                 if algorithm == "ML-KEM-512" and value == 3.125:
                     sample[3]["mean_us"] = 40
                 samples.append(json.dumps({"results": sample[::-1]}))

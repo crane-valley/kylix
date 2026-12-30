@@ -1,5 +1,3 @@
-"""Run isolated Criterion suites, then check apparent slowdowns on the same runner."""
-
 import csv
 from dataclasses import dataclass, field
 import hashlib
@@ -57,7 +55,6 @@ class Suite:
 
 
 def build(rev, target_dir):
-    # Cargo's JSON gives the exact executables even when the target layout changes.
     args = [arg for name in TARGETS for arg in ("--bench", name)]
     text = subprocess.check_output(
         BENCH + args, cwd=rev, env=dict(os.environ, CARGO_TARGET_DIR=str(target_dir)), text=True,
@@ -104,7 +101,6 @@ def parse(text, *, allow_empty=False):
 
 
 def sample(root, rev, binary, options, *, timeout=None):
-    # Reuse each locked build, with a new baseline directory for every invocation.
     with tempfile.TemporaryDirectory(dir=root) as home:
         result = subprocess.run(
             [str(binary.path), "--bench", "--output-format", "bencher", "--noplot", *options],

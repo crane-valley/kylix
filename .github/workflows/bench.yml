@@ -67,15 +67,13 @@ jobs:
       matrix:
         platform: ${{ inputs.platform && fromJSON(format('["{0}"]', inputs.platform)) || fromJSON('["x86_64-linux","arm64-macos","arm64-linux"]') }}
     runs-on: ${{ matrix.platform == 'arm64-macos' && 'macos-latest' || matrix.platform == 'arm64-linux' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
-    # Preserve the original build and screen allowance when adding rechecks.
     timeout-minutes: >-
       ${{ inputs.recheck_minutes == '60' && (inputs.full && 240 || inputs.pairs == '12' && 135 || 105)
           || (inputs.full && 190 || inputs.pairs == '12' && 85 || 55) }}
     env:
-      # Compare the same base with and without this PR, even on a stale branch.
+      # On a pull request this is the merge commit, so a stale branch does not skew the result.
       CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.sha || inputs.candidate }}
       PLATFORM: ${{ matrix.platform }}
-    # Each matrix leg sets only its own alert flag. No PR code runs with write access.
     outputs:
       x86_64-linux: ${{ steps.compare.outputs.x86_64-linux }}
       arm64-macos: ${{ steps.compare.outputs.arm64-macos }}
@@ -205,7 +203,7 @@ jobs:
 
       - name: Build liboqs
         env:
-          # liboqs 0.16.0; fetched by commit because a tag or branch can move
+          # liboqs 0.16.0
           LIBOQS_COMMIT: 5a1a854b0dc9f2141bdc771c555ee60c37950183
         run: |
           git init /tmp/liboqs
@@ -228,7 +226,6 @@ jobs:
           CARGO_TERM_COLOR: never
         shell: bash
         run: |
-          # Runners with the same EPYC model can expose different SIMD features.
           if [[ "$RUNNER_OS" == Linux ]] && command -v lscpu >/dev/null; then
             LC_ALL=C lscpu | grep -E '^(Model name|Flags):' || true
           fi
@@ -249,7 +246,6 @@ jobs:
   external-tool-comment:
     name: External Tools Comment
     needs: external-tool-compare
-    # Fork pull requests only ever get a read-only token, so there is nothing to post with.
     if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false }}
     runs-on: ubuntu-latest
     permissions:
@@ -259,7 +255,6 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: external-bench-${{ github.run_attempt }}-*
-          # Keep the same layout for one or both platforms.
           merge-multiple: true
           path: ${{ runner.temp }}/external-bench
 

@@ -1,5 +1,3 @@
-"""Compare ML-KEM and ML-DSA with liboqs on one GitHub Actions runner."""
-
 import json
 import math
 import os

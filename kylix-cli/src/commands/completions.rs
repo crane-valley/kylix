@@ -4,7 +4,6 @@ use std::io;
 
 use crate::cli::Cli;
 
-/// Generate shell completions
 pub(crate) fn cmd_completions(shell: Shell) {
     let mut cmd = Cli::command();
     generate(shell, &mut cmd, "kylix", &mut io::stdout());

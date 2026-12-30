@@ -1,5 +1,3 @@
-"""Collect fresh, order-balanced measurements separately from the initial screen."""
-
 from collections import Counter
 from dataclasses import dataclass
 from math import sqrt
@@ -15,7 +13,6 @@ EXTENDED_MINUTES = 60
 WARMUP, MEASUREMENT, SAMPLES = 0.05, 0.2, 10
 OPTIONS = ["--warm-up-time", str(WARMUP), "--measurement-time", str(MEASUREMENT),
            "--sample-size", str(SAMPLES), "--nresamples", "1000"]
-# Each quarter samples both execution orders and both same-executable controls.
 QUARTER = ("ABBA", "BAAB", "ABBA", "BAAB", "AAAA", "BBBB")
 QUARTERS = 4
 BLOCKS = QUARTERS * len(QUARTER)
@@ -43,7 +40,6 @@ def schedule(rng):
 def ratio(order, times):
     outer = times[0] * times[3]
     inner = times[1] * times[2]
-    # Always candidate / base. For controls, compare middle slots to outer slots.
     return sqrt(outer / inner if order == "BAAB" else inner / outer)
 
 
@@ -65,19 +61,14 @@ def summarize(blocks):
     if Counter(order for order, _ in blocks) != Counter(QUARTER * QUARTERS):
         raise ValueError("Incomplete or unbalanced recheck")
     changes = sorted(r for order, r in blocks if order in ("ABBA", "BAAB"))
-    # Compare ratios on the same scale. A 10% increase and its reciprocal
-    # are equally large temporal fluctuations for a same-binary control.
     a, b = (median(max(r, 1 / r) for order, r in blocks if order == key)
             for key in ("AAAA", "BBBB"))
     limit = max(SCREEN_RATIO, a, b)
-    # The 4th and 13th ordered values give 97.87% nominal coverage for
-    # the median of 16 independent blocks. Slots within a block are not samples.
     return Evidence(median(changes), changes[3], changes[-4], a, b,
                     sum(r > limit for r in changes))
 
 
 def assess(screen, evidence, requested):
-    """Return a label and whether to send the existing doubling advisory."""
     signal = evidence is not None and evidence.repeated
     suffix = " (budget)" if requested and evidence is None else ""
     if screen.control:
@@ -95,7 +86,6 @@ def assess(screen, evidence, requested):
 
 
 def estimate(screen):
-    # Slow operations need at least one warm-up iteration, then one per sample.
     def slot(ns):
         seconds = ns / 1e9
         return max(WARMUP, seconds) + max(MEASUREMENT, seconds * SAMPLES)
@@ -104,15 +94,12 @@ def estimate(screen):
 
 
 def recheck(cases, run, writer, rng, *, budget_seconds=DEFAULT_MINUTES * 60):
-    """Prioritize comparable cases and never score a partial recheck."""
     start = monotonic()
     deadline = start + budget_seconds
     results = {}
 
     def priority(item):
         _, screen = item
-        # Protect large increases, then fit as many triggered cases as possible
-        # before spending time on optional calibration runs.
         change = screen.change
         if change >= ADVISORY_RATIO:
             return screen.changed or screen.control, 0, 0, -change
@@ -143,14 +130,12 @@ def recheck(cases, run, writer, rng, *, budget_seconds=DEFAULT_MINUTES * 60):
             writer.writerow([name, i, order, *times, 100 * (r - 1), round(now - start, 3)])
             print(f"Block {i} {order} {name} {' '.join(map(str, times))}", flush=True)
             blocks.append((order, r))
-            # Each mixed block runs both binaries twice. Use at least three
-            # before yielding time so a single cold start cannot set the pace.
             if next_cost > deadline - now:
                 continue
             if order in ("ABBA", "BAAB"):
                 mixed_durations.append(now - block_start)
-            # A quarter contains one control per binary. With an odd number
-            # complete, the remaining slots are not balanced between A and B.
+            # After an odd number of controls, the remaining slots are not balanced between A and B
+            # and the projection from mixed blocks is wrong.
             controls = i - len(mixed_durations)
             if controls % 2 or len(mixed_durations) < 3:
                 continue

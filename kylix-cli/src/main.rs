@@ -1,5 +1,3 @@
-//! Kylix CLI - Post-quantum cryptography command-line tool.
-
 #[macro_use]
 mod macros;
 mod cli;

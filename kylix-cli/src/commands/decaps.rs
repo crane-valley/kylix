@@ -13,7 +13,6 @@ use crate::io::{
 
 const SECRET_KEY_LABELS: [&str; 1] = [Algorithm::MlKem768.info().sec_label];
 
-/// Decapsulate a shared secret
 pub(crate) fn cmd_decaps(
     key: &PathBuf,
     input: Option<&PathBuf>,
@@ -45,7 +44,7 @@ pub(crate) fn cmd_decaps(
     )?;
     let hex_hint = key.hex_hint;
     let sk_bytes = Zeroizing::new(key.bytes);
-    drop(sk_data); // zeroize raw key string immediately after decoding
+    drop(sk_data);
 
     let out_format = format.unwrap_or_default();
     let algo =
@@ -87,15 +86,14 @@ pub(crate) fn cmd_decaps(
         Algorithm::MlKem1024 => {
             kem_decaps!(ml_kem::ml_kem_1024, ml_kem::MlKem1024, sk_bytes, ct_bytes)
         }
-        // detect_kem_from_sec_key only returns ML-KEM variants, so this is unreachable
         _ => unreachable!(),
     };
     let ss_bytes = Zeroizing::new(ss_bytes_raw);
-    drop(sk_bytes); // zeroize secret key bytes immediately after decapsulation
+    drop(sk_bytes);
 
     let ss_len = ss_bytes.len();
     let ss_encoded = encode_output(&ss_bytes, out_format, "SHARED SECRET");
-    drop(ss_bytes); // zeroize shared secret bytes immediately after encoding
+    drop(ss_bytes);
     if let Some(sf_path) = secret_file {
         write_secret_file(sf_path, &ss_encoded)?;
         if verbose {
@@ -105,7 +103,7 @@ pub(crate) fn cmd_decaps(
         write_secret_to_stderr("Shared secret", &ss_encoded)
             .context("Failed to write shared secret to stderr")?;
     }
-    drop(ss_encoded); // zeroize encoded shared secret immediately after output
+    drop(ss_encoded);
 
     if verbose {
         eprintln!("Shared secret size: {} bytes", ss_len);

@@ -48,13 +48,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The only job holding a write token. It runs no repository or dependency
-  # code: it only feeds the bench job's text output to the benchmark action.
-  # One job, not a matrix, so the gh-pages pushes cannot race each other.
+  # Separate from `bench`, so that no repository or dependency code runs with the write token.
+  # One job instead of a matrix, so that the gh-pages pushes cannot race each other.
   publish:
     name: Publish
     needs: bench
-    # A failed platform must not block the platforms that did produce output.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
@@ -63,13 +61,11 @@ jobs:
       group: bench-track-publish
       cancel-in-progress: false
     steps:
-      # The action needs a git work tree to switch to gh-pages in; it pushes
-      # with github-token in the remote URL, so no persisted credentials.
+      # The benchmark action switches this work tree to gh-pages.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Outside the work tree, so the gh-pages switch never sees these files.
       - name: Download benchmark outputs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

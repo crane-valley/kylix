@@ -10,17 +10,14 @@ use std::time::{Duration, Instant};
 
 use crate::cli::Algorithm;
 
-/// Run a single benchmark and return timing data
 fn run_benchmark<F>(iterations: u64, mut f: F) -> Vec<Duration>
 where
     F: FnMut(),
 {
-    // Warmup
     for _ in 0..iterations.min(10) {
         f();
     }
 
-    // Actual benchmark
     let mut times = Vec::with_capacity(iterations.min(super::MAX_ITERATIONS) as usize);
     for _ in 0..iterations {
         let start = Instant::now();
@@ -30,11 +27,9 @@ where
     times
 }
 
-/// Generic benchmark for KEM algorithms
 fn bench_kem_variant<K: Kem>(algo_name: &str, iterations: u64) -> Vec<BenchmarkResult> {
     let mut results = Vec::new();
 
-    // KeyGen - RNG initialized outside the loop
     {
         let mut bench_rng = rng();
         let times = run_benchmark(iterations, || {
@@ -45,7 +40,6 @@ fn bench_kem_variant<K: Kem>(algo_name: &str, iterations: u64) -> Vec<BenchmarkR
         ));
     }
 
-    // Encaps - RNG initialized outside the loop
     {
         let mut setup_rng = rng();
         let (_dk, ek) = K::keygen(&mut setup_rng).unwrap();
@@ -58,7 +52,6 @@ fn bench_kem_variant<K: Kem>(algo_name: &str, iterations: u64) -> Vec<BenchmarkR
         ));
     }
 
-    // Decaps
     {
         let mut setup_rng = rng();
         let (dk, ek) = K::keygen(&mut setup_rng).unwrap();
@@ -74,19 +67,17 @@ fn bench_kem_variant<K: Kem>(algo_name: &str, iterations: u64) -> Vec<BenchmarkR
     results
 }
 
-/// Generic benchmark for DSA algorithms
 fn bench_dsa_variant<S: Signer>(algo: Algorithm, iterations: u64) -> Vec<BenchmarkResult> {
     let algo_name = algo.to_string();
     let algo_name = algo_name.as_str();
     let mut results = Vec::new();
-    // Match the message length used by liboqs speed_sig for ML-DSA.
+    // liboqs speed_sig signs 50 bytes.
     let message: &[u8] = if algo.is_slh_dsa() {
         b"The quick brown fox jumps over the lazy dog"
     } else {
         &[0; 50]
     };
 
-    // KeyGen - RNG initialized outside the loop
     {
         let mut bench_rng = rng();
         let times = run_benchmark(iterations, || {
@@ -97,7 +88,6 @@ fn bench_dsa_variant<S: Signer>(algo: Algorithm, iterations: u64) -> Vec<Benchma
         ));
     }
 
-    // Sign
     {
         let mut setup_rng = rng();
         let (sk, _vk) = S::keygen(&mut setup_rng).unwrap();
@@ -114,7 +104,6 @@ fn bench_dsa_variant<S: Signer>(algo: Algorithm, iterations: u64) -> Vec<Benchma
         results.push(BenchmarkResult::new(algo_name, "sign", iterations, &times));
     }
 
-    // Verify
     {
         let mut setup_rng = rng();
         let (sk, vk) = S::keygen(&mut setup_rng).unwrap();
@@ -130,7 +119,6 @@ fn bench_dsa_variant<S: Signer>(algo: Algorithm, iterations: u64) -> Vec<Benchma
     results
 }
 
-/// Run benchmarks for one algorithm
 pub(super) fn bench_algorithm(algo: Algorithm, iterations: u64) -> Vec<BenchmarkResult> {
     let algo_name = algo.to_string();
 

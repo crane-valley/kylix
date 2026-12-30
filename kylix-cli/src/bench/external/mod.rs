@@ -7,7 +7,6 @@ use super::CompareTool;
 use liboqs::{detect_liboqs, run_liboqs_kem_benchmark, run_liboqs_sig_benchmark};
 use openssl::{detect_openssl, run_openssl_benchmark};
 
-/// Detected external PQC tool
 #[derive(Debug, Clone)]
 pub(super) struct ExternalTool {
     pub(super) name: String,
@@ -15,7 +14,6 @@ pub(super) struct ExternalTool {
     pub(super) version: String,
 }
 
-/// Benchmark results from an external tool
 #[derive(Debug, Clone)]
 pub(super) struct ExternalBenchResult {
     pub(super) tool_name: String,
@@ -24,21 +22,17 @@ pub(super) struct ExternalBenchResult {
     pub(super) mean_us: f64,
 }
 
-/// Detect available external PQC tools
 pub(super) fn detect_external_tools(filter: Option<&Vec<CompareTool>>) -> Vec<ExternalTool> {
     let mut tools = Vec::new();
 
-    // Check if tool should be included based on filter
     let should_include = |tool: CompareTool| -> bool { filter.is_none_or(|f| f.contains(&tool)) };
 
-    // Detect liboqs speed_kem tool
     if should_include(CompareTool::Liboqs) {
         if let Some(tool) = detect_liboqs() {
             tools.push(tool);
         }
     }
 
-    // Detect OpenSSL 3.5+ with PQC support
     if should_include(CompareTool::Openssl) {
         if let Some(tool) = detect_openssl() {
             tools.push(tool);
@@ -48,7 +42,6 @@ pub(super) fn detect_external_tools(filter: Option<&Vec<CompareTool>>) -> Vec<Ex
     tools
 }
 
-/// Run benchmarks on external tools
 pub(super) fn run_external_benchmarks(
     tools: &[ExternalTool],
     algo: &str,
@@ -82,8 +75,6 @@ pub(super) fn run_external_benchmarks(
     results
 }
 
-/// Warn when a tool's output did not yield every expected operation, so a
-/// missing row in the comparison is never silent.
 fn warn_if_incomplete(
     source: &str,
     algo: &str,

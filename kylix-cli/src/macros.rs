@@ -1,5 +1,3 @@
-// Algorithm dispatch macros — eliminate per-variant boilerplate in cmd_* functions.
-
 macro_rules! kem_keygen {
     ($algo:ty) => {{
         let (dk, ek) = <$algo>::keygen(&mut ::rand::rng())
@@ -44,7 +42,6 @@ macro_rules! kem_decaps {
     }};
 }
 
-// Both operations must make the same choice between streaming and buffered input.
 macro_rules! dispatch_signature {
     ($algorithm:expr, $ml:ident, $slh:ident) => {{
         use $crate::cli::Algorithm;

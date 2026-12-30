@@ -11,13 +11,10 @@ license = "MIT"
 repository = "https://github.com/crane-valley/kylix-cli"
 
 [workspace.dependencies]
-# Multiple source revisions share the same workspace version. Pin the reviewed commit.
 kylix-pqc = { git = "https://github.com/crane-valley/kylix", rev = "e6137946d3bd0ab8c83174286df771d9edad4115", version = "0.5.0" }
 
-# Internal crates
 kylix-bench = { path = "kylix-bench", version = "0.5.3" }
 
-# CLI dependencies
 clap = { version = "4.5", features = ["derive"] }
 clap_complete = "4.5"
 hex = "0.4"
@@ -38,14 +35,11 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Threading",
 ] }
 
-# Benchmark-only dependencies
 which = "8.0"
 tempfile = "3.27"
 criterion = { version = "0.8", features = ["html_reports"] }
 
-# Optimize the crates that do the crypto work in dev/test builds. kylix-pqc only
-# re-exports them, so an override on kylix-pqc alone leaves them at opt-level 0
-# (ML-KEM-768 keygen ~18x slower, SLH-DSA signing takes seconds).
+# kylix-pqc only re-exports these crates, so an override on it alone leaves them at opt-level 0.
 [profile.dev.package]
 kylix-core = { opt-level = 2 }
 kylix-ml-kem = { opt-level = 2 }
@@ -69,7 +63,6 @@ lto = true
 codegen-units = 1
 panic = "abort"
 
-# The profile that 'dist' will build with
 [profile.dist]
 inherits = "release"
 lto = "thin"

@@ -21,7 +21,6 @@ fn input_capacity(file: &File) -> Result<usize> {
     Ok(usize::try_from(len)?.saturating_add(1))
 }
 
-/// Sign a file with ML-DSA or SLH-DSA
 pub(crate) fn cmd_sign(
     key: &Path,
     input: &Path,
@@ -48,13 +47,11 @@ pub(crate) fn cmd_sign(
     let key_label = key.pem_label;
     let hex_hint = key.hex_hint;
     let sk_bytes = Zeroizing::new(key.bytes);
-    drop(sk_data); // zeroize raw key string immediately after decoding
+    drop(sk_data);
 
     let out_format = format.unwrap_or_default();
 
-    // Use explicit algorithm if provided, otherwise detect from key size
     let algo = if let Some(a) = explicit_algo {
-        // Validate key size matches the explicit algorithm
         if a.is_kem() {
             bail!("Algorithm {} is not a signature algorithm", a);
         }

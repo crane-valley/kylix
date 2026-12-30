@@ -8,16 +8,13 @@ fn duration_as_microseconds(duration: std::time::Duration) -> f64 {
     duration.as_nanos() as f64 / 1000.0
 }
 
-/// Format comparison table
 pub(super) fn format_comparison_table(
     kylix_results: &[BenchmarkResult],
     external_results: &[ExternalBenchResult],
     report_format: ReportFormat,
 ) -> String {
-    // Group results by algorithm
     let mut by_algo: BTreeMap<String, Vec<(&str, &str, f64)>> = BTreeMap::new();
 
-    // Add Kylix results
     for r in kylix_results {
         let algo = r.algorithm.clone();
         by_algo.entry(algo).or_default().push((
@@ -27,7 +24,6 @@ pub(super) fn format_comparison_table(
         ));
     }
 
-    // Add external results
     for r in external_results {
         by_algo.entry(r.algorithm.clone()).or_default().push((
             &r.tool_name,
@@ -36,7 +32,6 @@ pub(super) fn format_comparison_table(
         ));
     }
 
-    // Check if OpenSSL was detected
     let has_openssl = external_results.iter().any(|r| r.tool_name == "OpenSSL");
 
     match report_format {
@@ -54,7 +49,6 @@ fn format_comparison_text(
     output.push_str("Kylix Benchmark Comparison\n");
     output.push_str("==========================\n\n");
 
-    // Add fairness note only when OpenSSL is detected
     if has_openssl {
         output.push_str(
             "Note: OpenSSL figures come from its own in-process benchmark (`openssl speed`).\n",
@@ -72,13 +66,11 @@ fn format_comparison_text(
         output.push_str(&"-".repeat(algo.len()));
         output.push('\n');
 
-        // Group by tool
         let mut by_tool: BTreeMap<&str, Vec<(&str, f64)>> = BTreeMap::new();
         for (tool, op, time) in results {
             by_tool.entry(*tool).or_default().push((*op, *time));
         }
 
-        // Find Kylix times for comparison
         let kylix_times: BTreeMap<&str, f64> = by_tool
             .get("Kylix")
             .map(|v| v.iter().cloned().collect())
@@ -93,10 +85,8 @@ fn format_comparison_text(
                         .filter(|kt| **kt > 0.0 && *time > 0.0)
                         .map(|kt| {
                             if *kt < *time {
-                                // Kylix is faster (kt < time means Kylix took less time)
                                 format!(" (Kylix {:.1}x faster)", time / kt)
                             } else if *kt > *time {
-                                // Kylix is slower (kt > time means Kylix took more time)
                                 format!(" (Kylix {:.1}x slower)", kt / time)
                             } else {
                                 " (same speed as Kylix)".to_string()
@@ -122,7 +112,6 @@ fn format_comparison_markdown(
     let mut output = String::new();
     output.push_str("# Kylix Benchmark Comparison\n\n");
 
-    // Add fairness note only when OpenSSL is detected
     if has_openssl {
         output.push_str(
             "> **Note:** OpenSSL figures come from its own in-process benchmark (`openssl speed`).\n",
@@ -137,7 +126,6 @@ fn format_comparison_markdown(
     for (algo, results) in by_algo {
         output.push_str(&format!("## {}\n\n", algo));
 
-        // Collect unique tools and operations
         let mut tools: Vec<&str> = results.iter().map(|(t, _, _)| *t).collect();
         tools.sort();
         tools.dedup();
@@ -146,7 +134,6 @@ fn format_comparison_markdown(
         ops.sort();
         ops.dedup();
 
-        // Build table header
         output.push_str("| Library |");
         for op in &ops {
             output.push_str(&format!(" {} |", op));
@@ -159,7 +146,6 @@ fn format_comparison_markdown(
         }
         output.push('\n');
 
-        // Build table rows
         for tool in &tools {
             output.push_str(&format!("| {} |", tool));
             for op in &ops {

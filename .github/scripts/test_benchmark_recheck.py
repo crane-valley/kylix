@@ -26,7 +26,6 @@ class EvidenceTests(unittest.TestCase):
                                  {"ABBA": 2, "BAAB": 2, "AAAA": 1, "BBBB": 1})
 
     def test_ratio_cancels_multiplicative_drift_in_both_orders(self):
-        # Doubling the background time every slot leaves a 10% candidate effect.
         self.assertAlmostEqual(check.ratio("ABBA", [10, 22, 44, 80]), 1.1)
         self.assertAlmostEqual(check.ratio("BAAB", [11, 20, 40, 88]), 1.1)
         self.assertEqual(check.ratio("AAAA", [10, 20, 40, 80]), 1)
@@ -159,8 +158,8 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(list(results), ["large", "small"])
 
     def test_control_order_does_not_discard_a_case_that_fits_the_budget(self):
-        # 48 slots per side take 594 s. Running BBBB before AAAA can make a
-        # projection from the remaining block count alone exceed 600 s.
+        # All slots take 594 s. If BBBB runs before AAAA, a projection from the block count alone
+        # can exceed 600 s.
         cases = {"double": check.Screen(375_000_000, 750_000_000, (2,)),
                  "other": check.Screen(10, 11, (1.1,))}
 

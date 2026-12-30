@@ -215,10 +215,6 @@ fn signature_algorithm_parser() -> impl TypedValueParser<Value = Algorithm> {
     .try_map(|name| Algorithm::from_str(&name, false))
 }
 
-/// Supported post-quantum cryptographic algorithms for CLI operations.
-///
-/// This enum is used across all CLI subcommands (keygen, encaps, decaps, sign, verify, bench)
-/// to specify which algorithm variant to use.
 #[derive(Copy, Clone, PartialEq, Eq, ValueEnum)]
 pub enum Algorithm {
     /// ML-KEM-512 (NIST Security Level 1, 128-bit)
@@ -260,7 +256,6 @@ pub enum Algorithm {
 }
 
 impl Algorithm {
-    /// Returns true if this is a KEM algorithm
     pub(crate) fn is_kem(&self) -> bool {
         matches!(
             self,
@@ -278,7 +273,6 @@ impl Algorithm {
         }
     }
 
-    /// Returns true if this is an SLH-DSA algorithm
     pub(crate) fn is_slh_dsa(&self) -> bool {
         matches!(
             self,
@@ -321,17 +315,15 @@ fn ambiguous_slh_dsa_key(size: usize, level: u16) -> anyhow::Error {
     )
 }
 
-/// Algorithm metadata for size detection and display.
 pub struct AlgorithmInfo {
     pub pub_key_size: usize,
     pub sec_key_size: usize,
-    pub output_size: usize, // ciphertext for KEM, signature for DSA
+    pub output_size: usize,
     pub pub_label: &'static str,
     pub sec_label: &'static str,
 }
 
 impl Algorithm {
-    /// Get algorithm metadata.
     pub const fn info(&self) -> AlgorithmInfo {
         match self {
             Algorithm::MlKem512 => AlgorithmInfo {
@@ -421,7 +413,6 @@ impl Algorithm {
         }
     }
 
-    /// Detect KEM algorithm from public key size.
     pub(crate) fn detect_kem_from_pub_key(size: usize) -> Result<Self> {
         match size {
             MlKem512::ENCAPSULATION_KEY_SIZE => Ok(Algorithm::MlKem512),
@@ -438,7 +429,6 @@ impl Algorithm {
         }
     }
 
-    /// Detect KEM algorithm from secret key size.
     pub(crate) fn detect_kem_from_sec_key(size: usize) -> Result<Self> {
         match size {
             MlKem512::DECAPSULATION_KEY_SIZE => Ok(Algorithm::MlKem512),
@@ -455,8 +445,6 @@ impl Algorithm {
         }
     }
 
-    /// Detect DSA algorithm from signing key size.
-    /// SLH-DSA small/fast variants share key sizes, so auto-detection is ambiguous.
     pub(crate) fn detect_dsa_from_signing_key(size: usize) -> Result<Self> {
         match size {
             MlDsa44::SIGNING_KEY_SIZE => Ok(Algorithm::MlDsa44),
@@ -473,8 +461,6 @@ impl Algorithm {
         }
     }
 
-    /// Detect DSA algorithm from verification key size.
-    /// SLH-DSA small/fast variants share key sizes, so auto-detection is ambiguous.
     pub(crate) fn detect_dsa_from_verification_key(size: usize) -> Result<Self> {
         match size {
             MlDsa44::VERIFICATION_KEY_SIZE => Ok(Algorithm::MlDsa44),

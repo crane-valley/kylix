@@ -28,7 +28,6 @@ rand.workspace = true
 zeroize.workspace = true
 serde_json.workspace = true
 
-# Benchmark-only dependencies (optional)
 kylix-bench = { workspace = true, optional = true }
 which = { workspace = true, optional = true }
 
