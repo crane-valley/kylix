@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'kylix-core/src/**'
       - 'kylix-ml-kem/src/**'
       - '.github/workflows/ml-kem-comparison.yml'
 

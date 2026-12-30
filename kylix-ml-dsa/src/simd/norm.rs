@@ -1,6 +1,7 @@
 use crate::poly::Poly;
 use subtle::{Choice, ConstantTimeEq};
 
+#[cfg_attr(target_arch = "aarch64", allow(clippy::unnecessary_wraps))]
 pub(crate) fn check(polys: &[Poly], bound: i32) -> Option<Choice> {
     #[cfg(target_arch = "x86_64")]
     if !super::has_avx2() {

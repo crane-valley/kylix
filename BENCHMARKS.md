@@ -1,11 +1,12 @@
 # Kylix Benchmark Results
 
 > Measurement provenance: the tables below come from several separate
-> benchmark runs recorded between 2026-01-22 and 2026-01-25, and none of
-> them has been re-measured since. Each table is labelled with the commit
-> that recorded it. Figures from different runs are not comparable with
-> each other, and several tables disagree on the same operation. Treat the
-> absolute numbers as stale and re-run the benchmarks before quoting them.
+> benchmark runs. Only the SLH-DSA Summary was measured again, on
+> 2026-12-31. All other tables date from 2026-01-22 to 2026-01-25. Each
+> table is labelled with the commit that it measured or that recorded it.
+> Figures from different runs are not comparable with each other, and
+> several tables disagree on the same operation. Treat the absolute numbers
+> from January 2026 as stale and re-run the benchmarks before quoting them.
 
 ## SLH-DSA Performance
 
@@ -13,13 +14,18 @@ Benchmarks for SLH-DSA "fast" variants only. The "small" variants are significan
 
 ### Summary
 
-Run: commit 5a41db3 (2026-01-24).
+Run: commit 977adff (2026-12-31), with
+`cargo bench -p kylix-bench --bench slh_dsa` of
+[kylix-cli](https://github.com/crane-valley/kylix-cli) 6f28983 built against
+it. Intel i5-13500 with run-time detected AVX2, Windows 11, Rust 1.100.1 with
+default flags, one pinned P-core, no `parallel` feature. The values are the
+point estimates of criterion.
 
 | Algorithm | KeyGen | Sign | Verify |
 |-----------|--------|------|--------|
-| SLH-DSA-SHAKE-128f | 2.62 ms | 61.1 ms | 3.66 ms |
-| SLH-DSA-SHAKE-192f | 3.78 ms | 97.6 ms | 5.31 ms |
-| SLH-DSA-SHAKE-256f | 10.0 ms | 201.3 ms | 5.41 ms |
+| SLH-DSA-SHAKE-128f | 0.45 ms | 10.9 ms | 0.70 ms |
+| SLH-DSA-SHAKE-192f | 0.71 ms | 18.5 ms | 1.06 ms |
+| SLH-DSA-SHAKE-256f | 1.85 ms | 37.4 ms | 1.10 ms |
 
 ### Key/Signature Sizes
 
@@ -31,9 +37,11 @@ Run: commit 5a41db3 (2026-01-24).
 
 ### Library Comparison (SLH-DSA-SHAKE-128f)
 
-Run: commit 57c10df (2026-01-25). Separate run from the Summary above, which
-reports different Kylix figures for the same operations. These are historical
-figures and cannot be reproduced with the current `kylix-bench` crate.
+Run: commit 57c10df (2026-01-25). Separate run, not comparable with the Summary
+above. It predates the multi-lane Keccak engine, whose effect
+[ADR 0005](docs/adr/0005-share-one-multi-lane-keccak-engine.md) measures under
+equal conditions. These are historical figures and cannot be reproduced with
+the current `kylix-bench` crate.
 
 | Library | KeyGen | Sign | Verify |
 |---------|--------|------|--------|
@@ -46,7 +54,7 @@ figures and cannot be reproduced with the current `kylix-bench` crate.
 - Signing is the slowest operation due to hypertree computation
 - "Small" variants (128s/192s/256s) have smaller signatures but are ~10x slower
 - Enable `--features parallel` for multi-threaded FORS computation (improves signing performance)
-- In the historical comparison run, Kylix was ~10% slower than RustCrypto (room for optimization)
+- In the historical comparison run, Kylix was ~10% slower than RustCrypto
 
 ---
 
@@ -211,7 +219,8 @@ explains the rule and its measurements.
 ### ML-KEM pull request reports
 
 The [ML-KEM comparison workflow](.github/workflows/ml-kem-comparison.yml)
-runs on PRs to `main` that change `kylix-ml-kem/src/` or the workflow itself.
+runs on PRs to `main` that change `kylix-core/src/`, `kylix-ml-kem/src/` or
+the workflow itself.
 Each Linux and macOS job summarizes the comparison with liboqs. For
 same-repository PRs, except Dependabot runs, a separate job posts one
 comment per OS once both comparisons succeed, with a link to the producing
