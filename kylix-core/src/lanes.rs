@@ -39,28 +39,56 @@ impl<const L: usize> Drop for State<L> {
 
 impl<const L: usize> ZeroizeOnDrop for State<L> {}
 
-/// Proof that this CPU can permute `L` states in one vector: 8 with AVX-512F
-/// (Rust 1.89 or newer), 4 with AVX2, 2 with the AArch64 SHA-3 extension.
+/// Proof that this CPU can permute `L` states at once: 8 with AVX-512F (Rust
+/// 1.89 or newer), 4 with AVX2, 2 with NEON, 1 with BMI1 and BMI2.
 #[derive(Clone, Copy, Debug)]
 pub struct Engine<const L: usize> {
-    _detected: (),
+    extended: bool,
+}
+
+#[allow(unused_macros)]
+macro_rules! detected {
+    ($query:ident, $($feature:tt),+) => {{
+        #[cfg(feature = "std")]
+        {
+            $(std::arch::$query!($feature))&&+
+        }
+        #[cfg(not(feature = "std"))]
+        {
+            cfg!(all($(target_feature = $feature),+))
+        }
+    }};
 }
 
 impl<const L: usize> Engine<L> {
     /// Query the CPU with `std`, or the enabled target features without it.
+    /// NEON must always be enabled at compile time.
     #[inline]
     #[must_use]
     pub fn detect() -> Option<Self> {
-        let supported = match L {
+        let (supported, extended) = match L {
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            8 => avx512::available(),
+            8 => (avx512::available(), false),
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            4 => avx2::available(),
+            4 => (
+                detected!(is_x86_feature_detected, "avx2"),
+                avx512::vl_available(),
+            ),
+            #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+            1 => (detected!(is_x86_feature_detected, "bmi1", "bmi2"), false),
             #[cfg(all(feature = "simd", target_arch = "aarch64", target_feature = "neon"))]
-            2 => neon::available(),
-            _ => false,
+            2 => (true, detected!(is_aarch64_feature_detected, "sha3")),
+            _ => (false, false),
         };
-        supported.then_some(Self { _detected: () })
+        supported.then_some(Self { extended })
+    }
+
+    /// Whether four lanes use AVX-512VL, or two lanes the AArch64 SHA-3
+    /// extension. Both have rotates and three-input logic that shorten a round.
+    #[inline]
+    #[must_use]
+    pub const fn is_extended(self) -> bool {
+        self.extended
     }
 
     /// Apply Keccak-f\[1600\] to every state.
@@ -68,16 +96,22 @@ impl<const L: usize> Engine<L> {
     pub fn permute(self, state: &mut State<L>) {
         let words = state.words.as_mut_ptr();
         let scratch = state.scratch.as_mut_ptr();
-        // SAFETY: `detect` is the only constructor, so the CPU has the features
-        // of the backend selected by `L`. Each backend asserts with `fits` that
-        // both exclusively borrowed arrays have the layout of its vectors.
-        match L {
+        // SAFETY: only `detect` constructs an engine, so the CPU has the features
+        // of the backend selected by `L` and `extended`. Each backend asserts with
+        // `fits` that both exclusively borrowed arrays have its vector layout.
+        match (L, self.extended) {
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            8 => unsafe { avx512::permute(&mut *words.cast(), &mut *scratch.cast()) },
+            (8, _) => unsafe { avx512::permute(&mut *words.cast(), &mut *scratch.cast()) },
             #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-            4 => unsafe { avx2::permute(&mut *words.cast(), &mut *scratch.cast()) },
+            (4, true) => unsafe { avx512::permute_vl(&mut *words.cast(), &mut *scratch.cast()) },
+            #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+            (4, false) => unsafe { avx2::permute(&mut *words.cast(), &mut *scratch.cast()) },
+            #[cfg(all(feature = "simd", target_arch = "x86_64"))]
+            (1, _) => unsafe { bmi::permute(&mut *words.cast(), &mut *scratch.cast()) },
             #[cfg(all(feature = "simd", target_arch = "aarch64", target_feature = "neon"))]
-            2 => unsafe { neon::permute(&mut *words.cast(), &mut *scratch.cast()) },
+            (2, true) => unsafe { neon::permute_sha3(&mut *words.cast(), &mut *scratch.cast()) },
+            #[cfg(all(feature = "simd", target_arch = "aarch64", target_feature = "neon"))]
+            (2, false) => unsafe { neon::permute(&mut *words.cast(), &mut *scratch.cast()) },
             _ => {
                 let _ = (words, scratch);
                 unreachable!("no engine has this width");
@@ -167,7 +201,6 @@ mod rounds {
                     }
                 }};
             }
-            // FIPS 202: source of each output word under pi, and its rho offset.
             row!(0, 0 => 0, 6 => 44, 12 => 43, 18 => 21, 24 => 14);
             row!(5, 3 => 28, 9 => 20, 10 => 3, 16 => 45, 22 => 61);
             row!(10, 1 => 1, 7 => 6, 13 => 25, 19 => 8, 20 => 18);
@@ -179,12 +212,54 @@ mod rounds {
 
     #[inline(always)]
     pub(super) unsafe fn permute<W: Word>(a: &mut [W; 25], b: &mut [W; 25]) {
+        // A vector-aligned local makes LLVM realign the frame. Without it, spill
+        // slots are 16-byte aligned, and AVX2 loses up to 20% on cache line splits.
+        core::hint::black_box(&unsafe { W::splat(0) });
         for rc in RC.chunks_exact(2) {
             unsafe {
                 round(a, b, rc[0]);
                 round(b, a, rc[1]);
             }
         }
+    }
+}
+
+#[cfg(all(feature = "simd", target_arch = "x86_64"))]
+mod bmi {
+    use super::rounds;
+
+    const _: () = assert!(super::fits::<u64, 1>());
+
+    impl rounds::Word for u64 {
+        #[inline(always)]
+        unsafe fn splat(x: u64) -> Self {
+            x
+        }
+        #[inline(always)]
+        unsafe fn xor(self, other: Self) -> Self {
+            self ^ other
+        }
+        #[inline(always)]
+        unsafe fn xor5(v: [Self; 5]) -> Self {
+            v[0] ^ v[1] ^ v[2] ^ v[3] ^ v[4]
+        }
+        #[inline(always)]
+        unsafe fn xor_rol1(self, other: Self) -> Self {
+            self ^ other.rotate_left(1)
+        }
+        #[inline(always)]
+        unsafe fn xor_then_rol<const LEFT: i32, const RIGHT: i32>(self, other: Self) -> Self {
+            (self ^ other).rotate_left(LEFT as u32)
+        }
+        #[inline(always)]
+        unsafe fn chi(self, b: Self, c: Self) -> Self {
+            self ^ (!b & c)
+        }
+    }
+
+    #[target_feature(enable = "bmi1,bmi2")]
+    pub(super) unsafe fn permute(a: &mut [u64; 25], b: &mut [u64; 25]) {
+        unsafe { rounds::permute(a, b) }
     }
 }
 
@@ -228,18 +303,6 @@ mod avx2 {
         }
     }
 
-    #[inline]
-    pub(super) fn available() -> bool {
-        #[cfg(feature = "std")]
-        {
-            std::arch::is_x86_feature_detected!("avx2")
-        }
-        #[cfg(not(feature = "std"))]
-        {
-            cfg!(target_feature = "avx2")
-        }
-    }
-
     #[target_feature(enable = "avx2")]
     pub(super) unsafe fn permute(a: &mut [__m256i; 25], b: &mut [__m256i; 25]) {
         unsafe { rounds::permute(a, b) }
@@ -252,52 +315,86 @@ mod avx512 {
     use super::rounds;
     use core::arch::x86_64::*;
 
-    const _: () = assert!(super::fits::<__m512i, 8>());
+    // A separate type, because `__m256i` already has the AVX2 operations.
+    #[derive(Clone, Copy)]
+    #[repr(transparent)]
+    pub(super) struct Vl(__m256i);
 
-    impl rounds::Word for __m512i {
-        #[inline(always)]
-        unsafe fn splat(x: u64) -> Self {
-            unsafe { _mm512_set1_epi64(x as i64) }
-        }
-        #[inline(always)]
-        unsafe fn xor(self, other: Self) -> Self {
-            unsafe { _mm512_xor_si512(self, other) }
-        }
-        #[inline(always)]
-        unsafe fn xor5(v: [Self; 5]) -> Self {
-            unsafe {
-                let w = _mm512_ternarylogic_epi64::<0x96>(v[0], v[1], v[2]);
-                _mm512_ternarylogic_epi64::<0x96>(w, v[3], v[4])
+    #[derive(Clone, Copy)]
+    #[repr(transparent)]
+    pub(super) struct Wide(__m512i);
+
+    const _: () = assert!(super::fits::<Vl, 4>());
+    const _: () = assert!(super::fits::<Wide, 8>());
+
+    macro_rules! impl_word {
+        ($word:ident, $splat:ident, $xor:ident, $ternary:ident, $rol:ident) => {
+            impl rounds::Word for $word {
+                #[inline(always)]
+                unsafe fn splat(x: u64) -> Self {
+                    unsafe { Self($splat(x as i64)) }
+                }
+                #[inline(always)]
+                unsafe fn xor(self, other: Self) -> Self {
+                    unsafe { Self($xor(self.0, other.0)) }
+                }
+                #[inline(always)]
+                unsafe fn xor5(v: [Self; 5]) -> Self {
+                    unsafe {
+                        let w = $ternary::<0x96>(v[0].0, v[1].0, v[2].0);
+                        Self($ternary::<0x96>(w, v[3].0, v[4].0))
+                    }
+                }
+                #[inline(always)]
+                unsafe fn xor_rol1(self, other: Self) -> Self {
+                    unsafe { self.xor(Self($rol::<1>(other.0))) }
+                }
+                #[inline(always)]
+                unsafe fn xor_then_rol<const LEFT: i32, const RIGHT: i32>(
+                    self,
+                    other: Self,
+                ) -> Self {
+                    unsafe { Self($rol::<LEFT>(self.xor(other).0)) }
+                }
+                #[inline(always)]
+                unsafe fn chi(self, b: Self, c: Self) -> Self {
+                    unsafe { Self($ternary::<0xd2>(self.0, b.0, c.0)) }
+                }
             }
-        }
-        #[inline(always)]
-        unsafe fn xor_rol1(self, other: Self) -> Self {
-            unsafe { self.xor(_mm512_rol_epi64::<1>(other)) }
-        }
-        #[inline(always)]
-        unsafe fn xor_then_rol<const LEFT: i32, const RIGHT: i32>(self, other: Self) -> Self {
-            unsafe { _mm512_rol_epi64::<LEFT>(self.xor(other)) }
-        }
-        #[inline(always)]
-        unsafe fn chi(self, b: Self, c: Self) -> Self {
-            unsafe { _mm512_ternarylogic_epi64::<0xd2>(self, b, c) }
-        }
+        };
     }
+    impl_word!(
+        Vl,
+        _mm256_set1_epi64x,
+        _mm256_xor_si256,
+        _mm256_ternarylogic_epi64,
+        _mm256_rol_epi64
+    );
+    impl_word!(
+        Wide,
+        _mm512_set1_epi64,
+        _mm512_xor_si512,
+        _mm512_ternarylogic_epi64,
+        _mm512_rol_epi64
+    );
 
     #[inline]
     pub(super) fn available() -> bool {
-        #[cfg(feature = "std")]
-        {
-            std::arch::is_x86_feature_detected!("avx512f")
-        }
-        #[cfg(not(feature = "std"))]
-        {
-            cfg!(target_feature = "avx512f")
-        }
+        detected!(is_x86_feature_detected, "avx512f")
+    }
+
+    #[inline]
+    pub(super) fn vl_available() -> bool {
+        detected!(is_x86_feature_detected, "avx512f", "avx512vl")
     }
 
     #[target_feature(enable = "avx512f")]
-    pub(super) unsafe fn permute(a: &mut [__m512i; 25], b: &mut [__m512i; 25]) {
+    pub(super) unsafe fn permute(a: &mut [Wide; 25], b: &mut [Wide; 25]) {
+        unsafe { rounds::permute(a, b) }
+    }
+
+    #[target_feature(enable = "avx512f,avx512vl")]
+    pub(super) unsafe fn permute_vl(a: &mut [Vl; 25], b: &mut [Vl; 25]) {
         unsafe { rounds::permute(a, b) }
     }
 }
@@ -309,7 +406,15 @@ mod avx512 {
         false
     }
 
+    pub(super) fn vl_available() -> bool {
+        false
+    }
+
     pub(super) unsafe fn permute(_: &mut [[u64; 8]; 25], _: &mut [[u64; 8]; 25]) {
+        unreachable!("AVX-512 intrinsics need Rust 1.89");
+    }
+
+    pub(super) unsafe fn permute_vl(_: &mut [[u64; 4]; 25], _: &mut [[u64; 4]; 25]) {
         unreachable!("AVX-512 intrinsics need Rust 1.89");
     }
 }
@@ -319,7 +424,12 @@ mod neon {
     use super::rounds;
     use core::arch::aarch64::*;
 
+    #[derive(Clone, Copy)]
+    #[repr(transparent)]
+    pub(super) struct Sha3(uint64x2_t);
+
     const _: () = assert!(super::fits::<uint64x2_t, 2>());
+    const _: () = assert!(super::fits::<Sha3, 2>());
 
     impl rounds::Word for uint64x2_t {
         #[inline(always)]
@@ -332,36 +442,65 @@ mod neon {
         }
         #[inline(always)]
         unsafe fn xor5(v: [Self; 5]) -> Self {
-            unsafe { veor3q_u64(veor3q_u64(v[0], v[1], v[2]), v[3], v[4]) }
+            unsafe { v[0].xor(v[1]).xor(v[2].xor(v[3]).xor(v[4])) }
         }
         #[inline(always)]
         unsafe fn xor_rol1(self, other: Self) -> Self {
-            unsafe { vrax1q_u64(self, other) }
+            unsafe { self.xor(vsriq_n_u64::<63>(vaddq_u64(other, other), other)) }
         }
         #[inline(always)]
         unsafe fn xor_then_rol<const LEFT: i32, const RIGHT: i32>(self, other: Self) -> Self {
-            unsafe { vxarq_u64::<RIGHT>(self, other) }
+            unsafe {
+                let v = self.xor(other);
+                vsriq_n_u64::<RIGHT>(vshlq_n_u64::<LEFT>(v), v)
+            }
         }
         #[inline(always)]
         unsafe fn chi(self, b: Self, c: Self) -> Self {
-            unsafe { vbcaxq_u64(self, c, b) }
+            unsafe { self.xor(vbicq_u64(c, b)) }
         }
     }
 
-    #[inline]
-    pub(super) fn available() -> bool {
-        #[cfg(feature = "std")]
-        {
-            std::arch::is_aarch64_feature_detected!("sha3")
+    impl rounds::Word for Sha3 {
+        #[inline(always)]
+        unsafe fn splat(x: u64) -> Self {
+            unsafe { Self(vdupq_n_u64(x)) }
         }
-        #[cfg(not(feature = "std"))]
-        {
-            cfg!(target_feature = "sha3")
+        #[inline(always)]
+        unsafe fn xor(self, other: Self) -> Self {
+            unsafe { Self(veorq_u64(self.0, other.0)) }
         }
+        #[inline(always)]
+        unsafe fn xor5(v: [Self; 5]) -> Self {
+            unsafe {
+                Self(veor3q_u64(
+                    veor3q_u64(v[0].0, v[1].0, v[2].0),
+                    v[3].0,
+                    v[4].0,
+                ))
+            }
+        }
+        #[inline(always)]
+        unsafe fn xor_rol1(self, other: Self) -> Self {
+            unsafe { Self(vrax1q_u64(self.0, other.0)) }
+        }
+        #[inline(always)]
+        unsafe fn xor_then_rol<const LEFT: i32, const RIGHT: i32>(self, other: Self) -> Self {
+            unsafe { Self(vxarq_u64::<RIGHT>(self.0, other.0)) }
+        }
+        #[inline(always)]
+        unsafe fn chi(self, b: Self, c: Self) -> Self {
+            unsafe { Self(vbcaxq_u64(self.0, c.0, b.0)) }
+        }
+    }
+
+    #[target_feature(enable = "neon")]
+    pub(super) unsafe fn permute(a: &mut [uint64x2_t; 25], b: &mut [uint64x2_t; 25]) {
+        unsafe { rounds::permute(a, b) }
     }
 
     #[target_feature(enable = "neon,sha3")]
-    pub(super) unsafe fn permute(a: &mut [uint64x2_t; 25], b: &mut [uint64x2_t; 25]) {
+    pub(super) unsafe fn permute_sha3(a: &mut [Sha3; 25], b: &mut [Sha3; 25]) {
         unsafe { rounds::permute(a, b) }
     }
 }
@@ -371,9 +510,15 @@ mod tests {
     use super::{Engine, State};
 
     fn check<const L: usize>() {
-        let Some(engine) = Engine::<L>::detect() else {
+        let Some(best) = Engine::<L>::detect() else {
             return;
         };
+        for engine in [best, Engine { extended: false }] {
+            check_engine(engine);
+        }
+    }
+
+    fn check_engine<const L: usize>(engine: Engine<L>) {
         let mut state = State::<L>::new();
         let mut expected = [[0u64; 25]; L];
         for (l, lane) in expected.iter_mut().enumerate() {
@@ -387,14 +532,15 @@ mod tests {
             for (l, lane) in expected.iter_mut().enumerate() {
                 keccak::Keccak::new().with_f1600(|f| f(lane));
                 for (i, word) in lane.iter().enumerate() {
-                    assert_eq!(state.words[i][l], *word, "{L} lanes, lane {l}, word {i}");
+                    assert_eq!(state.words[i][l], *word, "{engine:?}, lane {l}, word {i}");
                 }
             }
         }
     }
 
     #[test]
-    fn every_available_width_matches_the_keccak_crate() {
+    fn every_available_backend_matches_the_keccak_crate() {
+        check::<1>();
         check::<2>();
         check::<4>();
         check::<8>();
