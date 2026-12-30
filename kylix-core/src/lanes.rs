@@ -231,8 +231,7 @@ mod rounds {
     #[inline(always)]
     fn vectors<W: Word, const L: usize>(words: &mut [[u64; L]; 25]) -> &mut [W; 25] {
         assert!(super::fits::<W, L>());
-        // SAFETY: every `Word` is an integer type that accepts any bit pattern,
-        // and `fits` checked its size and alignment for both fields of `State`.
+        // SAFETY: every `Word` accepts any bit pattern, and `fits` checked the layout.
         unsafe { &mut *words.as_mut_ptr().cast() }
     }
 
@@ -257,8 +256,7 @@ mod rounds {
         }
     }
 
-    // With 32 vector registers the state fits in locals, which saves storing all
-    // 25 words in every round.
+    // 32 vector registers hold the whole state, so no round has to store it.
     #[inline(always)]
     pub(super) unsafe fn run_in_registers<W: Word, const L: usize>(
         state: &mut State<L>,

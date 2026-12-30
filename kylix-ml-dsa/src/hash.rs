@@ -95,7 +95,7 @@ pub fn h3(a: &[u8], b: &[u8], c: &[u8], output: &mut [u8]) {
 pub fn hash_pk(pk: &[u8]) -> [u8; 64] {
     let mut tr = [0u8; 64];
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-    if crate::simd::single::first_block(pk, &[], &mut tr) {
+    if crate::simd::single::first_block(&[], pk, &mut tr) {
         return tr;
     }
     let mut hasher = shake::Shake256::default();

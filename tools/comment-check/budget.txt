@@ -7,7 +7,7 @@
 kylix-core/src/hash.rs
   comment 2
 kylix-core/src/lanes.rs
-  comment 6
+  comment 9
 kylix-core/src/simd.rs
   comment 1
 kylix-ml-dsa/fuzz/fuzz_targets/fuzz_verify_bytes.rs
@@ -37,8 +37,7 @@ kylix-ml-dsa/src/simd/norm.rs
 kylix-ml-dsa/src/simd/rounding.rs
   comment 1
 kylix-ml-dsa/src/simd/single.rs
-  doc 3
-  comment 2
+  comment 1
 kylix-ml-dsa/src/simd/transform.rs
   comment 2
 kylix-ml-dsa/src/simd/unpack.rs
@@ -46,8 +45,7 @@ kylix-ml-dsa/src/simd/unpack.rs
 kylix-ml-dsa/src/simd/vbmi.rs
   comment 3
 kylix-ml-dsa/src/simd/xof.rs
-  doc 2
-  comment 40
+  comment 19
 kylix-ml-dsa/src/types.rs
   comment 5
 kylix-ml-kem/fuzz/fuzz_targets/fuzz_decaps.rs

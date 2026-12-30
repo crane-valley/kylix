@@ -79,7 +79,10 @@ compiler kept most of the state in registers.
 `Engine::permute_while` takes a closure that reads or absorbs a block and
 decides whether to permute again. The closure is compiled into the loop of the
 backend, so a sponge does not have to write out and reload all 25 words between
-blocks. `Engine::permute` is the same loop with one iteration.
+blocks. `Engine::permute` is the same loop with one iteration. On an AMD EPYC
+9V74 this removed an overhead of about 12 ns for each eight-lane permutation in
+ML-DSA. The closure must be simple enough to be inlined: a version that
+absorbed word by word through a shared closure lost more than it gained.
 
 Both forms keep one vector-aligned local that they never read. Without it
 LLVM gives vector spills 16-byte slots, and on AVX2 one permutation took 358,
@@ -187,11 +190,11 @@ five processes:
 
 | Parameter set | Key generation | Signing | Verification |
 |---------------|----------------|---------|--------------|
-| ML-DSA-44 | 17.50 to 17.28 us (0.99 to 1.00) | 57.4 to 57.4 us (1.00) | 16.43 to 16.58 us (1.00 to 1.01) |
-| ML-DSA-65 | 29.63 to 30.03 us (1.01) | 78.6 to 78.5 us (1.00) | 27.07 to 26.95 us (1.00 to 1.01) |
-| ML-DSA-87 | 45.84 to 46.05 us (1.00 to 1.01) | 101.6 to 102.1 us (1.00 to 1.01) | 42.61 to 42.73 us (1.00) |
+| ML-DSA-44 | 16.63 to 16.53 us (0.99 to 1.00) | 56.7 to 55.9 us (0.99) | 16.16 to 15.87 us (0.98 to 1.00) |
+| ML-DSA-65 | 29.27 to 29.09 us (0.99 to 1.01) | 77.4 to 76.6 us (0.99 to 1.00) | 26.70 to 26.47 us (0.99 to 1.00) |
+| ML-DSA-87 | 45.73 to 45.68 us (1.00 to 1.01) | 100.9 to 100.3 us (0.99 to 1.00) | 42.60 to 42.35 us (0.99 to 1.02) |
 
-The control was between 0.997 and 1.006. On `L = 1` the generic round took 0.94
+The control was between 0.996 and 1.002. On `L = 1` the generic round took 0.94
 of the time of the in-place body it replaced (medians 184 and 197 ns).
 The AVX-512VL path was not timed.
 

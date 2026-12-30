@@ -1,7 +1,16 @@
+#![allow(clippy::inline_always)]
+
 use kylix_core::lanes::{Engine, State};
 
+const RATE: usize = 136;
+
 pub(crate) fn first_block(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
-    if first.len() % 8 != 0 || second.len() % 8 != 0 || out.len() > 136 || out.len() % 8 != 0 {
+    if first.len() > RATE
+        || first.len() % 8 != 0
+        || second.len() % 8 != 0
+        || out.len() > RATE
+        || out.len() % 8 != 0
+    {
         return false;
     }
     // Four equal AVX-512VL lanes keep all 25 words of one state in registers.
@@ -16,33 +25,44 @@ pub(crate) fn first_block(first: &[u8], second: &[u8], out: &mut [u8]) -> bool {
 }
 
 fn hash<const L: usize>(engine: Engine<L>, first: &[u8], second: &[u8], out: &mut [u8]) {
-    let mut words = first
-        .chunks_exact(8)
-        .chain(second.chunks_exact(8))
-        .map(|bytes| u64::from_le_bytes(core::array::from_fn(|i| bytes[i])));
-    let mut absorb = |state: &mut State<L>| {
-        for i in 0..17 {
-            let Some(word) = words.next() else {
-                state.words[i] = state.words[i].map(|lane| lane ^ 0x1f);
-                state.words[16] = state.words[16].map(|lane| lane ^ 1 << 63);
-                return false;
-            };
-            state.words[i] = state.words[i].map(|lane| lane ^ word);
+    let (head, rest) = second.split_at(second.len().min(RATE - first.len()));
+    let mut blocks = rest.chunks_exact(RATE);
+    let mut state = State::new();
+    absorb(&mut state.words, first);
+    absorb(&mut state.words[first.len() / 8..], head);
+    let mut padded = first.len() + head.len() < RATE;
+    if padded {
+        pad(&mut state, first.len() + head.len());
+    }
+    engine.permute_while(&mut state, |state| {
+        if let Some(block) = blocks.next() {
+            absorb(&mut state.words, block);
+        } else if padded {
+            return false;
+        } else {
+            absorb(&mut state.words, blocks.remainder());
+            pad(state, blocks.remainder().len());
+            padded = true;
         }
         true
-    };
-    let mut state = State::new();
-    let mut more = absorb(&mut state);
-    engine.permute_while(&mut state, |state| {
-        let absorbed = more;
-        if absorbed {
-            more = absorb(state);
-        }
-        absorbed
     });
     for (dst, words) in out.chunks_exact_mut(8).zip(&state.words) {
         dst.copy_from_slice(&words[0].to_le_bytes());
     }
+}
+
+#[inline(always)]
+fn absorb<const L: usize>(words: &mut [[u64; L]], bytes: &[u8]) {
+    for (word, bytes) in words.iter_mut().zip(bytes.chunks_exact(8)) {
+        let input = u64::from_le_bytes(core::array::from_fn(|i| bytes[i]));
+        *word = word.map(|lane| lane ^ input);
+    }
+}
+
+#[inline(always)]
+fn pad<const L: usize>(state: &mut State<L>, len: usize) {
+    state.words[len / 8] = state.words[len / 8].map(|lane| lane ^ 0x1f);
+    state.words[RATE / 8 - 1] = state.words[RATE / 8 - 1].map(|lane| lane ^ 1 << 63);
 }
 
 #[test]
