@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ML-KEM first checks the hash and the coefficients of the embedded key, not
   the secret vector. ML-DSA recomputes the key and rejects secret vectors that
   are out of range or do not match `t0` and `tr`.
+- `kylix-core` exposes `lanes`, a multi-lane Keccak-f[1600]. Its vector
+  backends need the new `simd` feature and a supported CPU (ADR 0005).
 - ML-DSA signing keys support `prepare()` for repeated one-shot or streaming
   signatures. The prepared key borrows the original and caches only the public
   matrix. The signature encoding and deterministic signing policy are unchanged.
@@ -47,6 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accelerate prepared ML-KEM decapsulation on x86-64 with AVX2 and
   AVX-512F/VL by reusing the vectorized Keccak permutation for the rejection
   key. This path requires the `simd` feature and Rust 1.89 or newer.
+- Speed up SLH-DSA SHAKE key generation, signing and verification by hashing
+  several WOTS+ chains and FORS trees at once on AVX2, AVX-512 and AArch64
+  SHA-3 (ADR 0005). `kylix-slh-dsa` gains a default `simd` feature for this,
+  and the `simd` feature of `kylix-pqc` forwards to it.
 - Speed up SLH-DSA SHAKE verification by absorbing short, whole-lane inputs
   directly into the wipeable hash state.
 - Reuse the public SHA-256 seed block across SLH-DSA SHA2 WOTS+ chains
@@ -63,7 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed the crates.io publishing workflow and set `publish = false` on all
   workspace packages (#190).
 - Added a default `simd` feature to `kylix-pqc`. It forwards the feature
-  to `kylix-ml-kem` and `kylix-ml-dsa` when those dependencies are enabled.
+  to the algorithm crates that are enabled.
 - **Facade `slh-dsa-sha2` works on its own** (`kylix-pqc`): `kylix_pqc::slh_dsa` is now available when either `slh-dsa` or `slh-dsa-sha2` is enabled. The SHAKE items (`hash_shake`, `Shake*Hash`, the SHAKE variant modules and `SlhDsaShake*` types) are re-exported only under `slh-dsa`. Previously `slh-dsa-sha2` without `slh-dsa` compiled the SHA2 variants but exposed no module.
 - **BREAKING** ML-DSA keys and signatures now return `&[u8]` from
   `as_bytes` instead of `&[u8; N]`.

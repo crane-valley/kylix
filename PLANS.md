@@ -17,7 +17,7 @@ packaging, or audit readiness are deferred unless the project direction changes.
 ### Completed on `main`
 
 - **Algorithms**: ML-KEM-512/768/1024 (FIPS 203), ML-DSA-44/65/87 (FIPS 204), SLH-DSA-SHAKE/SHA2 all variants (FIPS 205)
-- **Performance**: SIMD (AVX2/NEON) for NTT, basemul, Barrett reduction, pointwise mul; ML-DSA WASM-SIMD128 pointwise mul; ML-DSA expanded verification; SLH-DSA parallel feature; benchmark stability (kylix-cli)
+- **Performance**: SIMD (AVX2/NEON) for NTT, basemul, Barrett reduction, pointwise mul; multi-lane Keccak in ML-KEM, ML-DSA and SLH-DSA-SHAKE; ML-DSA WASM-SIMD128 pointwise mul; ML-DSA expanded verification; SLH-DSA parallel feature; benchmark stability (kylix-cli)
 - **Quality**: ACVP tests, fuzz testing, no_std, constant-time (`subtle`/dudect), zeroization, proptest, clippy clean (`--all-features` and `--no-default-features`)
 - **Infrastructure**: Core shared macros (kylix-core), key type wrapper macros, buffer-write API (`_to` variants), dudect CI
 - **Security fixes**: Constant-time hypertree verify (`ct_eq`), constant-time polyvec `check_norm` (`Choice`), SHA-512 for SHA2 category 3/5 (FIPS 205 §10.2), FIPS 203 §7.2 ek modulus check in `ml_kem_encaps`/`ml_kem_decaps`, `ml_dsa_verify` public-key length check (commit 212c030)
@@ -30,7 +30,7 @@ packaging, or audit readiness are deferred unless the project direction changes.
 
 | Component | Priority | Notes |
 |-----------|----------|-------|
-| SHA3/SHAKE SIMD Optimization | HIGH | Keccak permutation AVX2 — SHA3/SHAKE is 40-50% of ML-KEM total time. No Rust PQC lib has this yet (differentiation opportunity). |
+| Shared Keccak Engine | HIGH | SLH-DSA-SHAKE runs on `kylix_core::lanes`. Remaining: move the private ML-DSA and ML-KEM permutation bodies onto it where that costs no speed (see docs/adr/0005). |
 | Fuzz Targets for Error/Validation Paths | LOW | Remaining: untrusted signing-key bytes for ML-DSA/SLH-DSA signing, and SLH-DSA parameter sets other than SHAKE-128f/SHA2-128f. (The untrusted-input targets ML-KEM `fuzz_encaps`/`fuzz_decaps` and ML-DSA/SLH-DSA `fuzz_verify_bytes` are in place, with per-target `-max_len` in CI.) |
 | k_pke Internal Validation | HIGH | Prevent short-input panics in internal encryption/decryption helpers. Good defense-in-depth with limited implementation cost. |
 | SIMD NTT (WASM) | LOW | ML-DSA pointwise mul done; NTT not yet WASM-optimized. ML-KEM has no WASM SIMD. |
@@ -69,11 +69,15 @@ Dudect-based timing tests in `timing/` directory.
 
 ### ML-KEM
 
-SHA3/SHAKE is now the bottleneck (40-50% of total time). NTT/basemul SIMD complete. No Rust SHA3 crate offers SIMD-optimized Keccak permutation as of 2026-02 — implementing AVX2 Keccak (e.g., 2-3x faster SHA3/SHAKE) could yield roughly 1.3-1.6x overall speedup.
+NTT/basemul SIMD complete. Matrix expansion, noise sampling and other batches of independent hashes run on multi-lane Keccak (AVX2, AVX-512, NEON). The share of SHA3/SHAKE in the total time has not been re-measured since.
 
 ### ML-DSA
 
-SIMD complete for AVX2/NEON. WASM-SIMD128 done for pointwise mul; NTT not yet WASM-optimized.
+SIMD complete for AVX2/NEON, including multi-lane Keccak for matrix, secret and mask expansion. WASM-SIMD128 done for pointwise mul; NTT not yet WASM-optimized.
+
+### SLH-DSA
+
+The SHAKE sets batch F, H and PRF inside one WOTS+ key pair and across FORS trees. Not batched: the T_l calls that compress WOTS+ public keys, the H calls inside an XMSS tree, and all SHA2 sets.
 
 ### Competitive Positioning
 
@@ -82,8 +86,6 @@ Historical figures from the 2026-01-25 benchmark runs (ML-KEM-768 Encaps, Intel 
 - **Kylix**: ~23 µs
 - RustCrypto ml-kem: ~33 µs
 - pqcrypto (C FFI): ~42 µs
-
-Primary optimization opportunity: SHA3/SHAKE SIMD (HIGH priority, biggest single improvement possible).
 
 ---
 
