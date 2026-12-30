@@ -51,47 +51,13 @@ let ss_receiver = MlKem768::decaps(&dk, &ct).unwrap();
 assert_eq!(ss_sender.as_ref(), ss_receiver.as_ref());
 ```
 
-### Keeping the seed
-
-`keygen` returns only the expanded keys. To store the 64-byte seed `d || z`
-instead, generate it first and expand it when needed. The seed is wiped on drop
-and cannot be recovered from an expanded decapsulation key.
-
-```rust
-use kylix_ml_kem::{MlKem768, Seed};
-
-let seed = Seed::generate(&mut rand::rng());
-let (dk, ek) = MlKem768::keygen_from_seed(&seed);
-
-let restored = Seed::from_bytes(seed.as_bytes()).unwrap();
-assert_eq!(MlKem768::keygen_from_seed(&restored).1.as_bytes(), ek.as_bytes());
-assert_eq!(dk.encapsulation_key().unwrap().as_bytes(), ek.as_bytes());
-```
-
-`encapsulation_key` returns the embedded key after the hash check of FIPS 203
-section 7.3 and the modulus check of section 7.2. It does not check the secret
-vector or the implicit rejection value `z`.
-
 ### Repeated operations
 
-When a protocol uses the same key more than once, prepare it once. The prepared
-types borrow the original keys and keep the public matrix inline (2, 4.5 or
-8 KiB for ML-KEM-512, 768 or 1024). They add no persistent copy of the private
-key material.
-
-```rust
-use kylix_ml_kem::{Kem, MlKem768};
-
-let mut rng = rand::rng();
-let (dk, ek) = MlKem768::keygen(&mut rng).unwrap();
-let sender = ek.prepare().unwrap();
-let receiver = dk.prepare().unwrap();
-for _ in 0..8 {
-    let (ct, sent) = sender.encaps(&mut rng).unwrap();
-    let received = receiver.decaps(&ct).unwrap();
-    assert_eq!(sent.as_ref(), received.as_ref());
-}
-```
+When a protocol uses the same key more than once, call `ek.prepare()?` or
+`dk.prepare()?` and reuse the result with `sender.encaps(&mut rng)?` or
+`receiver.decaps(&ct)?`. The prepared types borrow the original keys and keep
+the public matrix inline (2, 4.5 or 8 KiB for ML-KEM-512, 768 or 1024).
+They add no persistent copy of the private key material.
 
 Preparation checks the public coefficients and, for decapsulation, the
 embedded public key hash. These checks do not establish key provenance.
@@ -103,13 +69,14 @@ stacks or policies requiring repeated key checks.
 ### Serialization
 
 ```rust
-use kylix_ml_kem::ml_kem_768::{DecapsulationKey, EncapsulationKey};
-use kylix_ml_kem::{Kem, MlKem768};
+// Export keys as bytes
+let ek_bytes = ek.as_bytes();
+let dk_bytes = dk.as_bytes();
 
-let (dk, ek) = MlKem768::keygen(&mut rand::rng()).unwrap();
-
-let ek = EncapsulationKey::from_bytes(ek.as_bytes()).unwrap();
-let dk = DecapsulationKey::from_bytes(dk.as_bytes()).unwrap();
+// Import keys from bytes
+use kylix_ml_kem::ml_kem_768::{EncapsulationKey, DecapsulationKey};
+let ek = EncapsulationKey::from_bytes(ek_bytes).unwrap();
+let dk = DecapsulationKey::from_bytes(dk_bytes).unwrap();
 ```
 
 ## Parameter Sets
