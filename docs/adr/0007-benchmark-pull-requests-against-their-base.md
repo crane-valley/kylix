@@ -45,14 +45,16 @@ Chosen option: 2, with a job that fails on the repeated measurement.
   and `.cargo/config.toml`, so dependency and profile changes are measured
   too. Option 1 would use the CLI lockfile for both sides and hide them.
 - The CLI comparison script runs unmodified. On Linux it measures four
-  alternating pairs, then 24 shuffled blocks for each case that looks at
-  least 3% slower. Option 3 would duplicate that script and its tests.
-- On macOS the first pass has two pairs and every case gets the 24 blocks.
-  Drift between runs there made the first pass miss a real 18% slowdown in
-  one of four runs.
-- A change in one algorithm crate runs that family. Changes in
-  `kylix-core`, the facade, the workspace manifest, the lockfile or the
-  workflow run all three.
+  alternating pairs, then rechecks each case that looks at least 3% slower.
+  Option 3 would duplicate that script and its tests.
+- A recheck is 24 shuffled blocks of four measurements: 16 that mix both
+  revisions and 8 controls that repeat one of them.
+- On macOS the first pass has two pairs and every case is rechecked. Drift
+  between runs there made a four-pair first pass miss a real 18% slowdown
+  in one of four runs.
+- A change confined to one algorithm crate runs that family. Any other
+  build input, such as `kylix-core`, the facade, the workspace manifest, the
+  lockfile, `.cargo/config.toml` or the workflow, runs all three.
 - SLH-DSA uses the SHAKE-128f, 192f and 256f sets. The s sets run the same
   code with other tree sizes and take about ten times longer to sign.
 - x86_64 Linux, arm64 Linux and arm64 macOS cover AVX2, NEON, and NEON with
@@ -61,7 +63,7 @@ Chosen option: 2, with a job that fails on the repeated measurement.
 ### Verdict
 
 The job fails when the lower end of the recheck median interval (nominal
-97.9% coverage, 16 blocks) is at least 3%. Identical executables and
+97.9% coverage, 16 mixed blocks) is at least 3%. Identical executables and
 changed benchmark sources never fail.
 
 The read-only token cannot post a comment, so a red check is the only
@@ -71,27 +73,32 @@ ruleset: a maintainer can still merge an accepted slowdown.
 Measured on 2026-12-30:
 
 - Identical source on both sides, 27 cases per platform. Largest change in
-  the first measurement: 0.06% on arm64 Linux, 1.8% on x86_64 Linux and 29%
-  on macOS. The 23 macOS rechecks had medians from -1.4% to +3.6% and no
-  lower end above +0.1%.
+  the first pass: 0.06% on arm64 Linux, 1.8% on x86_64 Linux and 29% on
+  macOS. Two macOS runs rechecked 50 cases: medians from -3.2% to +3.6%,
+  highest lower end +0.03%.
 - A neutral source change that moves code: at most 1.9% on Linux. All
   five macOS rechecks had a lower end below zero.
 - 111 recorded CLI comparisons, 740 rechecks with unchanged benchmark
   sources: one lower end above 3%, an SLH-DSA verification case at +3.4%
   whose sibling set measured +3.1% in the same run.
+- An extra Keccak permutation in `kylix-core`: all nine SLH-DSA cases failed
+  on all three platforms (+72% to +97%), and ML-KEM-512 failed on Linux
+  (+4.5% to +5.7%).
+- Extra hashing in ML-DSA signing: Linux failed all three sets, down to
+  +3.2%. macOS failed ML-DSA-44 (+16% to +21%) in all six runs that
+  rechecked it and none of the smaller slowdowns in the other two sets.
 
-The first measurement alone would therefore fail on macOS noise.
-Requiring 15 of 16 blocks, as the script does for its "Repeated slowdown"
-label, missed a real 18% slowdown on macOS that the interval rule finds.
+The first pass alone would fail on macOS noise. Requiring 15 of 16 blocks,
+as the script does for its "Repeated slowdown" label, found the ML-DSA-44
+slowdown on macOS in only two of those six runs.
 
 ## Consequences
 
-- Linux detects slowdowns from about 3%. macOS reliably shows only larger
-  ones, so a small regression limited to the SHA-3 instruction path can
-  pass. A green check does not prove that nothing became slower.
-- A quiet run takes about 8 minutes on Linux and 11 to 22 on macOS for all
-  families. A slowdown in most cases takes up to 28 minutes because each
-  one is measured again.
+- Linux detects slowdowns from about 3%. macOS misses ones of 3% to 7%, so a
+  small regression limited to the SHA-3 instruction path can pass. A green
+  check does not prove that nothing became slower.
+- All families take about 8 minutes on Linux and 21 on macOS, one family 5
+  and 9. Linux took 28 minutes when 12 of 27 cases needed a recheck.
 - Pull request code runs in the same job as the comparison, and a pull
   request can edit the workflow. The result is advice for reviewers, not a
   security control.

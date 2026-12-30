@@ -60,18 +60,21 @@ jobs:
         run: |
           base=$(git rev-parse HEAD^1)
           candidate=$(git rev-parse HEAD)
-          files=$(git diff --no-renames --name-only "$base" "$candidate")
-          shared='Cargo\.(toml|lock)$|\.cargo/config\.toml$|\.github/workflows/benchmarks\.yml$'
+          inputs=$(git diff --no-renames --name-only "$base" "$candidate" -- \
+            Cargo.toml Cargo.lock .cargo/config.toml .github/workflows/benchmarks.yml \
+            ':(glob)kylix*/Cargo.toml' ':(glob)kylix*/build.rs' ':(glob)kylix*/src/**' \
+            ':!kylix-test-util')
           families=
           for entry in ML-KEM:kylix-ml-kem ML-DSA:kylix-ml-dsa SLH-DSA:kylix-slh-dsa; do
-            if grep -qE "^($shared|(kylix|kylix-core|${entry#*:})/(Cargo\.toml$|build\.rs$|src/))" <<< "$files"; then
+            if grep -q "^${entry#*:}/" <<< "$inputs" ||
+                grep -qvE '^kylix-(ml-kem|ml-dsa|slh-dsa)/' <<< "$inputs"; then
               families="$families${families:+|}${entry%%:*}"
             fi
           done
           {
             echo "base=$base"
             echo "candidate=$candidate"
-            echo "filter=^(${families:-ML-KEM|ML-DSA|SLH-DSA})-"
+            echo "filter=^($families)-"
           } | tee -a "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,7 +102,7 @@ jobs:
 
           pins = Path("cli/Cargo.toml").read_text(encoding="utf-8")
           for rev in ("base", "candidate"):
-              if Path(rev, "kylix-bench").exists():
+              if Path(rev, "kylix-bench/Cargo.toml").exists():
                   continue
               shutil.copytree("cli/kylix-bench", f"{rev}/kylix-bench")
               manifest = Path(rev, "Cargo.toml")
@@ -107,8 +110,8 @@ jobs:
               missing = [re.search(rf"(?m)^{name} = .*\n", pins)[0]
                          for name in ("serde", "serde_json", "criterion")
                          if not re.search(rf"(?m)^{name} = ", text)]
-              for header, lines in (("members = [\n", '    "kylix-bench",\n'),
-                                    ("[workspace.dependencies]\n", "".join(missing))):
+              for header, lines in (("\nmembers = [\n", '    "kylix-bench",\n'),
+                                    ("\n[workspace.dependencies]\n", "".join(missing))):
                   if text.count(header) != 1:
                       raise SystemExit(f"Expected one {header!r} in {manifest}")
                   text = text.replace(header, header + lines)
@@ -148,10 +151,13 @@ jobs:
 
           LIMIT_PCT = 3
           with open("results.csv", newline="") as results:
-              slow = [f"{row['benchmark']} {float(row['recheck_pct']):+.1f}%"
-                      for row in csv.DictReader(results)
-                      if row["low_pct"] and float(row["low_pct"]) >= LIMIT_PCT
-                      and not row["status"].startswith(("Control", "Check"))]
+              rows = list(csv.DictReader(results))
+          unfinished = [row["benchmark"] for row in rows if row["status"].endswith("(budget)")]
+          if unfinished:
+              print(f"::warning::No complete recheck within the time budget: {', '.join(unfinished)}")
+          slow = [f"{row['benchmark']} {float(row['recheck_pct']):+.1f}%" for row in rows
+                  if row["low_pct"] and float(row["low_pct"]) >= LIMIT_PCT
+                  and not row["status"].startswith(("Control", "Check"))]
           if slow:
               raise SystemExit(f"::error::The whole recheck interval is at least {LIMIT_PCT}% "
                                f"slower than the base: {', '.join(slow)}")
