@@ -1,20 +1,3 @@
-//! Constant-time verification for ML-KEM-768 decapsulation.
-//!
-//! Two input comparisons for both one-shot and prepared keys, each taking
-//! `MEASUREMENTS` timings in a single run:
-//! - `decaps_768_valid_vs_invalid` and `prepared_768_valid_vs_invalid`:
-//!   a valid ciphertext against the same
-//!   ciphertext with one bit flipped (implicit rejection must not be visible).
-//! - `decaps_768_fixed_vs_random` and `prepared_768_fixed_vs_random`:
-//!   one fixed valid ciphertext against
-//!   uniformly random ciphertexts (catches input-dependent timing anywhere in
-//!   decoding, decryption, re-encryption or comparison).
-//!
-//! Run with:
-//! `cargo run --release --manifest-path timing/Cargo.toml --bin ml_kem`
-//!
-//! CI runs it through `timing/dudect-gate.sh`.
-
 use std::hint::black_box;
 
 use dudect_bencher::rand::{Rng, RngExt};
@@ -26,12 +9,9 @@ use rand::{rngs::StdRng, SeedableRng};
 
 const CT_SIZE: usize = MlKem768::CIPHERTEXT_SIZE;
 
-/// Timings per test. t grows with the square root of the sample count.
-/// The CI budget allows up to three runs of each of the four comparisons.
 const MEASUREMENTS: usize = 1_000_000;
 
-/// Distinct valid ciphertexts; enough that the left class is not a single
-/// cached input.
+// A single valid ciphertext would stay cached and bias the comparison.
 const POOL_SIZE: usize = 1024;
 
 struct TestData {
@@ -64,10 +44,9 @@ fn random_class(rng: &mut BenchRng) -> Class {
     }
 }
 
-/// Inputs are generated a batch at a time, before any of them is timed, so
-/// both classes are read from one buffer with the same access pattern and no
-/// RNG or class-dependent copy runs between measurements. Batching rather
-/// than one pool of `MEASUREMENTS` inputs keeps memory at about 9 MB.
+// Inputs are generated a batch at a time before any is timed, so that no RNG or
+// class-dependent copy runs between measurements. One pool of all inputs would take
+// too much memory.
 const BATCH: usize = 8_000;
 const _: () = assert!(MEASUREMENTS % BATCH == 0);
 
@@ -110,8 +89,8 @@ fn valid_vs_invalid<const PREPARED: bool>(runner: &mut CtRunner, rng: &mut Bench
     });
 }
 
-// Left entries are separate copies of the fixed ciphertext rather than one
-// shared buffer, so the classes differ only in the input values.
+// Left entries are separate copies of the fixed ciphertext, so that the classes
+// differ only in the input values.
 fn fixed_vs_random<const PREPARED: bool>(runner: &mut CtRunner, rng: &mut BenchRng) {
     let fixed = &TEST_DATA.valid[0];
     measure_batches::<PREPARED>(runner, rng, |rng, class, input| {

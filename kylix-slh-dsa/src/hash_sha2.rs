@@ -49,9 +49,6 @@ impl<const N: usize> SeededHash for Sha2Seeded<N> {
     }
 }
 
-/// Compress the 32-byte ADRS to the 22-byte ADRSc used by the SHA2 variants.
-///
-/// FIPS 205, Section 11.2: ADRSc = ADRS\[3\] || ADRS\[8:16\] || ADRS\[19\] || ADRS\[20:32\].
 fn adrs_compress(adrs: &Address) -> [u8; 22] {
     let bytes = adrs.as_bytes();
     let mut compressed = [0u8; 22];
@@ -62,13 +59,6 @@ fn adrs_compress(adrs: &Address) -> [u8; 22] {
     compressed
 }
 
-/// MGF1 mask generation function, generic over hash algorithm.
-///
-/// FIPS 205, Section 11.2:
-/// - MGF1-SHA-256 for 128-bit security (`mgf1::<Sha256>`)
-/// - MGF1-SHA-512 for 192/256-bit security (`mgf1::<Sha512>`)
-///
-/// Only used in tests now that Hmsg is implemented purely via `mgf1_to`.
 #[cfg(test)]
 fn mgf1<D: Digest + Clone>(seed_parts: &[&[u8]], mask_len: usize) -> Vec<u8> {
     let mut output = vec![0u8; mask_len];
@@ -76,14 +66,6 @@ fn mgf1<D: Digest + Clone>(seed_parts: &[&[u8]], mask_len: usize) -> Vec<u8> {
     output
 }
 
-/// Buffer-write MGF1 mask generation function, generic over hash algorithm.
-///
-/// # Panics
-///
-/// Panics if `out.len()` needs more than `u32::MAX` hash blocks. This is a
-/// genuine runtime bound rather than a parameter-set check: MGF1's counter is
-/// 4 bytes wide by definition (FIPS 205, Section 11.2), so the limit cannot be
-/// lifted. No FIPS 205 parameter set comes close to it.
 fn mgf1_to<D: Digest + Clone>(out: &mut [u8], seed_parts: &[&[u8]]) {
     let hash_len = <D as Digest>::output_size();
     let num_blocks = out.len().div_ceil(hash_len);
@@ -91,7 +73,6 @@ fn mgf1_to<D: Digest + Clone>(out: &mut [u8], seed_parts: &[&[u8]]) {
         panic!("MGF1 counter overflow: mask_len too large");
     };
 
-    // Pre-hash all seed parts once, then clone for each block
     let mut base_hasher = D::new();
     for part in seed_parts {
         base_hasher.update(part);
@@ -109,16 +90,12 @@ fn mgf1_to<D: Digest + Clone>(out: &mut [u8], seed_parts: &[&[u8]]) {
     }
 }
 
-/// Zero padding for SHA-256 block alignment (64-byte block): toByte(0, 64-n).
-/// Used by F and PRF for all security levels.
-const PADDING_SHA256_N16: [u8; 48] = [0u8; 48]; // 64 - 16, for n=16 (128-bit)
-const PADDING_SHA256_N24: [u8; 40] = [0u8; 40]; // 64 - 24, for n=24 (192-bit)
-const PADDING_SHA256_N32: [u8; 32] = [0u8; 32]; // 64 - 32, for n=32 (256-bit)
+const PADDING_SHA256_N16: [u8; 48] = [0u8; 48];
+const PADDING_SHA256_N24: [u8; 40] = [0u8; 40];
+const PADDING_SHA256_N32: [u8; 32] = [0u8; 32];
 
-/// Zero padding for SHA-512 block alignment (128-byte block): toByte(0, 128-n).
-/// Used by H and T_l for 192/256-bit security levels.
-const PADDING_SHA512_N24: [u8; 104] = [0u8; 104]; // 128 - 24, for n=24 (192-bit)
-const PADDING_SHA512_N32: [u8; 96] = [0u8; 96]; // 128 - 32, for n=32 (256-bit)
+const PADDING_SHA512_N24: [u8; 104] = [0u8; 104];
+const PADDING_SHA512_N32: [u8; 96] = [0u8; 96];
 
 fn prf_sha256_trunc_to(out: &mut [u8], pk_seed: &[u8], padding: &[u8], adrs: &Address, m: &[u8]) {
     let adrs_c = adrs_compress(adrs);
@@ -141,10 +118,6 @@ fn f_sha256_trunc_to(out: &mut [u8], pk_seed: &[u8], padding: &[u8], adrs: &Addr
     hasher.update(m);
     hasher.finalize_into(out);
 }
-
-// =============================================================================
-// 128-bit security: All functions use SHA-256
-// =============================================================================
 
 impl Sha2_128Hash {
     fn sha256_hash_trunc_n_to(out: &mut [u8], pk_seed: &[u8], adrs: &Address, ms: &[&[u8]]) {
@@ -241,22 +214,9 @@ impl HashSuite for Sha2_128Hash {
     }
 }
 
-// =============================================================================
-// 192/256-bit security: F and PRF use SHA-256, H/T_l/PRFmsg/Hmsg use SHA-512
-// FIPS 205, Section 11.2
-// =============================================================================
-
-/// Macro to implement HashSuite for SHA2 192/256-bit security levels.
-///
-/// Per FIPS 205 Section 11.2:
-/// - F, PRF: SHA-256 with 64-byte block padding (toByte(0, 64-n))
-/// - H, T_l: SHA-512 with 128-byte block padding (toByte(0, 128-n))
-/// - PRFmsg: HMAC-SHA-512
-/// - Hmsg: MGF1-SHA-512 with inner SHA-512
 macro_rules! impl_sha2_cat35_hash_suite {
     ($name:ident, $n:expr, $padding_256:ident, $padding_512:ident) => {
         impl $name {
-            /// Buffer-write variant of sha512_hash_trunc_n (for H and T_l).
             fn sha512_hash_trunc_n_to(
                 out: &mut [u8],
                 pk_seed: &[u8],
@@ -338,23 +298,19 @@ macro_rules! impl_sha2_cat35_hash_suite {
             }
 
             fn f_to(out: &mut [u8], pk_seed: &[u8], adrs: &Address, m1: &[u8]) {
-                // F uses SHA-256
                 assert_eq!(out.len(), $n);
                 f_sha256_trunc_to(out, pk_seed, &$padding_256, adrs, m1);
             }
 
             fn h_to(out: &mut [u8], pk_seed: &[u8], adrs: &Address, m1: &[u8], m2: &[u8]) {
-                // H uses SHA-512 for category 3/5
                 Self::sha512_hash_trunc_n_to(out, pk_seed, adrs, &[m1, m2]);
             }
 
             fn t_l_to(out: &mut [u8], pk_seed: &[u8], adrs: &Address, m: &[u8]) {
-                // T_l uses SHA-512 for category 3/5
                 Self::sha512_hash_trunc_n_to(out, pk_seed, adrs, &[m]);
             }
 
             fn prf_to(out: &mut [u8], pk_seed: &[u8], sk_seed: &[u8], adrs: &Address) {
-                // PRF uses SHA-256
                 assert_eq!(out.len(), $n);
                 prf_sha256_trunc_to(out, pk_seed, &$padding_256, adrs, sk_seed);
             }
@@ -457,14 +413,11 @@ mod tests {
         let output = mgf1::<Sha256>(&[seed.as_slice()], 64);
         assert_eq!(output.len(), 64);
 
-        // Verify determinism
         assert_eq!(output, mgf1::<Sha256>(&[seed.as_slice()], 64));
 
-        // Verify prefix property (longer output starts with shorter output)
         let output_32 = mgf1::<Sha256>(&[seed.as_slice()], 32);
         assert_eq!(&output[..32], &output_32[..]);
 
-        // Verify multi-part seed produces correct concatenation
         let part1 = b"test ";
         let part2 = b"seed";
         let output_multi = mgf1::<Sha256>(&[part1.as_slice(), part2.as_slice()], 64);
@@ -477,10 +430,8 @@ mod tests {
         let output = mgf1::<Sha512>(&[seed.as_slice()], 128);
         assert_eq!(output.len(), 128);
 
-        // Verify determinism
         assert_eq!(output, mgf1::<Sha512>(&[seed.as_slice()], 128));
 
-        // Verify prefix property
         let output_64 = mgf1::<Sha512>(&[seed.as_slice()], 64);
         assert_eq!(&output[..64], &output_64[..]);
     }
@@ -520,7 +471,6 @@ mod tests {
         let out = Sha2_128Hash::prf_msg(&sk_prf, &opt_rand, message);
         assert_eq!(out.len(), 16);
 
-        // Different message should give different output
         let out2 = Sha2_128Hash::prf_msg(&sk_prf, &opt_rand, b"different message");
         assert_ne!(out, out2);
     }
@@ -545,7 +495,6 @@ mod tests {
         let out = Sha2_192Hash::h(&pk_seed, &adrs, &m1, &m2);
         assert_eq!(out.len(), 24);
 
-        // Swapping m1 and m2 should give different result
         let out_swapped = Sha2_192Hash::h(&pk_seed, &adrs, &m2, &m1);
         assert_ne!(out, out_swapped);
     }
@@ -562,7 +511,6 @@ mod tests {
 
         assert_eq!(out_32.len(), 32);
         assert_eq!(out_64.len(), 64);
-        // First 32 bytes should match (MGF1 prefix property)
         assert_eq!(&out_32[..], &out_64[..32]);
     }
 
@@ -570,7 +518,6 @@ mod tests {
     fn test_t_l_compression() {
         let pk_seed = [0u8; 16];
         let adrs = Address::new();
-        // Compress 35 * 16 = 560 bytes (WOTS+ len = 35 for 128-bit)
         let m = vec![0u8; 35 * 16];
 
         let out = Sha2_128Hash::t_l(&pk_seed, &adrs, &m);
@@ -581,17 +528,14 @@ mod tests {
     fn test_all_security_levels() {
         let adrs = Address::new();
 
-        // 128-bit
         let pk128 = [0u8; 16];
         let sk128 = [1u8; 16];
         assert_eq!(Sha2_128Hash::prf(&pk128, &sk128, &adrs).len(), 16);
 
-        // 192-bit
         let pk192 = [0u8; 24];
         let sk192 = [1u8; 24];
         assert_eq!(Sha2_192Hash::prf(&pk192, &sk192, &adrs).len(), 24);
 
-        // 256-bit
         let pk256 = [0u8; 32];
         let sk256 = [1u8; 32];
         assert_eq!(Sha2_256Hash::prf(&pk256, &sk256, &adrs).len(), 32);
@@ -599,7 +543,6 @@ mod tests {
 
     #[test]
     fn test_192_h_uses_sha512() {
-        // Verify that 192-bit H uses SHA-512 by independently computing the expected value
         let pk_seed = [0u8; 24];
         let adrs = Address::new();
         let m1 = [1u8; 24];
@@ -608,7 +551,6 @@ mod tests {
         let h_out = Sha2_192Hash::h(&pk_seed, &adrs, &m1, &m2);
         assert_eq!(h_out.len(), 24);
 
-        // Independently compute: Trunc_24(SHA-512(PK.seed || toByte(0, 128-24) || ADRSc || M1 || M2))
         let adrs_c = adrs_compress(&adrs);
         let expected_sha512 = {
             let mut hasher = Sha512::new();
@@ -625,7 +567,6 @@ mod tests {
             "H should match independent SHA-512 computation"
         );
 
-        // Also verify it differs from what SHA-256 would produce
         let sha256_result = {
             let mut hasher = Sha256::new();
             hasher.update(pk_seed);
@@ -651,7 +592,6 @@ mod tests {
         let out = Sha2_256Hash::prf_msg(&sk_prf, &opt_rand, message);
         assert_eq!(out.len(), 32);
 
-        // Independently compute: Trunc_32(HMAC-SHA-512(SK.prf, OptRand || M))
         let expected = {
             let mut mac = HmacSha512::new_from_slice(&sk_prf).expect("HMAC accepts any key length");
             mac.update(&opt_rand);
@@ -664,7 +604,6 @@ mod tests {
             "PRFmsg should match independent HMAC-SHA-512 computation"
         );
 
-        // Also verify it differs from HMAC-SHA-256
         let hmac256_result = {
             let mut mac = HmacSha256::new_from_slice(&sk_prf).expect("HMAC accepts any key length");
             mac.update(&opt_rand);

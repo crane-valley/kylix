@@ -1,11 +1,3 @@
-//! Modular arithmetic macros for lattice-based cryptography.
-//!
-//! This module provides macros to generate modular arithmetic operations
-//! (Barrett reduction, Montgomery reduction) for different parameter sets.
-//!
-//! Both ML-KEM and ML-DSA use similar algorithms but with different
-//! coefficient types (i16 vs i32) and moduli.
-
 /// Generate Barrett reduction function (approximate).
 ///
 /// Barrett reduction computes `a mod q` without division using precomputed constants.
@@ -37,8 +29,6 @@ macro_rules! define_barrett_reduce {
         barrett_mul: $barrett_mul:expr,
         shift: $shift:expr
     ) => {
-        /// Barrett reduction: compute approximate a mod q without division.
-        /// Result is in [0, 2q) only on the domain documented on the macro.
         #[inline]
         pub const fn $name(a: $coeff) -> $coeff {
             let a = a as $wide;
@@ -61,7 +51,6 @@ macro_rules! define_barrett_reduce_rounded {
         barrett_mul: $barrett_mul:expr,
         shift: $shift:expr
     ) => {
-        /// Barrett reduction with rounding: compute a mod q without division.
         #[inline]
         pub const fn $name(a: $coeff) -> $coeff {
             let a = a as $wide;
@@ -93,12 +82,9 @@ macro_rules! define_montgomery_reduce {
         qinv: $qinv:expr,
         shift: $shift:expr
     ) => {
-        /// Montgomery reduction: compute a * R^(-1) mod q.
         #[inline]
         pub const fn $name(a: $wide) -> $coeff {
-            // t = (a mod R) * qinv mod R
             let t = (a as $coeff).wrapping_mul($qinv as $coeff);
-            // (a - t*q) / R
             ((a - (t as $wide) * ($q as $wide)) >> $shift) as $coeff
         }
     };
@@ -115,7 +101,6 @@ macro_rules! define_montgomery_mul {
         wide: $wide:ty,
         montgomery_reduce: $mont_reduce:ident
     ) => {
-        /// Montgomery multiplication: compute a * b * R^(-1) mod q.
         #[inline]
         pub const fn $name(a: $coeff, b: $coeff) -> $coeff {
             $mont_reduce((a as $wide) * (b as $wide))
@@ -133,11 +118,8 @@ macro_rules! define_caddq {
         coeff: $coeff:ty,
         q: $q:expr
     ) => {
-        /// Conditional add q: add q if a is negative.
         #[inline]
         pub const fn $name(a: $coeff) -> $coeff {
-            // Arithmetic right shift by the sign bit position to create a mask:
-            // -1 (all 1s) if a < 0, or 0 if a >= 0.
             const SIGN_BIT: u32 = (core::mem::size_of::<$coeff>() * 8 - 1) as u32;
             let mask = a >> SIGN_BIT;
             a + ($q & mask)
@@ -159,13 +141,10 @@ macro_rules! define_freeze {
         q: $q:expr,
         reduce_approx: $reduce_approx:ident
     ) => {
-        /// Freeze: reduce to canonical [0, q-1] range on the reducer's valid domain.
         #[inline]
         pub const fn $name(a: $coeff) -> $coeff {
             let r = $reduce_approx(a);
             let r = r - $q;
-            // Arithmetic right shift by the sign bit position to create a mask:
-            // -1 (all 1s) if r < 0, or 0 if r >= 0.
             const SIGN_BIT: u32 = (core::mem::size_of::<$coeff>() * 8 - 1) as u32;
             let mask = r >> SIGN_BIT;
             r + ($q & mask)
@@ -177,7 +156,6 @@ macro_rules! define_freeze {
 mod tests {
     const Q: i32 = 8380417;
 
-    // Barrett reduction (approximate)
     define_barrett_reduce! {
         name: test_barrett,
         coeff: i32,
@@ -187,7 +165,6 @@ mod tests {
         shift: 48
     }
 
-    // Barrett reduction with rounding
     define_barrett_reduce_rounded! {
         name: test_barrett_rounded,
         coeff: i16,
@@ -197,7 +174,6 @@ mod tests {
         shift: 26
     }
 
-    // Montgomery reduction
     define_montgomery_reduce! {
         name: test_mont_reduce,
         coeff: i32,
@@ -207,7 +183,6 @@ mod tests {
         shift: 32
     }
 
-    // Montgomery multiplication
     define_montgomery_mul! {
         name: test_mont_mul,
         coeff: i32,
@@ -215,14 +190,12 @@ mod tests {
         montgomery_reduce: test_mont_reduce
     }
 
-    // Conditional add q
     define_caddq! {
         name: test_caddq,
         coeff: i32,
         q: Q
     }
 
-    // Freeze (canonical reduction)
     define_freeze! {
         name: test_freeze,
         coeff: i32,
@@ -232,7 +205,6 @@ mod tests {
 
     #[test]
     fn test_barrett_basic() {
-        // Note: Barrett reduction is approximate, result may be in [0, 2q-1]
         assert_eq!(test_barrett(0), 0);
         let r = test_barrett(Q);
         assert!(r == 0 || r == Q, "Barrett(q) should be 0 or q, got {}", r);
@@ -248,27 +220,21 @@ mod tests {
     fn test_barrett_rounded_basic() {
         const KEM_Q: i16 = 3329;
         assert_eq!(test_barrett_rounded(0), 0);
-        // Small values should be unchanged
         assert_eq!(test_barrett_rounded(100), 100);
-        // Values at q should reduce
         let r = test_barrett_rounded(KEM_Q);
         assert!(r == 0 || r == KEM_Q, "got {}", r);
     }
 
     #[test]
     fn test_montgomery_reduce_basic() {
-        // montgomery_reduce(R) = R * R^(-1) mod q = 1
         assert_eq!(test_freeze(test_mont_reduce(1i64 << 32)), 1);
-        // montgomery_reduce(0) = 0
         assert_eq!(test_freeze(test_mont_reduce(0i64)), 0);
     }
 
     #[test]
     fn test_montgomery_mul_basic() {
         let mont_r_mod_q = ((1i64 << 32) % Q as i64) as i32;
-        // montgomery_mul(R mod q, 1) = (R mod q) * 1 * R^(-1) = 1
         assert_eq!(test_freeze(test_mont_mul(mont_r_mod_q, 1)), 1);
-        // montgomery_mul(0, x) = 0
         assert_eq!(test_freeze(test_mont_mul(0, 1000)), 0);
     }
 

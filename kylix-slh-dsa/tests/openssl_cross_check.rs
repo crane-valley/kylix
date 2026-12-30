@@ -1,18 +1,5 @@
 #![cfg(feature = "any-variant")]
 
-//! Cross-check of the public `Signer::sign` path against OpenSSL 3.6.0.
-//!
-//! Each case derives the key from sk_seed = 0x01^n, sk_prf = 0x02^n,
-//! pk_seed = 0x03^n, signs `MESSAGE` with pure SLH-DSA, an empty context and
-//! deterministic signing (opt_rand = PK.seed), and pins the first 32 bytes of
-//! `SHAKE256(signature)` as lowercase hex. The expected values were produced by
-//! OpenSSL with exactly these inputs, not by this crate:
-//!
-//!   printf 'kylix-fixture-v1' > msg.bin
-//!   openssl genpkey -algorithm SLH-DSA-<set> -pkeyopt hexseed:<01^n 02^n 03^n> -out key.pem
-//!   openssl pkeyutl -sign -rawin -inkey key.pem -in msg.bin -pkeyopt deterministic:1 -out sig.bin
-//!   python -c "import hashlib; print(hashlib.shake_256(open('sig.bin','rb').read()).hexdigest(32))"
-
 use shake::digest::{ExtendableOutput, Update, XofReader};
 use shake::Shake256;
 

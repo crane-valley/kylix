@@ -1,12 +1,3 @@
-//! SHA-256, SHA-512 and HMAC for secret inputs.
-//!
-//! The chaining state, the one-block input buffer and the message schedule and
-//! working variables of the compression function live in a struct that is
-//! wiped after every block, after finalizing and on drop. Finalizing works on
-//! the state in place, so the absorbed data is never copied out of the struct.
-//! [`Sha256Accel`] instead runs the sha2 crate's block function, which keeps its
-//! own unwiped scratch; see ADR 0002 for where each type is used.
-
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 const IPAD: u8 = 0x36;
@@ -329,8 +320,6 @@ macro_rules! define_hasher {
                 self.pos = data.len();
             }
 
-            /// Write the first `out.len()` bytes of the digest into `out`, then
-            /// wipe the state, leaving the hasher ready for a new message.
             pub(crate) fn finalize_into(&mut self, out: &mut [u8]) {
                 assert!(out.len() <= $out, "output longer than the digest");
                 const LENGTH_BYTES: usize = core::mem::size_of::<$length>();
@@ -407,7 +396,6 @@ macro_rules! define_hmac {
 }
 
 define_hasher!(
-    /// SHA-256 whose state, buffer and compression scratch are wiped after use.
     Sha256,
     word: u32,
     length: u64,
@@ -419,9 +407,7 @@ define_hasher!(
 );
 
 define_hasher!(
-    /// SHA-256 whose state and buffer are wiped after use, over the sha2
-    /// crate's (possibly hardware-accelerated) block function, whose own
-    /// scratch is not wiped.
+    // The block function of sha2 does not wipe its own scratch (ADR 0002).
     Sha256Accel,
     word: u32,
     length: u64,
@@ -432,8 +418,8 @@ define_hasher!(
     iv: IV256
 );
 
-/// Only the public first block may be shared. No live hasher can be cloned
-/// or converted into a prefix after absorbing secret bytes.
+// Only the public first block may be shared. No live hasher can be cloned
+// or converted into a prefix after absorbing secret bytes.
 pub(crate) struct PublicSeedPrefix([u32; 8]);
 
 impl PublicSeedPrefix {
@@ -465,7 +451,6 @@ impl PublicSeedPrefix {
 }
 
 define_hasher!(
-    /// SHA-512 whose state, buffer and compression scratch are wiped after use.
     Sha512,
     word: u64,
     length: u128,
@@ -477,7 +462,6 @@ define_hasher!(
 );
 
 define_hmac!(
-    /// HMAC-SHA-256 of the concatenated `parts`, truncated to `out.len()` bytes.
     hmac_sha256_into,
     Sha256,
     block: 64,
@@ -485,7 +469,6 @@ define_hmac!(
 );
 
 define_hmac!(
-    /// HMAC-SHA-512 of the concatenated `parts`, truncated to `out.len()` bytes.
     hmac_sha512_into,
     Sha512,
     block: 128,

@@ -1,11 +1,3 @@
-//! FORS (Forest of Random Subsets) implementation.
-//!
-//! FORS is a few-time signature scheme that signs the message hash in SLH-DSA.
-//! It uses k trees of height a, providing k*a bits of security against
-//! message-dependent attacks.
-//!
-//! FIPS 205, Algorithms 14-17.
-
 use crate::address::{Address, AdrsType};
 use crate::hash::{HashSuite, SeededHash, MAX_N};
 use crate::lanes;
@@ -19,11 +11,8 @@ use alloc::vec;
 #[cfg(not(feature = "std"))]
 use alloc::vec::Vec;
 
-/// Maximum number of FORS roots across all supported parameter sets.
 const MAX_FORS_TREES: usize = 35;
 
-/// FIPS 205, Algorithm 14. Both the revealed element and the private
-/// inputs to F use the same global leaf index and FORS_PRF domain.
 fn fors_sk_gen_to(
     out: &mut [u8],
     sk_seed: &[u8],
@@ -36,7 +25,6 @@ fn fors_sk_gen_to(
     hash.prf_to(out, sk_seed, &sk_adrs);
 }
 
-/// FIPS 205, Algorithm 15. The node index spans all trees at this height.
 fn fors_tree_node_to<H: HashSuite>(
     out: &mut [u8],
     sk_seed: &[u8],
@@ -89,8 +77,7 @@ fn global_leaves(md: &[u8], k: usize, a: usize) -> Vec<u32> {
     leaves
 }
 
-/// Write one revealed element and its authentication path. Constructing
-/// the hash here also keeps a custom suite's state local to each worker.
+// Binding the hash here keeps the state of a custom suite local to one worker.
 fn sign_tree_to<H: HashSuite>(
     out: &mut [u8],
     leaf: u32,
@@ -107,24 +94,6 @@ fn sign_tree_to<H: HashSuite>(
     }
 }
 
-/// Generate a FORS signature into a pre-allocated buffer.
-///
-/// FIPS 205, Algorithm 16: fors_sign(md, SK.seed, PK.seed, ADRS)
-///
-/// Signs a message digest using FORS, writing the result directly
-/// into the provided output buffer.
-///
-/// # Arguments
-/// * `out` - Output buffer (must be exactly k * (1 + a) * n bytes)
-/// * `md` - Message digest (determines which leaves to reveal)
-/// * `sk_seed` - Secret seed
-/// * `pk_seed` - Public seed
-/// * `adrs` - Base address of the forest
-/// * `k` - Number of FORS trees
-/// * `a` - Height of each FORS tree
-///
-/// # Panics
-/// Panics if `out` is not exactly `k * (1 + a) * n` bytes.
 pub(crate) fn fors_sign_to<H: HashSuite>(
     out: &mut [u8],
     md: &[u8],
@@ -151,22 +120,6 @@ pub(crate) fn fors_sign_to<H: HashSuite>(
     });
 }
 
-/// Generate a FORS signature.
-///
-/// FIPS 205, Algorithm 16: fors_sign(md, SK.seed, PK.seed, ADRS)
-///
-/// Signs a message digest using FORS.
-///
-/// # Arguments
-/// * `md` - Message digest (determines which leaves to reveal)
-/// * `sk_seed` - Secret seed
-/// * `pk_seed` - Public seed
-/// * `adrs` - Base address of the forest
-/// * `k` - Number of FORS trees
-/// * `a` - Height of each FORS tree
-///
-/// # Returns
-/// FORS signature: k * (secret key element || authentication path)
 #[cfg(test)]
 pub fn fors_sign<H: HashSuite>(
     md: &[u8],
@@ -182,20 +135,6 @@ pub fn fors_sign<H: HashSuite>(
     sig
 }
 
-/// Compute FORS public key from signature.
-///
-/// Recovers the FORS public key from a signature and message digest.
-///
-/// # Arguments
-/// * `sig_fors` - FORS signature
-/// * `md` - Message digest
-/// * `pk_seed` - Public seed
-/// * `adrs` - Address
-/// * `k` - Number of FORS trees
-/// * `a` - Height of each FORS tree
-///
-/// # Returns
-/// Recovered FORS public key (n bytes)
 #[cfg(test)]
 pub fn fors_pk_from_sig<H: HashSuite>(
     sig_fors: &[u8],
@@ -210,7 +149,6 @@ pub fn fors_pk_from_sig<H: HashSuite>(
     pk
 }
 
-/// Recover a FORS public key from a signature into a caller-provided buffer.
 pub fn fors_pk_from_sig_to<H: HashSuite>(
     out: &mut [u8],
     sig_fors: &[u8],
@@ -226,7 +164,7 @@ pub fn fors_pk_from_sig_to<H: HashSuite>(
     let leaves = global_leaves(md, k, a);
     let fors_pk_adrs = adrs.with_type(AdrsType::ForsPk);
 
-    let sig_elem_size = n + a * n; // sk element + auth path
+    let sig_elem_size = n + a * n;
     let roots_len = k * n;
     let fill_roots = |roots: &mut [u8]| {
         let mut adrs = *adrs;
@@ -240,17 +178,14 @@ pub fn fors_pk_from_sig_to<H: HashSuite>(
 
             let leaf = leaves[i];
 
-            // Compute leaf from secret key
             adrs.set_type(AdrsType::ForsTree);
             adrs.set_tree_height(0);
             adrs.set_tree_index(leaf);
             H::f_to(&mut node[..n], pk_seed, &adrs, sk);
 
-            // Climb the tree using authentication path
             for j in 0..a {
                 let auth_j = &auth[j * n..(j + 1) * n];
 
-                // Compute parent node
                 adrs.set_tree_height((j + 1) as u32);
                 adrs.set_tree_index(leaf >> (j + 1));
 
@@ -298,10 +233,9 @@ mod tests {
     use crate::hash_shake::Shake128Hash;
 
     const N: usize = 16;
-    const K: usize = 4; // Small for testing
-    const A: usize = 3; // Small tree height
+    const K: usize = 4;
+    const A: usize = 3;
 
-    /// Test helper: generate a FORS secret key element.
     fn fors_sk_gen<H: HashSuite>(
         sk_seed: &[u8],
         pk_seed: &[u8],
@@ -310,7 +244,6 @@ mod tests {
         H::prf(pk_seed, sk_seed, adrs)
     }
 
-    /// Test helper: compute FORS public key from secret seed.
     fn fors_pk_gen<H: HashSuite>(
         sk_seed: &[u8],
         pk_seed: &[u8],
@@ -470,7 +403,7 @@ mod tests {
         use core::sync::atomic::{AtomicUsize, Ordering};
         static TREES: AtomicUsize = AtomicUsize::new(0);
 
-        // Both the suite and its per-tree state are !Send and !Sync.
+        // PhantomData<*const ()> makes the suite and its per-tree state !Send and !Sync.
         struct LocalSuite(PhantomData<*const ()>);
         struct LocalHash<'a>(&'a [u8], PhantomData<*const ()>);
 
@@ -532,12 +465,11 @@ mod tests {
     fn test_fors_sign_size() {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
-        let md = [0u8; 8]; // Enough for K * A bits
+        let md = [0u8; 8];
         let adrs = Address::fors_tree(0, 0, 0, 0, 0);
 
         let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &adrs, K, A);
 
-        // Expected size: K * (N + A * N) = K * N * (1 + A)
         assert_eq!(sig.len(), K * N * (1 + A));
     }
 
@@ -545,17 +477,14 @@ mod tests {
     fn test_fors_roundtrip() {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
-        let md = [0x55u8; 8]; // Some arbitrary digest
+        let md = [0x55u8; 8];
 
-        // Compute expected public key
         let pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &pk_adrs, K, A);
 
-        // Sign
         let sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &sign_adrs, K, A);
 
-        // Verify
         let verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let recovered_pk =
             fors_pk_from_sig::<Shake128Hash>(&sig, &md, &pk_seed, &verify_adrs, K, A);
@@ -568,11 +497,9 @@ mod tests {
         let sk_seed = [1u8; N];
         let pk_seed = [2u8; N];
 
-        // Compute expected pk
         let pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &pk_adrs, K, A);
 
-        // Test with multiple different message digests
         for byte in 0..=255u8 {
             let md = [byte; 8];
             let sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
@@ -593,15 +520,12 @@ mod tests {
         let md = [0x55u8; 8];
         let wrong_md = [0xAAu8; 8];
 
-        // Compute expected pk
         let pk_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let expected_pk = fors_pk_gen::<Shake128Hash>(&sk_seed, &pk_seed, &pk_adrs, K, A);
 
-        // Sign with correct md
         let sign_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let sig = fors_sign::<Shake128Hash>(&md, &sk_seed, &pk_seed, &sign_adrs, K, A);
 
-        // Verify with wrong md
         let verify_adrs = Address::fors_tree(0, 0, 0, 0, 0);
         let recovered_pk =
             fors_pk_from_sig::<Shake128Hash>(&sig, &wrong_md, &pk_seed, &verify_adrs, K, A);

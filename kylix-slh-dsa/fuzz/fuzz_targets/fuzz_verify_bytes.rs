@@ -1,23 +1,3 @@
-//! Fuzz target for SLH-DSA verification of attacker-controlled keys and signatures.
-//!
-//! Input layout: `selector (1) || body`. Selector bit 0 picks SHAKE-128f or
-//! SHA2-128f, bits 1-2 the mode:
-//! - 0, raw: `pk_len (u16 LE) || pk || sig_len (u16 LE) || sig || msg (rest)`,
-//!   any lengths and contents.
-//! - 1, fixed key: `sig_len (u16 LE) || sig || msg (rest)` against the
-//!   reference key.
-//! - 2, patched signature: `offset (u16 LE) || patch` (at most `PATCH_MAX`
-//!   bytes used) XORed into the reference signature, verified over the
-//!   reference message.
-//! - 3, patched key: `offset (u16 LE) || patch` XORed into the reference key,
-//!   verified with the reference signature and message.
-//!
-//! Every mode cross-checks `from_bytes` and `verify` against the low-level
-//! functions, and the unmodified reference triple must verify. Mode 1 has no
-//! accept/reject expectation: the reference seeds are public, so anyone can
-//! sign other messages. Modes 2 and 3 must reject every change to the
-//! signature or key.
-
 #![no_main]
 
 use std::sync::OnceLock;
@@ -28,10 +8,9 @@ use libfuzzer_sys::fuzz_target;
 
 const REF_MSG: &[u8] = b"kylix slh-dsa fuzz reference message";
 
-// For a fixed R the valid signature is unique up to hash second preimages, and
-// a different R changes the FORS indices and hypertree path, so any other
-// valid signature on REF_MSG differs from the reference in far more than
-// PATCH_MAX bytes. An unbounded patch could reach a re-signature with opt_rand.
+// For a fixed R the valid signature is unique up to hash second preimages, and another
+// R changes the FORS indices and the hypertree path, so every other valid signature on
+// REF_MSG differs in far more than PATCH_MAX bytes.
 const PATCH_MAX: usize = 64;
 
 struct Fixed {
@@ -105,8 +84,7 @@ macro_rules! run {
         assert_eq!(typed_sig.is_ok(), sig.len() == SIG_BYTES);
         assert_eq!(raw_pk.is_some(), pk.len() == PK_BYTES);
 
-        // The typed API signs M' = 0 || 0 || M (empty context); the low-level
-        // function takes M' directly.
+        // The typed API signs 0 || 0 || M: pure signing with an empty context.
         let mut prefixed = vec![0u8, 0u8];
         prefixed.extend_from_slice(msg);
         let raw = raw_pk.is_some_and(|p| {
@@ -125,9 +103,8 @@ macro_rules! run {
         if reference {
             assert!(raw, "reference signature rejected");
         } else if $mode >= 2 {
-            // Mode 3: PK.seed and PK.root enter H_msg and the root must equal
-            // PK.root, so the fixed signature verifying under another key would
-            // need a hash preimage or fixed point.
+            // Mode 3: PK.seed and PK.root enter H_msg and the root must equal PK.root,
+            // so verifying under another key would need a hash preimage or fixed point.
             assert!(!raw, "accepted a patched signature or key");
         }
     }};

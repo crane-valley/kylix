@@ -61,7 +61,6 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 #![warn(missing_docs, clippy::pedantic)]
-// Clippy allowances for cryptographic code patterns
 #![allow(
     clippy::many_single_char_names,
     clippy::similar_names,
@@ -81,10 +80,8 @@
     clippy::needless_range_loop
 )]
 
-// alloc is available in both std and no_std environments
 extern crate alloc;
 
-// Core modules
 mod address;
 mod hash;
 /// SHA2-based hash function implementations.
@@ -100,23 +97,17 @@ mod utils;
 #[cfg(feature = "any-sha2-variant")]
 mod wipe_sha2;
 
-// Building blocks
 mod fors;
 mod hypertree;
 mod lanes;
 mod wots;
 mod xmss;
 
-/// Low-level SLH-DSA signing algorithms, kept public only for ACVP vectors and
-/// timing harnesses that need deterministic entry points.
-///
-/// Use the `slh_dsa_*` variant modules instead. This module is hidden from
-/// rustdoc to discourage use; it is still part of the public API surface, so
-/// changes to it remain semver-breaking.
+// Public only for the ACVP vectors, the fuzz targets and the tests. The functions
+// take the formatted message M' of FIPS 205, not M.
 #[doc(hidden)]
 pub mod sign;
 
-// Variant-specific modules (public for access to SigningKey, VerificationKey, Signature types)
 #[cfg(feature = "slh-dsa-shake-128f")]
 pub mod slh_dsa_shake_128f;
 #[cfg(feature = "slh-dsa-shake-128s")]
@@ -130,7 +121,6 @@ pub mod slh_dsa_shake_256f;
 #[cfg(feature = "slh-dsa-shake-256s")]
 pub mod slh_dsa_shake_256s;
 
-// SHA2 variant modules
 #[cfg(feature = "slh-dsa-sha2-128f")]
 pub mod slh_dsa_sha2_128f;
 #[cfg(feature = "slh-dsa-sha2-128s")]
@@ -144,17 +134,14 @@ pub mod slh_dsa_sha2_256f;
 #[cfg(feature = "slh-dsa-sha2-256s")]
 pub mod slh_dsa_sha2_256s;
 
-// Public exports
 pub use address::{Address, AdrsType};
 pub use hash::{HashSuite, SeededHash, WotsHash};
 #[cfg(feature = "any-sha2-variant")]
 pub use hash_sha2::{Sha2_128Hash, Sha2_192Hash, Sha2_256Hash};
 pub use hash_shake::{Shake128Hash, Shake192Hash, Shake256Hash};
 
-// Re-export core types
 pub use kylix_core::{Error, Result, Signer};
 
-// Variant exports
 #[cfg(feature = "slh-dsa-shake-128f")]
 pub use slh_dsa_shake_128f::SlhDsaShake128f;
 #[cfg(feature = "slh-dsa-shake-128s")]
@@ -168,7 +155,6 @@ pub use slh_dsa_shake_256f::SlhDsaShake256f;
 #[cfg(feature = "slh-dsa-shake-256s")]
 pub use slh_dsa_shake_256s::SlhDsaShake256s;
 
-// SHA2 variant exports
 #[cfg(feature = "slh-dsa-sha2-128f")]
 pub use slh_dsa_sha2_128f::SlhDsaSha2_128f;
 #[cfg(feature = "slh-dsa-sha2-128s")]

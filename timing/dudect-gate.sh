@@ -1,25 +1,11 @@
 #!/usr/bin/env bash
-# Run a dudect-bencher binary and gate on its results:
-#   dudect-gate.sh <bench-binary> <bench-name>...
-#
-# Every bench runs once. A bench whose |max t| exceeds FAIL_T is rerun on its
-# own (--filter) and fails only if a majority of MAX_RUNS runs exceed FAIL_T.
-# Why: fixed-vs-random on a shared runner once gave |t| = 16 for code that gave
-# 2-5 on other runs and locally, while a leaky decaps gives |t| near 1000; a
-# real leak reproduces on rerun, a transient disturbance of the runner rarely
-# does. A first run within FAIL_T is accepted without reruns.
-#
-# FAIL_T is dudect's own "test failed" level (t_threshold_moderate in
-# dudect.h); the classic 4.5 level is only a warning because max t is the
-# maximum over 101 cropped t-tests on a shared, noisy runner.
-#
-# A run that exits non-zero, does not complete, or has no parsable result for
-# a bench fails the gate.
 set -euo pipefail
-# awk's decimal parsing follows LC_NUMERIC; LC_ALL is set because an inherited
-# LC_ALL would override LC_NUMERIC=C.
+# awk parses decimals by LC_NUMERIC, which an inherited LC_ALL would override.
 export LC_ALL=C
 
+# Only a warning at the classic 4.5: max t is the maximum over 101 cropped t-tests on
+# a noisy runner. 10 is t_threshold_moderate, the failure level of dudect.h. A large
+# leak exceeds it again on reruns, a disturbance of the runner rarely does.
 WARN_T=4.5
 FAIL_T=10
 MAX_RUNS=3
@@ -36,8 +22,6 @@ first=$(mktemp)
 rerun=$(mktemp)
 trap 'rm -f "$first" "$rerun"' EXIT
 
-# run_bin <output-file> <arg>...: returns non-zero if the binary failed or did
-# not complete.
 run_bin() {
   local out=$1
   shift
@@ -51,9 +35,7 @@ run_bin() {
   fi
 }
 
-# parse_result <output-file> <bench>: sets T and N; returns non-zero if the
-# result is absent or unparsable. Spacing and the sign of n are not fixed,
-# since the format is dudect-bencher's and not ours.
+# Spacing may vary and n may carry a sign, since dudect-bencher owns the format.
 parse_result() {
   local out=$1 bench=$2 line
   line=$(grep -E "^bench +${bench} +\.\.\. *: *n *==" "$out" | tail -n 1 || true)
@@ -69,7 +51,7 @@ parse_result() {
   fi
 }
 
-# Sets ABOVE. An awk error (exit > 1) must fail the gate, not read as "within".
+# An awk error (exit > 1) must fail the gate, not read as "within".
 abs_above() {
   local rc=0
   awk -v t="$1" -v l="$2" 'BEGIN { a = (t < 0) ? -t : t; exit !(a > l) }' || rc=$?

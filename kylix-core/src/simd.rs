@@ -1,10 +1,3 @@
-//! SIMD dispatch macros for lattice-based cryptography.
-//!
-//! This module provides macros to generate platform-specific SIMD dispatch
-//! functions. Both ML-KEM and ML-DSA use the same dispatch pattern
-//! (AVX2/NEON/WASM with scalar fallback) but with different function
-//! signatures and backend implementations.
-
 /// Generate platform detection functions for SIMD dispatch.
 ///
 /// Generates:
@@ -20,7 +13,6 @@
 #[macro_export]
 macro_rules! define_has_avx2 {
     () => {
-        /// Check if AVX2 is available at runtime (x86_64 only).
         #[cfg(target_arch = "x86_64")]
         #[inline]
         pub fn has_avx2() -> bool {
@@ -41,10 +33,7 @@ macro_rules! define_has_avx2 {
             }
         }
 
-        /// Check if NEON is available (aarch64).
-        ///
-        /// Returns true only when compiled with the `neon` target feature;
-        /// targets such as `aarch64-unknown-none-softfloat` lack it.
+        // Some aarch64 targets lack NEON, such as aarch64-unknown-none-softfloat.
         #[cfg(target_arch = "aarch64")]
         #[inline]
         #[allow(dead_code)]
@@ -82,7 +71,6 @@ macro_rules! define_has_avx2 {
 /// ```
 #[macro_export]
 macro_rules! define_simd_dispatch {
-    // Pattern A: avx2 + neon + fallback
     (
         $(#[$attr:meta])*
         pub fn $name:ident( $($arg:ident : $argty:ty),* $(,)? ) -> bool;
@@ -118,7 +106,6 @@ macro_rules! define_simd_dispatch {
         }
     };
 
-    // Pattern B: avx2 + neon + wasm + fallback
     (
         $(#[$attr:meta])*
         pub fn $name:ident( $($arg:ident : $argty:ty),* $(,)? ) -> bool;
@@ -163,7 +150,6 @@ macro_rules! define_simd_dispatch {
         }
     };
 
-    // Pattern C: avx2-only + fallback
     (
         $(#[$attr:meta])*
         pub fn $name:ident( $($arg:ident : $argty:ty),* $(,)? ) -> bool;
