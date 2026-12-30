@@ -81,18 +81,18 @@ kylix-slh-dsa/src/
 ├── params.rs
 ├── sign.rs             # slh_keygen / slh_sign / slh_verify
 ├── wots.rs             # WOTS+ one-time signatures
-├── fors.rs             # FORS few-time signatures
+├── fors.rs             # FORS signing and recovery, optional Rayon tree iteration
 ├── xmss.rs             # XMSS subtrees
 ├── hypertree.rs        # Hypertree (HT) over XMSS layers
 ├── address.rs          # ADRS structure
 ├── hash.rs             # HashSuite trait
 ├── hash_shake.rs       # SHAKE instantiation
 ├── hash_sha2.rs        # SHA2 instantiation
-├── utils.rs            # base_2b, WOTS+ checksum
-└── parallel.rs         # rayon FORS signing (feature = "parallel")
+└── utils.rs            # base_2b, WOTS+ checksum
 ```
 
-No SLH-DSA SIMD module exists; its speedup path is the `parallel` feature.
+The `parallel` feature distributes FORS trees across Rayon workers.
+Both modes use the same tree implementation and disjoint signature slices.
 
 ## SIMD Optimization
 
@@ -199,15 +199,23 @@ Hashes that absorb secret material run on wipeable state:
   finalization and on drop, and whose compression wipes its message schedule
   and working variables after every block. F uses `sha2::block_api::compress256` inside
   a wiped wrapper (`docs/adr/0002-wipe-secret-sha2-state-in-slh-dsa.md`).
-  WOTS+ shares only the SHA-256 state after the zero-padded public seed block
-  across its chains. From that public state each PRF call uses a fresh
+  Each WOTS+ operation and each FORS signing tree reuse only the SHA-256
+  state after the zero-padded public seed block. Each PRF call uses a fresh
   in-crate hasher that wipes the compression scratch. Each F call uses a
   fresh accelerated wrapper with the F-specific limitations described below.
-  The default `HashSuite::wots_hash` delegates to the original functions for
-  SHAKE and downstream hash suites.
-- The ML-KEM helpers that produce secrets (CBD noise, message encoding and
-  decoding, m' from K-PKE.Decrypt, the shared secret) write into caller-owned
-  zeroizing destinations.
+  The defaults for `HashSuite::wots_hash` and `HashSuite::fors_hash` delegate
+  independently to F and PRF for SHAKE and downstream hash suites.
+  SLH-DSA signing borrows all four key fields. Unrevealed leaf secrets are
+  scoped to one leaf in a `Zeroizing` buffer.
+- ML-KEM writes CBD noise, message encodings, decoded secret polynomials,
+  NTT products, m' and the shared secret into caller-owned zeroizing
+  destinations. Matrix products are encoded one row at a time. Decryption
+  decodes one secret polynomial at a time into a reusable slot.
+- One-shot and prepared ML-KEM encapsulation write directly into the typed
+  ciphertext. Decapsulation re-encrypts into two fixed-size buffers on the
+  stack (768, 1088 or 1568 bytes in total). Both parts are compared in full
+  before secret selection and wiped on drop. The low-level
+  `kem::ml_kem_encaps` still allocates the returned `Vec`.
 
 Coverage of intermediates is still best-effort. Known residuals, recorded in
 the two ADRs and in `PLANS.md`:
@@ -215,9 +223,8 @@ the two ADRs and in `PLANS.md`:
 - `kem::ml_kem_encaps` and `kem::ml_kem_decaps` return the shared secret as a
   plain `[u8; 32]`, and the `Kem` trait methods return `SharedSecret` by
   value, so the move out of the method can leave an unwiped copy.
-- Polynomial arithmetic returns fresh values that callers then wrap in
-  `Zeroizing`: ML-KEM `PolyVec::from_bytes` of dk_pke, `inner_product` and
-  `matrix_vec_mul`; ML-DSA `mul_vec`, `pointwise_mul` and `Poly::add`.
+- ML-DSA `mul_vec`, `pointwise_mul` and `Poly::add` return fresh values
+  that callers then wrap in `Zeroizing`.
 - Registers and stack spills are not wiped: the per-lane word in absorb and
   squeeze, the scratch lanes inside `keccak::Keccak::with_f1600`, and the round
   temporaries and byte-wise digest output of the in-crate SHA-2 compression.
@@ -363,6 +370,10 @@ panic = "abort"
   `finish` methods keep the message representative internal. The `Signer`
   methods reuse the same incremental hash with one update. Expanded
   verification uses the previously computed key hash and matrix.
+- `SigningKey::prepare` borrows the signing key and retains only the public
+  matrix derived from its rho field (FIPS 204 §3.6.3) in a box. Both signing paths
+  finish hashing the message before unpacking secret polynomials. The
+  rejection loop, masks and scratch buffers belong to a single signature.
 - WASM-SIMD128 is implemented for pointwise multiplication only
 
 ### SLH-DSA (FIPS 205)

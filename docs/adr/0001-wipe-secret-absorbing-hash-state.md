@@ -185,17 +185,21 @@ digest 0.11.2 and 0.11.3, sha2 0.11.0, hmac 0.13.0, block-buffer 0.11.0 and
   the permutation's own scratch lanes inside `keccak::f1600`) are not wiped.
 - For the same reason, the secret-producing ML-KEM helpers write into
   caller-owned zeroizing destinations instead of returning by value: CBD noise
-  polynomials, the message encoding and decoding, m' from K-PKE.Decrypt, and
-  the shared secret, which the `Kem` implementations write straight into
-  `SharedSecret`. By-value residue that remains:
+  polynomials, the message encoding and decoding, secret key polynomial
+  decoding, matrix-vector products, inner products, m' from K-PKE.Decrypt,
+  and the shared secret. Typed decapsulation writes into `SharedSecret`.
+  Typed encapsulation copies the secret into the returned `SharedSecret`
+  and wipes the local source on drop. Returning the pair from an infallible
+  out-of-line helper avoided an extra copy of the entire tuple in the
+  inspected MSVC release build. This depends on code generation.
+  Both halves of G are borrowed from one wipeable buffer.
+  By-value residue that remains:
   - the public API boundary: `kem::ml_kem_encaps` and `kem::ml_kem_decaps`
     return the shared secret as a plain `[u8; 32]` (documented as the caller's
     to wipe), and the `Kem` trait methods return `SharedSecret` by value, so
     the move out of the method can leave an unwiped copy;
-  - polynomial arithmetic that returns a fresh value which callers then wrap
-    in `Zeroizing`: in ML-KEM `PolyVec::from_bytes` of dk_pke,
-    `inner_product` and `matrix_vec_mul`, in ML-DSA `mul_vec`, `pointwise_mul`
-    and `Poly::add`. The compiler usually builds such results in the
-    destination, but that is not guaranteed.
+  - ML-DSA `mul_vec`, `pointwise_mul` and `Poly::add` return fresh values
+    which callers then wrap in `Zeroizing`. The compiler usually builds
+    such results in the destination, but that is not guaranteed.
 - SHA-2 and HMAC secret inputs in SLH-DSA are not covered by this sponge; ADR
   0002 handles them with a wipeable SHA-256/SHA-512 and HMAC.

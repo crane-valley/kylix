@@ -7,12 +7,15 @@
 #[cfg(all(test, not(feature = "std")))]
 use alloc::vec;
 
-use crate::encode::{msg_to_poly, poly_to_msg};
+use crate::encode::{msg_to_poly, poly_to_bytes, poly_to_msg};
 use crate::hash::{hash_g, prf};
-use crate::matrix::{matrix_vec_mul, sample_matrix};
+use crate::matrix::sample_matrix;
 use crate::ntt::inv_ntt;
 use crate::params::common::N;
-use crate::poly::{poly_cbd, poly_compress, poly_decompress, poly_reduce, Poly};
+use crate::poly::{
+    poly_add_assign, poly_cbd, poly_compress, poly_decompress, poly_reduce, poly_reduce_full,
+    poly_to_mont, Poly,
+};
 use crate::polyvec::PolyVec;
 use zeroize::Zeroizing;
 
@@ -124,7 +127,7 @@ fn sample_inputs<const K: usize, const ETA1: usize, const ETA2: usize>(
 /// 4. Compute t = As + e in NTT domain
 /// 5. ek_pke = encode(t) || rho
 /// 6. dk_pke = encode(s)
-pub fn k_pke_keygen<const K: usize, const ETA1: usize>(
+pub(crate) fn k_pke_keygen<const K: usize, const ETA1: usize>(
     d: &[u8; 32],
     ek_pke: &mut [u8],
     dk_pke: &mut [u8],
@@ -139,40 +142,61 @@ pub fn k_pke_keygen<const K: usize, const ETA1: usize>(
     // ensuring different key pairs are generated for ML-KEM-512/768/1024
     // even with the same seed d.
     let mut g_output = Zeroizing::new([0u8; 64]);
-    hash_g(d, &[K as u8], &mut g_output);
-    let mut rho = [0u8; 32];
-    let mut sigma = Zeroizing::new([0u8; 32]);
-    rho.copy_from_slice(&g_output[..32]);
-    sigma.copy_from_slice(&g_output[32..]);
+    let (rho, sigma) = hash_g(d, &[K as u8], &mut g_output);
 
     #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
-    let a: [[Poly; K]; K] = sample_matrix(&rho, false);
+    let a: [[Poly; K]; K] = sample_matrix(rho, false);
 
     let mut s = Zeroizing::new(PolyVec::<K>::new());
     let mut e = Zeroizing::new(PolyVec::<K>::new());
     #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
-    sample_noise::<ETA1, ETA1>(&sigma, &mut s.polys, &mut e.polys, None);
+    sample_noise::<ETA1, ETA1>(sigma, &mut s.polys, &mut e.polys, None);
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
-    let a = sample_inputs::<K, ETA1, ETA1>(&rho, false, &sigma, &mut s, &mut e, None);
+    let a = sample_inputs::<K, ETA1, ETA1>(rho, false, sigma, &mut s, &mut e, None);
 
     // 5. Convert s and e to NTT domain
     s.ntt();
     e.ntt();
 
-    // 6. Compute t = A*s + e in NTT domain
-    let mut t = matrix_vec_mul(&a, &s);
-    t.to_mont(); // Undo R^-1 scaling from basemul
-    t.add_assign(&e);
-    t.reduce_full(); // Reduce to canonical form [0, q-1] for encoding
-
-    // 7. Encode outputs
-    // ek_pke = encode(t) || rho
-    t.to_bytes(&mut ek_pke[..K * 384]);
-    ek_pke[K * 384..].copy_from_slice(&rho);
+    // 6-7. Encode t = A*s + e one row at a time, then append rho.
+    let mut t = Zeroizing::new(Poly::new());
+    for i in 0..K {
+        s.row_product_into(&a[i], &mut t);
+        poly_to_mont(&mut t); // Undo R^-1 scaling from basemul.
+        poly_add_assign(&mut t, &e.polys[i]);
+        poly_reduce_full(&mut t);
+        poly_to_bytes(&t, &mut ek_pke[i * 384..(i + 1) * 384]);
+    }
+    ek_pke[K * 384..].copy_from_slice(rho);
 
     // dk_pke = encode(s)
     s.reduce_full(); // Reduce to canonical form [0, q-1] for encoding (s is already in normal form after NTT)
     s.to_bytes(dk_pke);
+}
+
+/// K-PKE writes directly to the ciphertext or to separate re-encryption buffers.
+pub(crate) struct CiphertextMut<'a, const K: usize, const DU: usize, const DV: usize> {
+    c1: &'a mut [u8],
+    c2: &'a mut [u8],
+}
+
+impl<'a, const K: usize, const DU: usize, const DV: usize> CiphertextMut<'a, K, DU, DV> {
+    pub(crate) fn from_parts(c1: &'a mut [[[u8; 32]; DU]; K], c2: &'a mut [[u8; 32]; DV]) -> Self {
+        Self {
+            c1: c1.as_flattened_mut().as_flattened_mut(),
+            c2: c2.as_flattened_mut(),
+        }
+    }
+
+    pub(crate) fn split(c: &'a mut [u8]) -> Self {
+        assert_eq!(
+            c.len(),
+            32 * (K * DU + DV),
+            "wrong K-PKE destination length"
+        );
+        let (c1, c2) = c.split_at_mut(K * 32 * DU);
+        Self { c1, c2 }
+    }
 }
 
 /// K-PKE Encryption (FIPS 203 Algorithm 14).
@@ -201,7 +225,7 @@ pub fn k_pke_keygen<const K: usize, const ETA1: usize>(
 /// 6. c1 = Compress_du(u), c2 = Compress_dv(v)
 /// 7. return c1 || c2
 #[allow(clippy::expect_used)] // rho slice is exactly 32 bytes by ek_pke layout
-pub fn k_pke_encrypt<
+pub(crate) fn k_pke_encrypt<
     const K: usize,
     const ETA1: usize,
     const ETA2: usize,
@@ -211,7 +235,7 @@ pub fn k_pke_encrypt<
     ek_pke: &[u8],
     m: &[u8; 32],
     r: &[u8; 32],
-    ciphertext: &mut [u8],
+    ciphertext: CiphertextMut<'_, K, DU, DV>,
 ) {
     let () = EtaCheck::<ETA1>::SUPPORTED;
     let () = EtaCheck::<ETA2>::SUPPORTED;
@@ -221,8 +245,6 @@ pub fn k_pke_encrypt<
     let rho: &[u8; 32] = ek_pke[K * 384..K * 384 + 32]
         .try_into()
         .expect("infallible: ek_pke slice is exactly 32 bytes");
-
-    let t: PolyVec<K> = PolyVec::from_bytes(t_bytes);
 
     #[cfg(not(all(feature = "simd", target_arch = "x86_64")))]
     let a_t: [[Poly; K]; K] = sample_matrix(rho, true);
@@ -235,7 +257,7 @@ pub fn k_pke_encrypt<
     #[cfg(all(feature = "simd", target_arch = "x86_64"))]
     let a_t = sample_inputs::<K, ETA1, ETA2>(rho, true, r, &mut r_vec, &mut e1, Some(&mut e2));
 
-    encrypt_sampled::<K, DU, DV>(&t, &a_t, &mut r_vec, &e1, &e2, m, ciphertext);
+    encrypt_sampled::<K, DU, DV>(t_bytes, &a_t, &mut r_vec, &e1, &e2, m, ciphertext);
 }
 
 /// A^T must be the NTT-domain matrix sampled from the same ek's rho.
@@ -249,28 +271,28 @@ pub(crate) fn encrypt_prepared<
     ek: &[u8],
     m: &[u8; 32],
     r: &[u8; 32],
-    ciphertext: &mut [u8],
+    ciphertext: CiphertextMut<'_, K, DU, DV>,
     a_t: &[[Poly; K]; K],
 ) {
     let () = EtaCheck::<ETA1>::SUPPORTED;
     let () = EtaCheck::<ETA2>::SUPPORTED;
-    let t = PolyVec::<K>::from_bytes(&ek[..K * 384]);
+    let t_bytes = &ek[..K * 384];
     let mut r_vec = Zeroizing::new(PolyVec::<K>::new());
     let mut e1 = Zeroizing::new(PolyVec::<K>::new());
     let mut e2 = Zeroizing::new(Poly::new());
     sample_noise::<ETA1, ETA2>(r, &mut r_vec.polys, &mut e1.polys, Some(&mut e2));
-    encrypt_sampled::<K, DU, DV>(&t, a_t, &mut r_vec, &e1, &e2, m, ciphertext);
+    encrypt_sampled::<K, DU, DV>(t_bytes, a_t, &mut r_vec, &e1, &e2, m, ciphertext);
 }
 
 #[inline]
 fn encrypt_sampled<const K: usize, const DU: usize, const DV: usize>(
-    t: &PolyVec<K>,
+    t_bytes: &[u8],
     a_t: &[[Poly; K]; K],
     r_vec: &mut PolyVec<K>,
     e1: &PolyVec<K>,
     e2: &Poly,
     m: &[u8; 32],
-    ciphertext: &mut [u8],
+    ciphertext: CiphertextMut<'_, K, DU, DV>,
 ) {
     let () = CompressCheck::<DU>::SUPPORTED;
     let () = CompressCheck::<DV>::SUPPORTED;
@@ -280,14 +302,25 @@ fn encrypt_sampled<const K: usize, const DU: usize, const DV: usize>(
     // 7. Compute u = NTT^-1(A^T * r_vec) + e1
     // The inverse NTT contributes R, cancelling the R^-1 from basemul.
     // Reduce each accumulated product before the first butterfly to bound sums.
-    let mut u = Zeroizing::new(matrix_vec_mul(a_t, r_vec));
-    u.reduce();
-    u.inv_ntt();
-    u.add_assign(e1);
-    u.reduce();
+    {
+        let mut u = Zeroizing::new(Poly::new());
+        for i in 0..K {
+            r_vec.row_product_into(&a_t[i], &mut u);
+            poly_reduce(&mut u);
+            inv_ntt(&mut u);
+            poly_add_assign(&mut u, &e1.polys[i]);
+            poly_reduce(&mut u);
+            poly_compress(
+                &u,
+                DU as u32,
+                &mut ciphertext.c1[i * 32 * DU..(i + 1) * 32 * DU],
+            );
+        }
+    }
 
     // 8. Compute v = NTT^-1(t^T * r_vec) + e2 + mu
-    let mut v = Zeroizing::new(t.inner_product(r_vec));
+    let mut v = Zeroizing::new(Poly::new());
+    r_vec.encoded_product_into(t_bytes, &mut v);
     poly_reduce(&mut v);
     inv_ntt(&mut v);
 
@@ -304,10 +337,7 @@ fn encrypt_sampled<const K: usize, const DU: usize, const DV: usize>(
     }
     poly_reduce(&mut v);
 
-    // 9. c1 || c2 = Compress_du(u) || Compress_dv(v)
-    let (c1, c2) = ciphertext.split_at_mut(K * 32 * DU);
-    u.compress(DU, c1);
-    poly_compress(&v, DV as u32, c2);
+    poly_compress(&v, DV as u32, ciphertext.c2);
 }
 
 /// K-PKE Decryption (FIPS 203 Algorithm 15).
@@ -331,7 +361,7 @@ fn encrypt_sampled<const K: usize, const DU: usize, const DV: usize>(
 /// 4. s = decode(dk_pke)
 /// 5. w = v - NTT^-1(s^T * NTT(u))
 /// 6. m = Compress_1(w)
-pub fn k_pke_decrypt<const K: usize, const DU: usize, const DV: usize>(
+pub(crate) fn k_pke_decrypt<const K: usize, const DU: usize, const DV: usize>(
     dk_pke: &[u8],
     c: &[u8],
     m: &mut [u8; 32],
@@ -350,19 +380,15 @@ pub fn k_pke_decrypt<const K: usize, const DU: usize, const DV: usize>(
     // 3. Decompress v from c2
     let v = Zeroizing::new(poly_decompress(c2, DV as u32));
 
-    // 4. Decode secret key s
-    let s = Zeroizing::new(PolyVec::<K>::from_bytes(dk_pke));
-
-    // 5. Compute w = v - NTT^-1(s^T * NTT(u))
+    // 4-5. Decode s one polynomial at a time. Reuse the product for w.
     u.ntt();
-    let mut s_t_u = Zeroizing::new(s.inner_product(&u));
-    poly_reduce(&mut s_t_u);
-    inv_ntt(&mut s_t_u);
-
-    // w = v - s_t_u
     let mut w = Zeroizing::new(Poly::new());
+    u.encoded_product_into(dk_pke, &mut w);
+    poly_reduce(&mut w);
+    inv_ntt(&mut w);
+
     for i in 0..N {
-        w.coeffs[i] = v.coeffs[i].wrapping_sub(s_t_u.coeffs[i]);
+        w.coeffs[i] = v.coeffs[i].wrapping_sub(w.coeffs[i]);
     }
     poly_reduce(&mut w);
 
@@ -405,8 +431,22 @@ mod tests {
         r: &[u8; 32],
     ) -> Vec<u8> {
         let mut ct = vec![0u8; 32 * (K * DU + DV)];
-        k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(ek, m, r, &mut ct);
+        k_pke_encrypt::<K, ETA1, ETA2, DU, DV>(ek, m, r, CiphertextMut::split(&mut ct));
         ct
+    }
+
+    #[test]
+    #[should_panic(expected = "wrong K-PKE destination length")]
+    fn disallow_truncated_ciphertext_destination() {
+        let mut truncated = [0; 32 * (K512 * DU_512 + DV_512) - 1];
+        CiphertextMut::<K512, DU_512, DV_512>::split(&mut truncated);
+    }
+
+    #[test]
+    #[should_panic(expected = "wrong K-PKE destination length")]
+    fn disallow_unused_ciphertext_suffix() {
+        let mut oversized = [0; 32 * (K512 * DU_512 + DV_512) + 1];
+        CiphertextMut::<K512, DU_512, DV_512>::split(&mut oversized);
     }
 
     // Test with ML-KEM-512 parameters

@@ -51,6 +51,23 @@ fn check_suite<H: HashSuite>() {
         }
     }
 
+    let fors = H::fors_hash(&pk_seed);
+    let other_fors = H::fors_hash(&other_seed);
+    for i in [0, 1, 16_383, 16_384, 22 * 16_384 - 1] {
+        let prf_address = Address::fors_prf(1, 2, 3, 0, i);
+        let address = Address::fors_tree(1, 2, 3, 0, i);
+        let mut element = vec![0; n];
+        let mut leaf = vec![0; n];
+        other_fors.prf_to(&mut element, &sk_seed, &prf_address);
+        assert_eq!(element, *H::prf(&other_seed, &sk_seed, &prf_address));
+        other_fors.f_to(&mut leaf, &address, &element);
+        assert_eq!(leaf, H::f(&other_seed, &address, &element));
+        fors.prf_to(&mut element, &sk_seed, &prf_address);
+        assert_eq!(element, *H::prf(&pk_seed, &sk_seed, &prf_address));
+        fors.f_to(&mut leaf, &address, &element);
+        assert_eq!(leaf, H::f(&pk_seed, &address, &element));
+    }
+
     for adrs in [
         Address::new(),
         Address::wots_hash(1, 2, 3, 4, 5),
