@@ -242,6 +242,10 @@ five processes:
 
 The control was between 0.996 and 1.005.
 
+The benchmark job changed by -15 to -11% on an AMD EPYC 9V45 with AVX-512, -23 to
+-18% on Neoverse-N2 and -6 to +2% on an Apple M1, where runs of the same code
+differ by several percent.
+
 ### Option 1: another private backend
 
 - Good: smallest change, no risk for the other two families.
