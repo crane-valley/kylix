@@ -13,9 +13,8 @@ Benchmarks for SLH-DSA "fast" variants only. The "small" variants are significan
 ### Summary
 
 Run: commit 977adff (2026-12-31), with
-`cargo bench -p kylix-bench --bench slh_dsa` of
-[kylix-cli](https://github.com/crane-valley/kylix-cli) 6f28983 built against
-it. Intel i5-13500 with run-time detected AVX2, Windows 11, Rust 1.100.1 with
+`cargo bench -p kylix-bench --bench slh_dsa` from CLI commit 6f28983 built
+against it. Intel i5-13500 with run-time detected AVX2, Windows 11, Rust 1.100.1 with
 default flags, one pinned P-core, no `parallel` feature. The values are the
 point estimates of criterion.
 
@@ -58,11 +57,11 @@ the current `kylix-bench` crate.
 
 ## ML-DSA Performance
 
-Benchmarks run with `cargo bench -p kylix-bench --bench ml_dsa` (in the [kylix-cli](https://github.com/crane-valley/kylix-cli) repo) using Criterion with SIMD enabled (default).
+Benchmarks run with `cargo bench -p kylix-bench --bench ml_dsa` using Criterion with SIMD enabled (default).
 
 ### Summary
 
-Run: commit 0107e63 (2026-12-31), with kylix-cli 6f28983 built against it.
+Run: commit 0107e63 (2026-12-31), with CLI commit 6f28983 built against it.
 Same machine and settings as the SLH-DSA Summary. Each value is the lowest
 point estimate of at least three runs, because other programs shared the
 machine.
@@ -139,7 +138,7 @@ Break-even: 2 verifications with the same key.
 
 ## ML-KEM Performance
 
-Benchmarks run with `cargo bench -p kylix-bench` (in the [kylix-cli](https://github.com/crane-valley/kylix-cli) repo) using Criterion with SIMD enabled (default).
+Benchmarks run with `cargo bench -p kylix-bench` using Criterion with SIMD enabled (default).
 
 ### Summary
 
@@ -225,6 +224,117 @@ multi-lane APIs are not measured.
 [ADR 0007](docs/adr/0007-benchmark-pull-requests-against-their-base.md)
 explains the rule and its measurements.
 
+### Any two commits
+
+Choose **Actions → Compare Benchmarks → Run workflow**. Enter two full lowercase
+commit SHAs that contain `kylix-bench` and a platform. For example, choose
+`arm64-macos`, filter to `^ML-DSA-44/sign$`, select 12 pairs and enable
+**Recheck all matched cases** to see controls even for a quiet screen. Enter the same SHA twice for a calibration run. A focused
+filter helps when several cases compete for the recheck budget. If the estimate
+for a single case exceeds ten minutes, choose **60** for the recheck budget.
+Cases that still exceed the limit need a separate measurement. A full
+unfiltered 12-pair screen can take more than an hour.
+
+### Reading a comparison
+
+**Read the assessment before interpreting a percentage.** The initial
+screen alternates which revision runs first over several pairs. Each run
+uses a 250 ms warm-up, a one-second measurement target and 20 samples.
+The screen shows the median of `(candidate / base − 1) × 100` across pairs,
+their range and the number of faster pairs. Negative means faster. Added
+and removed cases have no ratio.
+
+| Assessment | Interpretation |
+|---|---|
+| Screen only | The screen was below 3% and no recheck completed. Small regressions may go undetected. |
+| Inconclusive | The increase did not repeat reliably or the recheck budget ran out. |
+| Repeated slowdown | The increase cleared both checks on this runner. Inspect the workload and repeat on another runner before attributing a cause. |
+| No repeated slowdown | The screen was below 3% and the forced recheck did not find a consistent increase. |
+| Recheck only | A forced recheck found an increase that the screen missed. |
+| Control only / Control signal | Same commit or identical executable. A signal means the recheck rule would have fired even on this control. |
+| Check workload | The benchmark target or its source file changed. Compare the workloads manually. A signal means the recheck cleared the numerical threshold. |
+
+A screen increase of **at least 3%** triggers a fresh, case-by-case
+recheck. On Apple Silicon a pull request job rechecks every case. Pull request
+jobs spend up to 60 minutes on rechecks, manual ones 10 by default. Comparable
+cases that at least doubled go first. Other triggered cases follow in
+order of estimated cost, with larger increases breaking ties. Optional
+calibration, controls and changed workloads have lower priority. The job
+uses the median runtime of at least three mixed blocks to estimate the
+remaining cost. It only drops a running case early if another case could
+use the remaining time. Cases that cannot finish get a `(budget)` suffix.
+
+Apart from the 3% rule for pull requests, results are advisory. A warning
+requires a repeated slowdown **and** a median increase of at least 100% in both
+passes. If a comparable case takes at least twice as long in the screen but runs
+out of recheck time, a separate notice requests manual review. Invalid
+measurements fail the job.
+
+<details>
+<summary>How the recheck distinguishes noise from a repeated change</summary>
+
+Each case runs in four shuffled groups. Each group contains two ABBA
+blocks, two BAAB blocks and one each of AAAA and BBBB, where A is base
+and B is candidate. Each slot runs only that case, with 50 ms of warm-up,
+a 200 ms measurement target, 10 samples and 1,000 resamples. Slow cases
+can take longer. The initial pairs never enter the recheck statistics.
+
+For each mixed block we divide the geometric mean of the two B times
+by that of the two A times. For a control we compare the middle slots
+to the outer slots of the same executable. Each control's noise estimate
+is the median of `max(ratio, 1 / ratio) − 1` over its four blocks.
+
+A repeated slowdown requires the screen threshold and **at least 15 of 16**
+mixed blocks strictly above **both** 3% and the larger control estimate.
+The displayed median interval spans ranks 4 through 13 of 16, with 97.9%
+nominal coverage for independent blocks. Shared-runner measurements can
+be correlated. The controls capture time variation within a job. They
+cannot exclude persistent differences between builds or hosts. The
+workload check compares the target name and its root Rust source file.
+Review any changes to shared helpers, inputs or build settings separately.
+
+</details>
+
+The artifact of each job keeps the original `pairs.csv` with SHAs, order and
+ns/iter, plus `blocks.csv` with raw recheck slots, `results.csv` with
+assessments, and `run.json` with environment, settings and executable
+fingerprints for seven days. Even successful jobs can retain partial blocks for
+cases that ran out of time. Use `results.csv` to identify completed
+assessments. Only complete sets of 24 blocks count.
+
+### ML-KEM and ML-DSA against liboqs
+
+The **External Tools** jobs run five trials on each of Linux x86-64 and
+Apple Silicon. Each trial compares both families on the same runner.
+
+| Parameter sets | Operations | liboqs command per set |
+|---|---|---|
+| ML-KEM-512, ML-KEM-768, ML-KEM-1024 | keygen, encaps, decaps | `speed_kem -d 3` |
+| ML-DSA-44, ML-DSA-65, ML-DSA-87 | keygen, sign, verify | `speed_sig -d 3` |
+
+Kylix runs 30,000 iterations per operation per trial. Both ML-DSA tools
+use 50-byte messages. Kylix varies the message for each deterministic
+signature so a trial samples different signing costs. liboqs uses its own
+signing loop with a fixed message.
+
+Each table shows the median of five mean times per library and operation.
+Each family has nine comparisons. Only strictly lower Kylix medians count
+as wins. Expand the trial tables to check the spread.
+
+The job summary and same-repository PR comment include the runner's CPU
+model when available. Each comment links to the workflow attempt that
+produced the report. Rerunning one platform posts only that platform's
+new result. If posting fails, rerun the affected **External Tools** job.
+Rerunning the comment job alone posts nothing.
+Reports remain available for seven days as
+`external-bench-<attempt>-<platform>` artifacts.
+
+### History of `main`
+
+**Benchmark Track** publishes [single-revision results](https://crane-valley.github.io/kylix/dev/bench/)
+of every commit on `main`. Separate points can come from different hosts. Use a
+same-runner comparison to investigate a change.
+
 ### ML-KEM pull request reports
 
 The [ML-KEM comparison workflow](.github/workflows/ml-kem-comparison.yml)
@@ -269,11 +379,9 @@ The current `kylix-bench` crate has no `comparison` bench and no comparison Carg
 
 ## Running Benchmarks
 
-Benchmarks are located in the [kylix-cli](https://github.com/crane-valley/kylix-cli) repository (`kylix-bench` crate).
+Benchmarks are in the `kylix-bench` crate.
 
 ```bash
-# From the kylix-cli repo root:
-
 # Run all benchmarks
 cargo bench -p kylix-bench
 

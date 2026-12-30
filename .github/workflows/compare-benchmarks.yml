@@ -1,0 +1,109 @@
+name: Compare Benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base commit (40-character commit SHA with kylix-bench)
+        required: true
+        type: string
+      candidate:
+        description: Candidate commit (40-character commit SHA with kylix-bench)
+        required: true
+        type: string
+      platform:
+        description: Runner
+        type: choice
+        default: arm64-macos
+        options: [arm64-macos, x86_64-linux, arm64-linux]
+      filter:
+        description: Criterion regex (empty runs all benchmarks)
+        type: string
+      pairs:
+        description: Alternating pairs
+        type: choice
+        default: '4'
+        options: ['4', '2', '6', '12']
+      full:
+        description: Use full Criterion defaults for the initial pairs
+        type: boolean
+        default: false
+      recheck_all:
+        description: Recheck all matched cases within the time budget (use a focused filter)
+        type: boolean
+        default: false
+      recheck_minutes:
+        description: Recheck time budget in minutes (choose 60 for slow cases)
+        type: choice
+        default: '10'
+        options: ['10', '60']
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  compare:
+    name: Compare (${{ inputs.platform }})
+    runs-on: ${{ inputs.platform == 'arm64-macos' && 'macos-latest' || inputs.platform == 'arm64-linux' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: >-
+      ${{ inputs.recheck_minutes == '60' && (inputs.full && 240 || inputs.pairs == '12' && 135 || 105)
+          || (inputs.full && 190 || inputs.pairs == '12' && 85 || 55) }}
+    env:
+      BASE_SHA: ${{ inputs.base }}
+      CANDIDATE_SHA: ${{ inputs.candidate }}
+      PLATFORM: ${{ inputs.platform }}
+    steps:
+      - name: Check the two revisions
+        shell: bash
+        run: |
+          for ref in BASE_SHA CANDIDATE_SHA; do
+            if [[ ! "${!ref}" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::$ref must be a full 40-character lowercase commit SHA"
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tools
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - name: Compare revisions on this runner
+        env:
+          PAIRS: ${{ inputs.pairs }}
+          FULL: ${{ inputs.full }}
+          RECHECK_ALL: ${{ inputs.recheck_all }}
+          RECHECK_MINUTES: ${{ inputs.recheck_minutes }}
+          BENCH_FILTER: ${{ inputs.filter }}
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          uname -sm
+          rustc -Vv
+          python3 -B tools/.github/scripts/compare_benchmarks.py
+      - name: Upload paired measurements
+        if: ${{ !cancelled() && (success() || hashFiles('pairs.csv') != '') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compare-benchmarks-${{ github.run_attempt }}-${{ inputs.platform }}
+          path: |
+            pairs.csv
+            blocks.csv
+            results.csv
+            run.json
+          if-no-files-found: error
+          retention-days: 7

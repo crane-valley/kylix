@@ -4,6 +4,26 @@
 # command-line help. In a merge conflict keep every entry, with `doc any` or the larger
 # number, and run the command with `-- --lower`. If it still fails, both branches added
 # comments: enter the counts that it prints.
+kylix-cli/src/bench.rs
+  doc any
+kylix-cli/src/bench/external/openssl.rs
+  comment 3
+kylix-cli/src/bench/in_process.rs
+  comment 2
+kylix-cli/src/cli.rs
+  doc any
+kylix-cli/src/commands/encaps.rs
+  comment 7
+kylix-cli/src/commands/sign.rs
+  comment 4
+kylix-cli/src/io.rs
+  comment 16
+kylix-cli/src/io/windows_secret.rs
+  comment 17
+kylix-cli/src/key.rs
+  comment 5
+kylix-cli/tests/cli_integration.rs
+  comment 4
 kylix-core/src/hash.rs
   comment 2
 kylix-core/src/lanes.rs

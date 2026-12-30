@@ -11,6 +11,9 @@
 
 ## Supported Versions
 
+This policy covers the library crates and the [`kylix` command-line tool](kylix-cli/README.md),
+including its key and secret file handling, output of secrets and input parsing.
+
 Only the current tip of `main` is supported. [Pin a reviewed commit](README.md#installation)
 from this repository. All workspace packages set `publish = false`.
 This project does not publish any `kylix-*` packages on crates.io.
@@ -35,6 +38,7 @@ Include the following information where possible:
 - Type of vulnerability (e.g., buffer overflow, timing attack, key leakage)
 - Affected algorithm and parameter set (ML-KEM / ML-DSA / SLH-DSA, variant)
 - Architecture / target (e.g., x86_64 AVX2, aarch64 NEON, no_std)
+- For the command-line tool: operating system and command line used
 - Full path to the affected source file(s)
 - Step-by-step instructions to reproduce the issue
 - Proof-of-concept or exploit code (if available)

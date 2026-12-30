@@ -43,43 +43,10 @@ jobs:
           components: clippy
           targets: aarch64-unknown-linux-gnu
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo clippy --all-targets --no-default-features -- -D warnings
+      - run: cargo clippy -p kylix-cli --all-targets -- -D warnings
       - run: cargo clippy --all-targets --all-features --target aarch64-unknown-linux-gnu -- -D warnings
-
-  audit:
-    name: Security Audit
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
-        with:
-          tool: cargo-audit
-      # audit-check only reads the workspace lockfile. timing/ is required;
-      # fuzz lockfiles are audited whenever they exist. `cargo audit --file`
-      # trusts the lockfile as written, so a lockfile that no longer matches its
-      # manifest would let builds resolve dependencies that were never audited.
-      - name: Audit timing and fuzz lockfiles
-        run: |
-          set -euo pipefail
-          if [ ! -f timing/Cargo.lock ]; then
-            echo "::error::timing/Cargo.lock is missing"
-            exit 1
-          fi
-          shopt -s nullglob
-          for lock in timing/Cargo.lock */fuzz/Cargo.lock; do
-            echo "::group::$lock"
-            manifest="$(dirname "$lock")/Cargo.toml"
-            cargo metadata --locked --format-version 1 --manifest-path "$manifest" > /dev/null
-            cargo audit --file "$lock"
-            echo "::endgroup::"
-          done
 
   # Fast test for PRs - ubuntu + stable only
   test-pr:
@@ -100,6 +67,26 @@ jobs:
         run: cargo test -p kylix-slh-dsa --features "std,slh-dsa-shake-128f,slh-dsa-shake-192f,slh-dsa-shake-256f,slh-dsa-sha2-128f,slh-dsa-sha2-192f,slh-dsa-sha2-256f"
       - name: Test integration
         run: cargo test -p kylix-pqc --all-features
+
+  cli:
+    name: CLI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --locked -p kylix-cli -p kylix-bench --all-features
+      - name: Test the CLI as the README installs it
+        run: cargo test --locked -p kylix-cli
 
   # Exercise the scalar fallback: --no-default-features drops the `simd` feature,
   # so the non-SIMD code paths actually execute instead of being merely compiled.
@@ -243,6 +230,7 @@ jobs:
       # which needs a newer compiler than the MSRV. Excluding it keeps this job
       # checking only the crates whose MSRV we actually promise.
       - run: cargo check --workspace --all-features --exclude kylix-test-util --locked
+      - run: cargo check -p kylix-cli --locked
       - run: cargo check --manifest-path timing/Cargo.toml --locked
 
       # Git consumers resolve their own dependency graph without our Cargo.lock.

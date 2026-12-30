@@ -13,10 +13,12 @@
 
 Before committing or creating a PR, always run:
 1. `cargo fmt --all`
-2. `cargo clippy --all-targets --all-features -- -D warnings`
+2. `cargo clippy --workspace --all-targets --all-features -- -D warnings`
 3. `cargo clippy --all-targets --no-default-features -- -D warnings`
 4. `cargo test --workspace --all-features`
 5. `cargo run -p comment-check`
+
+Plain cargo commands cover only the library crates (`default-members`). Use `-p kylix-cli`, `-p kylix-bench` or `--workspace` for the rest, but never `--workspace --no-default-features`: the CLI turns the library's `simd` back on.
 
 ## Security: Handling Sensitive Data
 
@@ -47,7 +49,6 @@ All sensitive key types must implement `Zeroize` and `ZeroizeOnDrop` to ensure a
 - This workspace is source-only and consumed directly from this repository
 - Keep every workspace package `publish = false`
 - Do not add crates.io publishing workflows or GitHub Release automation
-- CLI is in a separate repository: [crane-valley/kylix-cli](https://github.com/crane-valley/kylix-cli)
 
 ### Adding a New Crate
 
@@ -92,24 +93,18 @@ Three dispatch flavors (macros in kylix-core):
 
 ## Cross-Platform CI
 
-- ci.yml: fast PR checks (fmt, clippy, audit, test on Ubuntu stable, tests at opt-level 0 and z, MSRV 1.85, no_std builds for thumbv7em and aarch64 softfloat, wasm32 SIMD128 check, dudect)
+- ci.yml: fast PR checks (fmt, clippy, test on Ubuntu stable, CLI tests on Ubuntu, macOS and Windows, tests at opt-level 0 and z, MSRV 1.85, no_std builds for thumbv7em and aarch64 softfloat, wasm32 SIMD128 check, dudect)
 - ci-full.yml: on push to main -- full matrix (Ubuntu, macOS, Windows, ARM64 NEON, codecov)
+- audit.yml: `cargo audit` on every lockfile, also weekly. Benchmark workflows: BENCHMARKS.md
 - Actions are pinned by commit SHA with a version comment; Dependabot updates them
 
-## Workspace Crate Graph
+## Workspace Layout
 
-```
-kylix-core (shared: NTT macros, SIMD dispatch, Barrett reduction, zeroize re-exports)
-  |
-  +-- kylix-ml-kem  (FIPS 203: ML-KEM-512/768/1024)
-  +-- kylix-ml-dsa  (FIPS 204: ML-DSA-44/65/87)
-  +-- kylix-slh-dsa (FIPS 205: SLH-DSA all SHAKE/SHA2 variants)
-  |
-  +-- kylix-pqc (re-export facade)
-```
+- Crate graph and paths: ARCHITECTURE.md
+- Rules for the `kylix` command: kylix-cli/CLAUDE.md
 
 ## Performance Notes
 
 - Dev/test profiles use opt-level=2 for crypto crates (SLH-DSA is 10-15x slower at opt-level=0)
 - Release: LTO + codegen-units=1 + panic=abort
-- Benchmark via kylix-cli repo: `cargo bench -p kylix-bench`
+- Benchmark: `cargo bench -p kylix-bench`

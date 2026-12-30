@@ -11,6 +11,7 @@ on:
       - 'kylix*/build.rs'
       - 'kylix*/src/**'
       - '!kylix-test-util/**'
+      - '!kylix-cli/**'
       - '.github/workflows/benchmarks.yml'
 
 permissions:
@@ -61,7 +62,7 @@ jobs:
           inputs=$(git diff --no-renames --name-only "$base" "$candidate" -- \
             Cargo.toml Cargo.lock .cargo .github/workflows/benchmarks.yml \
             ':(glob)kylix*/Cargo.toml' ':(glob)kylix*/build.rs' ':(glob)kylix*/src/**' \
-            ':!kylix-test-util')
+            ':!kylix-test-util' ':!kylix-cli')
           families=
           for entry in ML-KEM:kylix-ml-kem ML-DSA:kylix-ml-dsa SLH-DSA:kylix-slh-dsa; do
             if grep -q "^${entry#*:}/" <<< "$inputs" ||

@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The [`kylix` command-line tool](kylix-cli/README.md) and the `kylix-bench`
+  crate moved here from their own repository, with their history. The CLI
+  keeps its own [changelog](kylix-cli/CHANGELOG.md) and version.
 - **BREAKING** Raise the minimum Rust version from 1.75 to 1.85 while keeping
   Edition 2021. The workspace now uses `rand` 0.10 and public `CryptoRng`
   bounds use `rand_core` 0.10.

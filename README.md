@@ -1,7 +1,7 @@
 # Kylix
 
 [![CI](https://github.com/crane-valley/kylix/actions/workflows/ci.yml/badge.svg)](https://github.com/crane-valley/kylix/actions/workflows/ci.yml)
-[![Benchmarks](https://img.shields.io/badge/Benchmarks-GitHub%20Pages-orange)](https://crane-valley.github.io/kylix-cli/dev/bench/)
+[![Benchmarks](https://img.shields.io/badge/Benchmarks-GitHub%20Pages-orange)](https://crane-valley.github.io/kylix/dev/bench/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![MSRV](https://img.shields.io/badge/MSRV-1.85-blue.svg)](https://blog.rust-lang.org/2025/02/20/Rust-1.85.0/)
 
@@ -203,8 +203,14 @@ The `Signer::sign` implementations for ML-DSA and SLH-DSA sign deterministically
 
 ## Command-Line Interface
 
-Build the [`kylix` CLI from source](https://github.com/crane-valley/kylix-cli#installation)
-at a reviewed CLI commit. The CLI workspace pins its own Kylix revision.
+The `kylix` command generates keys, encapsulates, signs and verifies with
+standard key files. Install it from a reviewed commit:
+
+```sh
+cargo install --locked --git https://github.com/crane-valley/kylix --rev "<commit>" kylix-cli
+```
+
+See the [CLI guide](kylix-cli/README.md) for its commands and file formats.
 
 ## Repository Guide
 
@@ -222,8 +228,12 @@ at a reviewed CLI commit. The CLI workspace pins its own Kylix revision.
 | `kylix-ml-kem` | `kylix-ml-kem/` | ML-KEM (FIPS 203) implementation |
 | `kylix-ml-dsa` | `kylix-ml-dsa/` | ML-DSA (FIPS 204) implementation |
 | `kylix-slh-dsa` | `kylix-slh-dsa/` | SLH-DSA (FIPS 205) implementation |
+| `kylix-cli` | `kylix-cli/` | The `kylix` command-line tool |
+| `kylix-bench` | `kylix-bench/` | Criterion benchmarks and benchmark reports |
 
-The default workspace excludes `timing/` (dudect-based timing tests) and each crate's `fuzz/` directory.
+Plain Cargo commands cover the library crates. The CLI and the benchmarks need
+`-p` or `--workspace`. The workspace excludes `timing/` (dudect-based timing
+tests) and each crate's `fuzz/` directory.
 
 ## Changelog
 
