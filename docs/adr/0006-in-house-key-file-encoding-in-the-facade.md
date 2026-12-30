@@ -87,7 +87,7 @@ A key with a seed is written as the seed alone. Both RFCs recommend this
 form. It is the smallest, and it cannot contradict itself. A key without a
 seed is written in expanded form, because the seed cannot be recovered. SLH-DSA
 keys have no seed form and are stored as raw bytes, as RFC 9909 requires.
-PKCS#8 output is version 0 without a public key, like that of OpenSSL.
+PKCS#8 output is v1 (encoded as 0) without a public key, like that of OpenSSL.
 
 All three private key forms are read. When a file holds both, the seed is
 expanded and compared, and a mismatch is an error. The RFCs require the
@@ -95,8 +95,8 @@ rejection of a mismatch that is found. An expanded key without a seed must
 pass the checks that are possible: the hash and modulus checks for ML-KEM, and
 recomputing `t0` and `tr` for ML-DSA.
 
-A version 1 file must hold a public key and a version 0 file must not, as RFC
-5958 says. OpenSSL 4.1.0 ignores a public key that does not match. Kylix
+A PKCS#8 v2 file (encoded as 1) must hold a public key and a v1 file must not,
+as RFC 5958 says. OpenSSL 4.1.0 ignores a public key that does not match. Kylix
 rejects it. PKCS#8 attributes are checked for their outer structure only, as in
 RustCrypto: malformed contents of an attribute are not an error.
 Attributes are not kept when the key is written again.
@@ -107,6 +107,8 @@ is more lenient about trailing data and surrounding text.
 
 ### Consequences
 
+- Wiping is best effort. Every buffer that holds a secret is wiped, but safe Rust
+  cannot rule out copies that the compiler spills to registers or the stack.
 - The root of an SLH-DSA key is not recomputed on import, since that costs as
   much as generating the key: up to several hundred milliseconds for the `s`
   sets. An object identifier replaced by that of another SLH-DSA set with the

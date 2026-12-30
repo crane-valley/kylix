@@ -14,6 +14,9 @@ pub(super) const ATTRIBUTES: u8 = 0xa0;
 pub(super) const SEED: u8 = 0x80;
 pub(super) const PUBLIC_KEY: u8 = 0x81;
 
+/// Longest document that `length` accepts.
+pub(super) const MAX_LEN: usize = 4 + 0xffff;
+
 const ALGORITHM_LEN: usize = 13;
 
 pub(super) struct Reader<'a> {
@@ -153,23 +156,21 @@ pub(super) fn public_key_info(algorithm: Algorithm, key: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `inner_tag` wraps `key` in the private key CHOICE of ML-KEM and ML-DSA.
-///
 /// The buffer has its final size from the start: growing it would leave an
 /// unwiped copy of the key in freed memory.
 pub(super) fn private_key_info(
     algorithm: Algorithm,
-    inner_tag: Option<u8>,
+    choice_tag: Option<u8>,
     key: &[u8],
 ) -> Zeroizing<Vec<u8>> {
-    let inner = inner_tag.map_or(key.len(), |_| tlv_len(key.len()));
+    let inner = choice_tag.map_or(key.len(), |_| tlv_len(key.len()));
     let len = 3 + ALGORITHM_LEN + tlv_len(inner);
     let mut out = Zeroizing::new(Vec::with_capacity(tlv_len(len)));
     push_header(&mut out, SEQUENCE, len);
     push_tlv(&mut out, INTEGER, &[0]);
     push_algorithm(&mut out, algorithm);
     push_header(&mut out, OCTET_STRING, inner);
-    match inner_tag {
+    match choice_tag {
         Some(tag) => push_tlv(&mut out, tag, key),
         None => out.extend_from_slice(key),
     }

@@ -46,7 +46,6 @@ fn fixture(algorithm: Algorithm) -> HashMap<String, String> {
         .collect()
 }
 
-/// Seed form where the parameter set has one.
 fn private_key(algorithm: Algorithm) -> PrivateKey {
     let blocks = fixture(algorithm);
     let pem = blocks
@@ -78,7 +77,6 @@ fn algorithm_id(algorithm: Algorithm) -> Vec<u8> {
     spki[start..start + 13].to_vec()
 }
 
-/// Joins `parts` into the PKCS#8 SEQUENCE.
 fn sequence(parts: &[&[u8]]) -> Vec<u8> {
     tlv(SEQUENCE, &parts.concat())
 }
@@ -91,7 +89,6 @@ fn pkcs8(algorithm: Algorithm, field: &[u8]) -> Vec<u8> {
     ])
 }
 
-/// Contents of the PKCS#8 privateKey OCTET STRING that Kylix writes.
 fn private_field(key: &PrivateKey) -> Vec<u8> {
     match (key.seed(), key.algorithm().family()) {
         (Some(seed), _) => tlv(0x80, seed),
@@ -563,8 +560,7 @@ fn pem_armor_is_strict() {
         pem.replace('\n', " "),
         pem.replacen("KEY-----", "KEY", 1),
         pem.replace("=\n-", "=-"),
-        pem.replace("BEGIN PRIVATE", "BEGIN  PRIVATE")
-            .replace("BEGIN  ", "begin "),
+        pem.replace("BEGIN ", "begin "),
         armor(&format!("{symbols}9=")),
         armor(&format!("{symbols}8=A")),
         armor(&format!("{symbols}8=AAAA")),

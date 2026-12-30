@@ -34,7 +34,7 @@
 //!
 //! # What is written
 //!
-//! PKCS#8 version 0 without a public key. An ML-KEM or ML-DSA key that has a seed
+//! PKCS#8 v1 (encoded as 0), without a public key. An ML-KEM or ML-DSA key that has a seed
 //! is written as the seed alone, which both RFCs recommend. A key without one is
 //! written in expanded form, because a seed cannot be recovered. Converting
 //! through a typed key such as `ml_dsa_65::SigningKey` drops the seed.
@@ -42,7 +42,7 @@
 //! # What is read
 //!
 //! Private keys may hold the seed, the expanded key, or both, and the public key
-//! as in PKCS#8 version 1. PKCS#8 attributes are checked for their outer structure
+//! as in PKCS#8 v2. PKCS#8 attributes are checked for their outer structure
 //! and then dropped. Anything else that is not canonical DER or a single PEM block
 //! is an error, including text before or after the block.
 //!

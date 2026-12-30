@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use subtle::{Choice, ConstantTimeEq};
 use zeroize::Zeroizing;
 
-use super::Error;
+use super::{der, Error};
 
 pub(super) const PUBLIC_KEY: &str = "PUBLIC KEY";
 pub(super) const PRIVATE_KEY: &str = "PRIVATE KEY";
@@ -13,7 +13,7 @@ const BEGIN: &str = "-----BEGIN ";
 const END: &str = "-----END ";
 const DASHES: &str = "-----";
 const LINE_BYTES: usize = 48;
-const MAX_SYMBOLS: usize = (4 + 0xffff_usize).div_ceil(3) * 4;
+const MAX_SYMBOLS: usize = der::MAX_LEN.div_ceil(3) * 4;
 
 pub(super) fn is_pem(input: &[u8]) -> bool {
     input.trim_ascii().starts_with(BEGIN.as_bytes())
